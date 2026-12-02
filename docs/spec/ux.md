@@ -661,7 +661,7 @@ The Settings tab, in group order. See mock (e).
   - Green: "Saved on this phone · {relative time}"
   - Amber: "Not saved: see the message at the top"
 - **Download backup** (primary ghost button, 44 px).
-  - Downloads `iron-log-backup-YYYY-MM-DD.json`.
+  - Downloads `ironlog-backup-YYYY-MM-DD.json`, the name `exportFilename()` in `js/store.js` already uses.
   - If the Web Share API with files is available (iOS), the button opens the share sheet instead, so the file can go to Files or iCloud.
 - **Restore from file** (ghost button). This is the import flow:
   1. A file picker that accepts `.json`.
