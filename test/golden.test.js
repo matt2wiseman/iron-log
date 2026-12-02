@@ -13,6 +13,7 @@ const G = JSON.parse(gunzipSync(readFileSync(new URL("./golden/old-outputs.json.
 const { PROGRAMS, DAY_ORDER, DEFAULT_ONE_RMS } = await import("../js/engine/data.js");
 const S = await import("../js/engine/sessions.js");
 const C = await import("../js/engine/cycle.js");
+const DT = await import("../js/engine/dates.js");
 const L = await import("../js/engine/loads.js");
 const P = await import("../js/engine/paces.js");
 const T = await import("../js/engine/copytext.js");
@@ -27,7 +28,7 @@ const RMS = {
   entered: { ...DEFAULT_ONE_RMS, frontSquat:102.5, clean:85, hipThrust:140, weightedPullup:20, bench:97.5 },
 };
 
-const anchorWeeksAgo = (n, now = NOW) => C.addWeeks(C.weekAnchor(now), -n).toISOString();
+const anchorWeeksAgo = (n, now = NOW) => DT.addWeeks(DT.weekAnchor(now), -n).toISOString();
 function slotsAt(prog, week){
   if(prog.syncedTesting) return { __cycle: { startDate: anchorWeeksAgo(week - 1), lastTestLogId: null } };
   const s = {};
@@ -67,8 +68,8 @@ test("prescriptions: every program x block length x week x day", () => {
 test("cycle edge cases: not started yet, and the week a test was logged", () => {
   for(const e of G.edges){
     const prog = PROGRAMS[e.program];
-    const next = C.addWeeks(C.weekAnchor(NOW), 1).toISOString();
-    const thisWeek = C.weekAnchor(NOW).toISOString();
+    const next = DT.addWeeks(DT.weekAnchor(NOW), 1).toISOString();
+    const thisWeek = DT.weekAnchor(NOW).toISOString();
     const slots = slotsAt(prog, 1);
     Object.values(slots).forEach(s => { s.startDate = next; if(e.case === "justTested") s.testedWeek = thisWeek; });
     const positions = Object.keys(slots).map(k => [k, C.cyclePosition(prog, k === "__cycle" ? null : k, slots, 6, NOW)]);

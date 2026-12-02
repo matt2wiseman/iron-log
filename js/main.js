@@ -2,7 +2,7 @@
 // keeps the app usable when something goes wrong (render errors stay inside
 // the tab; failed saves show a persistent banner).
 
-import { STATE, hooks, loadState, autoBackup } from "./state.js";
+import { STATE, hooks, loadState, autoBackup, markSeen, rollover } from "./state.js";
 import { store } from "./store.js";
 import { ACCENT, ICONS, esc, iconSpan } from "./ui/html.js";
 import { renderToday, attachTodayHandlers } from "./ui/today.js";
@@ -64,6 +64,7 @@ function errorCard(where, err){
 function renderMain(){
   const el = document.getElementById('main-content');
   if(!el) return;
+  rollover();
   const t = TABS[STATE.tab] || TABS.today;
   try{
     el.innerHTML = t[0]();
@@ -111,8 +112,16 @@ async function boot(){
     if(el){ el.innerHTML = errorCard("Your data", err); el.querySelector('.error-export-btn').onclick = () => downloadExport(); }
     return;
   }
+  markSeen();
   render();
   autoBackup();
 }
+
+// Coming back to the app after midnight (or after Sunday 23:00) refreshes it.
+function checkRollover(){
+  if(STATE.loaded && rollover()) render();
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') checkRollover(); });
+window.addEventListener('focus', checkRollover);
 
 boot();

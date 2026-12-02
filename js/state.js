@@ -3,7 +3,7 @@
 
 import { store } from "./store.js";
 import { DEFAULT_ONE_RMS, DEFAULT_PROGRAM_KEY, DEFAULT_BLOCK_WEEKS, PROGRAMS, getProgram, clampBlockWeeks } from "./engine/data.js";
-import { todayName, weekBoundary } from "./engine/dates.js";
+import { todayName, weekBoundary, localDateKey } from "./engine/dates.js";
 import { cyclePosition, seedProgramSlots, realignSlotsAfterTests } from "./engine/cycle.js";
 import { buildDaySessions, dayAccessories, dayConditioning } from "./engine/sessions.js";
 import { runPaces } from "./engine/paces.js";
@@ -169,6 +169,41 @@ export function initFromData(data){
   // is what would otherwise leave two lifts testing in the same week.
   refreshSlotAlignment();
   STATE.loaded = true;
+}
+
+// ---------- Day and week rollover ----------
+// If the app stays open past midnight or the Sunday 23:00 week boundary, the
+// next render (or returning to the app) moves "today" forward and drops
+// last week's working state.
+let seen = null;
+const dayChangeListeners = new Set();
+export function onDayChange(fn){ dayChangeListeners.add(fn); }
+
+export function markSeen(){
+  const n = now();
+  seen = { day: localDateKey(n), week: weekBoundary(n).getTime(), today: todayName(n) };
+}
+
+// Drop WODs and set ticks that belong to an earlier training week.
+export function refreshWeekScoped(){
+  const boundary = weekBoundary(now());
+  const fresh = {};
+  Object.entries(STATE.dayWods || {}).forEach(([day, w]) => { if(w && w.savedAt && new Date(w.savedAt) >= boundary) fresh[day] = w; });
+  if(Object.keys(fresh).length !== Object.keys(STATE.dayWods || {}).length) persistDayWods(fresh);
+  persistSetTicks({});
+}
+
+// Returns true when the calendar day or training week changed since last seen.
+export function rollover(){
+  if(!seen){ markSeen(); return false; }
+  const n = now();
+  const day = localDateKey(n), week = weekBoundary(n).getTime();
+  if(day === seen.day && week === seen.week) return false;
+  if(STATE.selectedDay === seen.today) STATE.selectedDay = todayName(n);
+  if(week !== seen.week) refreshWeekScoped();
+  dayChangeListeners.forEach(fn => fn());
+  markSeen();
+  return true;
 }
 
 // ---------- Automatic backups ----------

@@ -8,17 +8,11 @@
 // where it was rather than restarting it.
 //
 // Stored dates (startDate, testedWeek, prev*) are week anchors: local Sunday
-// 00:00 as an ISO string. All functions are pure and take `now` explicitly.
+// 00:00 as an ISO string, naming the training week that starts at 23:00 that
+// Sunday (see dates.js). All functions are pure and take `now` explicitly.
 
 import { MAX_BLOCK_WEEKS, PROGRAMS, programLiftKeys, firstDayOf } from "./data.js";
-import { MS_WEEK, startOfWeekSunday } from "./dates.js";
-
-// The anchor (Sunday 00:00) of the week `ref` falls in.
-export function weekAnchor(ref = new Date()){ return startOfWeekSunday(new Date(ref)); }
-// The anchor of a stored start/tested date.
-export function storedAnchor(iso){ return startOfWeekSunday(new Date(iso)); }
-export function addWeeks(anchor, n){ return new Date(new Date(anchor).getTime() + n*MS_WEEK); }
-export function weeksBetween(a, b){ return Math.round((b - a) / MS_WEEK); }
+import { weekAnchor, storedAnchor, addWeeks, weeksBetween } from "./dates.js";
 
 export function cycleStateFor(prog, slot, progSlots){
   const slots = progSlots || {};
@@ -36,7 +30,7 @@ export function cyclePosition(prog, slot, progSlots, total, now = new Date()){
     // this week, the rest of the week is still that test week - so the logged
     // test stays visible and editable. Otherwise the lift simply hasn't
     // started yet (a staggered seed pushed it back) and shows week 1.
-    if(st.testedWeek && new Date(st.testedWeek).getTime() === thisWeek.getTime()){
+    if(st.testedWeek && storedAnchor(st.testedWeek).getTime() === thisWeek.getTime()){
       return { weekInBlock: total, totalWeeks: total, complete:false, testWeek:true, justTested:true };
     }
     return { weekInBlock:1, totalWeeks:total, complete:false, testWeek:false };
@@ -124,9 +118,10 @@ export function realignSlotsAfterTests(allSlotState, logs, prog, total){
   return { slotState: { ...allSlotState, [prog.key]: slots }, changed };
 }
 
-// A test counts toward a cycle only if it was logged on or after the cycle began.
+// A test counts toward a cycle only if it was logged in or after the cycle's
+// first training week.
 function isFromCycle(testLog, st){
-  return new Date(testLog.date) >= storedAnchor(st.startDate);
+  return weekAnchor(testLog.date) >= storedAnchor(st.startDate);
 }
 
 // Deleting a test that restarted a cycle puts the cycle back exactly where it
