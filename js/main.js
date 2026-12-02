@@ -2,7 +2,7 @@
 // keeps the app usable when something goes wrong (render errors stay inside
 // the tab; failed saves show a persistent banner).
 
-import { STATE, hooks, loadState, autoBackup, markSeen, rollover } from "./state.js";
+import { STATE, hooks, loadState, autoBackup, markSeen, rollover, activeProgram } from "./state.js";
 import { store } from "./store.js";
 import { ACCENT, ICONS, esc, iconSpan } from "./ui/html.js";
 import { renderToday, attachTodayHandlers } from "./ui/today.js";
@@ -23,7 +23,7 @@ function render(){
     </div>
     <header class="hdr"><div class="wrap">
       <div class="row">${iconSpan('flame',20,ACCENT)}<h1 class="disp">Iron Log</h1></div>
-      <p>Hyrox strength &amp; conditioning</p>
+      <p id="hdr-program">${esc(programName())}</p>
     </div></header>
     <main><div class="wrap" id="main-content"></div></main>
     <nav class="tabbar"><div class="row">
@@ -61,10 +61,17 @@ function errorCard(where, err){
   </div>`;
 }
 
+// Header subtitle: the active program's name.
+function programName(){
+  try{ return activeProgram().name; }catch{ return ""; }
+}
+
 function renderMain(){
   const el = document.getElementById('main-content');
   if(!el) return;
   rollover();
+  const sub = document.getElementById('hdr-program');
+  if(sub) sub.textContent = programName();
   const t = TABS[STATE.tab] || TABS.today;
   try{
     el.innerHTML = t[0]();

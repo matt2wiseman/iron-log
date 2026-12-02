@@ -89,8 +89,8 @@ export function renderLifts(){
     STATE.prs.slice(0,15).forEach(pr=>{
       html += `<div class="card" style="display:flex;justify-content:space-between;align-items:center;padding:12px">
         <div><div class="small" style="font-weight:500">${esc(LIFT_LABELS[pr.lift] || accessoryLabel(pr.lift, STATE.prs, STATE.logs))}${pr.estimated?` <span class="xsmall muted">est</span>`:''}</div><div class="xsmall muted">${fmtDate(pr.date)}</div></div>
-        <div style="text-align:right"><div class="disp tab-num good" style="font-weight:600">est. ${pr.estOneRM} kg</div>
-        <div class="xsmall muted tab-num">${pr.weight}kg x ${pr.reps}</div></div></div>`;
+        <div style="text-align:right"><div class="disp tab-num good" style="font-weight:600">est. ${esc(pr.estOneRM ?? "-")} kg</div>
+        ${pr.weight != null && pr.reps != null ? `<div class="xsmall muted tab-num">${esc(pr.weight)}kg x ${esc(pr.reps)}</div>` : ''}</div></div>`;
     });
   }
   return html + `</div>` + renderDataCard();

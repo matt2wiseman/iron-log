@@ -6,6 +6,7 @@ body {
   background: #121316; color: #F2F0EA;
   font-family: 'Inter', sans-serif;
   -webkit-tap-highlight-color: transparent;
+  overflow-wrap: anywhere;  /* long unbroken names or notes never push the page sideways */
 }
 .disp { font-family: 'Oswald', sans-serif; letter-spacing: 0.02em; }
 .tab-num { font-variant-numeric: tabular-nums; }

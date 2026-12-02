@@ -111,11 +111,11 @@ export function renderToday(){
   html += sec("wod", "WOD", wodSub,
     (saved && !STATE.wodEditing) ? savedWodCard(day, saved) : wodEditor(day, saved));
 
-  // ----- Copy button (always present) -----
+  // ----- Copy workout button (always present): plain text for any app -----
   const copyText = buildDayCopyText(day, STATE.logs, STATE.journal, STATE.dayWods[day], { now: now() });
   html += `<div style="margin-top:24px;display:flex;flex-direction:column;align-items:center;gap:6px">
-    <button class="btn-copy-sm" id="copy-whoop-btn" ${copyText?'':'disabled'}>
-      ${ICONS.copy}<span id="copy-whoop-label">Copy ${day} Workout</span></button>
+    <button class="btn-copy-sm" id="copy-workout-btn" ${copyText?'':'disabled'}>
+      ${ICONS.copy}<span id="copy-workout-label">Copy workout</span></button>
     ${copyText ? '' : `<div class="xsmall muted">Log something to enable</div>`}
   </div>`;
 
@@ -236,14 +236,14 @@ export function attachTodayHandlers(){
 
   attachWodHandlers();
 
-  const copyBtn = document.getElementById('copy-whoop-btn');
+  const copyBtn = document.getElementById('copy-workout-btn');
   if(copyBtn && !copyBtn.disabled){
     copyBtn.onclick = async () => {
       const text = buildDayCopyText(STATE.selectedDay, STATE.logs, STATE.journal, STATE.dayWods[STATE.selectedDay], { now: now() });
       if(!text) return;
       if(await copyToClipboard(text)){
         copyBtn.classList.add('copied');
-        document.getElementById('copy-whoop-label').textContent = "Copied";
+        document.getElementById('copy-workout-label').textContent = "Copied";
         setTimeout(()=>{ renderMain(); }, 1600);
       }
     };
