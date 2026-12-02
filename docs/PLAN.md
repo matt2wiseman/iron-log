@@ -42,10 +42,10 @@ Branch: `claude/practical-lovelace-aj74tz`. `main` stays live on Vercel until th
 
 ## Status
 - [x] Review (see docs/REVIEW.md)
-- [ ] Phase 1 research (running)
-- [ ] Phase 2 foundation
-- [ ] Phase 3 UX spec
-- [ ] Phase 4 engine spec
+- [x] Phase 1 research: all 4 docs are in `docs/research/`
+- [ ] Phase 2 foundation (running)
+- [ ] Phase 3 UX spec (running)
+- [ ] Phase 4 engine spec (running) → `docs/spec/engine.md`, `program-data/`, `engine-vectors.json`
 - [ ] Phase 5 build
 - [ ] Phase 6 QA
 - [ ] Phase 7 API hardening
