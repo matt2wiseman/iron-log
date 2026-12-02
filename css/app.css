@@ -117,3 +117,14 @@ input[type=number] { -moz-appearance: textfield; }
 .xsmall { font-size: 10px; }
 .chip { display:inline-block; background:#26292E; color:#8B8F96; border-radius:999px;
   padding:2px 8px; font-size:10px; text-transform:uppercase; letter-spacing:0.03em; }
+
+/* Persistent banner shown while saves are failing. */
+.save-banner { position: sticky; top: 0; z-index: 20; background: #5A1E12; color: #F9D7CC;
+  font-size: 12px; line-height: 1.45; padding: 10px 16px; border-bottom: 1px solid #E4572E; }
+.save-banner[hidden] { display: none; }
+.save-banner strong { color: #fff; }
+
+/* Short notice for unexpected errors in event handlers. */
+.toast { position: fixed; left: 16px; right: 16px; bottom: 76px; z-index: 30; max-width: 448px; margin: 0 auto;
+  background: #26292E; color: #F2F0EA; border: 1px solid #E4572E; border-radius: 12px; padding: 10px 12px; font-size: 12px; }
+.toast[hidden] { display: none; }
