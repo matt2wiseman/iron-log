@@ -279,7 +279,7 @@ function structuredCloneSafe(v){ return JSON.parse(JSON.stringify(v)); }
 
 export function summarize(data){
   const logs = (data && Array.isArray(data.logs)) ? data.logs : [];
-  const times = logs.map(l => new Date(l.date).getTime()).filter(t => !isNaN(t));
+  const times = logs.map(l => isObj(l) ? new Date(l.date).getTime() : NaN).filter(t => !isNaN(t));
   return {
     logs: logs.length,
     prs: (data && Array.isArray(data.prs)) ? data.prs.length : 0,
@@ -354,7 +354,11 @@ export function createStore({ backend = localStorageBackend(), backups = null, l
     try{
       backend.write(key, JSON.stringify(value));
       const was = failing.delete(key);
-      if(was) emit({ type:"recovered", key, failing: failing.size > 0 });
+      // Storage works again: retry anything that failed earlier.
+      if(failing.size) [...failing].forEach(k => {
+        try{ backend.write(k, JSON.stringify(k === "schemaVersion" ? SCHEMA_VERSION : cache[k])); failing.delete(k); }catch{}
+      });
+      if(was || !failing.size) emit({ type:"recovered", key, failing: failing.size > 0 });
       return true;
     }catch(error){
       failing.add(key);
