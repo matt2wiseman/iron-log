@@ -111,7 +111,14 @@ export function attachLiftsHandlers(){
   if(r){
     const commit = () => {
       const v = r.value.trim();
-      if(!v){ return; }
+      if(!v){
+        // Clearing the field clears the 10k, after a check; cancelling puts it back.
+        if(STATE.run10k && confirm("Clear your current 10k time? Run paces are hidden until you enter a new one.")){
+          STATE.run10k = null; saveSettings();
+        }
+        renderMain();
+        return;
+      }
       const sec = parseTime(v);
       // A 10k between 25 and 120 minutes is the only sane range to accept.
       if(!sec || sec < 25*60 || sec > 120*60){ document.getElementById('run10k-error').textContent = "Enter a 10k time like 49:30."; return; }
@@ -120,15 +127,35 @@ export function attachLiftsHandlers(){
     r.onblur = commit;
     r.onkeydown = (e) => { if(e.key === 'Enter') r.blur(); };
   }
+  // Tapping another lift's pencil while one is open must work first time.
+  // The open field's blur would otherwise re-render the page between the
+  // press and the click, so the click landed on a button that no longer
+  // existed. Pressing a pencil keeps focus where it is (mousedown), and its
+  // click saves the open value and switches. If a blur still happens during
+  // the press, it leaves the work to the click, with a fallback in case the
+  // press never becomes a click.
+  let pencilAt = 0;
   document.querySelectorAll('.edit-lift-btn').forEach(btn=>{
+    btn.addEventListener('pointerdown', () => { pencilAt = Date.now(); });
+    btn.addEventListener('mousedown', e => e.preventDefault());
     btn.onclick = () => {
+      pencilAt = 0;
+      const open = document.querySelector('.lift-edit-input');
+      if(open) update1RM(open.dataset.lift, open.value);
       STATE.editingLift = STATE.editingLift === btn.dataset.lift ? null : btn.dataset.lift;
       renderMain();
       document.querySelector('.lift-edit-input')?.focus();
     };
   });
   document.querySelectorAll('.lift-edit-input').forEach(input=>{
-    input.onblur = () => { update1RM(input.dataset.lift, input.value); STATE.editingLift=null; renderMain(); };
+    const save = () => { update1RM(input.dataset.lift, input.value); STATE.editingLift=null; renderMain(); };
+    input.onblur = () => {
+      if(Date.now() - pencilAt < 1000){
+        setTimeout(() => { if(pencilAt && STATE.editingLift === input.dataset.lift){ pencilAt = 0; save(); } }, 1000);
+        return;
+      }
+      save();
+    };
     input.onkeydown = (e) => { if(e.key==='Enter') input.blur(); };
   });
 }

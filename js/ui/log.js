@@ -24,8 +24,22 @@ export function renderLog(){
     } else {
       html += `<div style="margin-top:12px">`;
       STATE.journal.forEach(j=>{
-        html += `<div class="card" style="padding:12px"><div class="xsmall muted" style="margin-bottom:4px">${fmtDate(j.date)}${j.day?` - ${j.day}`:''}</div>
-          <div class="small" style="color:#e7e5e4">${esc(j.text)}</div></div>`;
+        const editing = STATE.editingJournal === j.id;
+        html += `<div class="card" style="padding:12px" data-journal="${esc(j.id)}">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
+            <div class="xsmall muted">${fmtDate(j.date)}${j.day?` - ${esc(j.day)}`:''}${j.editedAt?' (edited)':''}</div>
+            ${editing ? '' : `<div style="display:flex;gap:12px">
+              <button class="journal-edit-btn" title="Edit" aria-label="Edit note" style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('pencil',13,'#5c6067')}</button>
+              <button class="journal-del-btn" title="Delete" aria-label="Delete note" style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('trash',13,'#5c6067')}</button></div>`}
+          </div>
+          ${editing
+            ? `<textarea class="journal-edit-input" rows="3">${esc(j.text)}</textarea>
+               <div class="xsmall accent form-error" role="alert"></div>
+               <div class="flex-gap" style="margin-top:8px">
+                 <button class="btn btn-primary journal-save-btn" style="flex:1">Save</button>
+                 <button class="btn btn-ghost journal-cancel-btn" style="flex:1">Cancel</button></div>`
+            : `<div class="small" style="color:#e7e5e4;white-space:pre-line">${esc(j.text)}</div>`}
+        </div>`;
       });
       html += `</div>`;
     }
@@ -74,5 +88,22 @@ export function attachLogHandlers(){
     const go = () => { apply(LB.addJournal(book(), inp.value, ctx())); inp.value=''; renderMain(); };
     add.onclick = go;
     inp.onkeydown = (e) => { if(e.key==='Enter') go(); };
+    document.querySelectorAll('[data-journal]').forEach(card => {
+      const id = card.dataset.journal;
+      const editBtn = card.querySelector('.journal-edit-btn');
+      if(editBtn) editBtn.onclick = () => { STATE.editingJournal = id; renderMain(); card.ownerDocument.querySelector(`[data-journal] .journal-edit-input`)?.focus(); };
+      const delBtn = card.querySelector('.journal-del-btn');
+      if(delBtn) delBtn.onclick = () => {
+        if(confirm("Delete this note?")){ apply(LB.deleteJournal(book(), id)); if(STATE.editingJournal === id) STATE.editingJournal = null; renderMain(); }
+      };
+      const save = card.querySelector('.journal-save-btn');
+      if(save) save.onclick = () => {
+        const text = card.querySelector('.journal-edit-input').value;
+        if(!text.trim()){ card.querySelector('.form-error').textContent = "A note can't be empty - delete it instead."; return; }
+        apply(LB.updateJournal(book(), id, text, ctx())); STATE.editingJournal = null; renderMain();
+      };
+      const cancel = card.querySelector('.journal-cancel-btn');
+      if(cancel) cancel.onclick = () => { STATE.editingJournal = null; renderMain(); };
+    });
   }
 }

@@ -192,6 +192,17 @@ export function addJournal(book, text, ctx){
   return { journal: [{ id:(ctx && ctx.id) || uid(now), date:now.toISOString(), day:ctx.day, text }, ...book.journal] };
 }
 
+export function updateJournal(book, id, text, ctx){
+  if(!String(text).trim() || !book.journal.some(j => j.id === id)) return null;
+  const now = nowOf(ctx);
+  return { journal: book.journal.map(j => j.id !== id ? j : { ...j, text: String(text).trim(), editedAt: now.toISOString() }) };
+}
+
+export function deleteJournal(book, id){
+  if(!book.journal.some(j => j.id === id)) return null;
+  return { journal: book.journal.filter(j => j.id !== id) };
+}
+
 // Copy a day's WOD into the history. Returns the patch and the new log's id.
 export function logWod(book, w, ctx){
   const now = nowOf(ctx);

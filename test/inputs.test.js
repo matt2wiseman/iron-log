@@ -93,3 +93,18 @@ test("editing an accessory log re-applies its estimated max", () => {
   b2 = withPatch(b2, updateSetLog(b2, "c", carry, [{ reps: 40, weight: 60 }], ctx));
   assert.equal(b2.prs.length, 0);
 });
+
+test("journal notes can be edited and deleted", async () => {
+  const { addJournal, updateJournal, deleteJournal } = await import("../js/engine/logbook.js");
+  let book = { journal: [] };
+  book = { ...book, ...addJournal(book, "Felt good", { ...ctx, id: "j1" }) };
+  book = { ...book, ...addJournal(book, "Knee tight", { ...ctx, id: "j2" }) };
+  const ed = updateJournal(book, "j1", "  Felt great  ", { now: new Date(2026, 11, 2, 11) });
+  assert.equal(ed.journal.find(j => j.id === "j1").text, "Felt great");
+  assert.ok(ed.journal.find(j => j.id === "j1").editedAt);
+  assert.equal(ed.journal.length, 2);
+  assert.equal(updateJournal(book, "j1", "   ", ctx), null, "an empty edit is refused");
+  assert.equal(updateJournal(book, "nope", "x", ctx), null);
+  assert.deepEqual(deleteJournal(book, "j2").journal.map(j => j.id), ["j1"]);
+  assert.equal(deleteJournal(book, "nope"), null);
+});

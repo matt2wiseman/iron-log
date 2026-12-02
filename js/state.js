@@ -25,6 +25,7 @@ export const STATE = {
   loaded: false,
   open: { strength: true, run: true, wod: false },   // collapsible section state
   editingLift: null,
+  editingJournal: null,  // id of the journal note being edited on the Log tab
   logSearch: "",
   logSubTab: "history",
   wod: {},               // { day: { parsing, error, draft, editing, raw, result } } - WOD editor state per day
