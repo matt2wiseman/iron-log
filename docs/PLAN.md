@@ -19,6 +19,18 @@ Branch: `claude/practical-lovelace-aj74tz`. `main` stays live on Vercel until th
 - "Copy for WHOOP" becomes a plain-text "Copy workout".
 - Units: kg only.
 
+## Defaults chosen during research (owner can override)
+- Powerlifting's squat slot is the back squat. Front squat is available as a swap.
+- Onboarding asks for bodyweight and sex. Both feed the tier suggestion and default loads, and the user can pick a load set directly instead.
+- Hyrox onboarding asks for division and sex (default Open) and an optional goal time. There is one race date at a time. Doubles and relay use the same training with the division's loads.
+- Existing users of the old `crossfit` program migrate to `crossfitClass`, which is like-for-like. The new full `crossfit` program is opt-in for them; it is the default for new users.
+- When a tier has double sessions, the Today tab shows them as AM and PM sections.
+- Erg and bike work can be logged in calories.
+- Hybrid has separate strength and running tiers, because a strong lifter who is new to running is common. Run goals can be 5k, 10k or half marathon, editable. Paces come from the VDOT formula, not fixed offsets. Time trials must be 3-21.1 km.
+- Rearranging days blocks on hard rules and warns on soft ones, per the research adjacency tables.
+- Per-block emphasis (strength / run / balanced) is deferred. Cross-training is logged through the WOD/open-day section for now.
+- Exercise and session IDs must NOT include the weekday. Rearranging days must not orphan history, so a migration rewrites the old `program:Day:slot` IDs.
+
 ## Phases
 1. **Research** (4 agents) → `docs/research/`: strength-hypertrophy, crossfit-hyrox, hybrid-running, exercise-library (.md + .json).
 2. **Foundation** (1 coding agent): split into modules, add the storage layer (validation, repair, export/import, backups), add tests, and fix the bugs that don't depend on the engine (see REVIEW.md). Behaviour stays the same apart from those fixes.
