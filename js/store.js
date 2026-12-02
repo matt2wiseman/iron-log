@@ -16,7 +16,8 @@ import { localDateKey } from "./engine/dates.js";
 export const PREFIX = "ironlog:";
 export const DATA_KEYS = ["oneRMs", "logs", "journal", "prs", "slotState", "dayWods", "setTicks", "settings"];
 export const MAX_ONE_RM = 500;
-export const BACKUPS_KEPT = 7;
+export const BACKUPS_KEPT = 7;          // daily ("auto") backups
+export const SAFETY_BACKUPS_KEPT = 3;   // before-import / restore / repair, kept separately
 const EMPTY = { oneRMs: {}, logs: [], journal: [], prs: [], slotState: {}, dayWods: {}, setTicks: {}, settings: {} };
 
 // ============================================================
@@ -430,8 +431,11 @@ export function createStore({ backend = localStorageBackend(), backups = null, l
 // ============================================================
 // Automatic backups (IndexedDB)
 // ============================================================
-// Snapshots of all data, newest first, at most BACKUPS_KEPT kept. Every
+// Snapshots of all data, newest first. Two pools are pruned separately so a
+// run of imports can't push out the daily history: BACKUPS_KEPT daily ("auto")
+// backups and SAFETY_BACKUPS_KEPT safety backups (any other reason). Every
 // method resolves (to null / [] on failure) so missing IndexedDB is silent.
+const isDaily = b => b.reason === "auto";
 
 export function createBackups(adapter){
   const safe = async (fn, fallback) => { try{ return await fn(); }catch{ return fallback; } };
@@ -449,7 +453,8 @@ export function createBackups(adapter){
                       reason, schemaVersion: snapshot.schemaVersion, summary: summarize(snapshot.data), data: snapshot.data };
         await adapter.put(rec);
         const all = (await adapter.all()).sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-        for(const old of all.slice(BACKUPS_KEPT)) await adapter.remove(old.id);
+        const daily = all.filter(isDaily), safety = all.filter(b => !isDaily(b));
+        for(const old of [...daily.slice(BACKUPS_KEPT), ...safety.slice(SAFETY_BACKUPS_KEPT)]) await adapter.remove(old.id);
         return rec.id;
       }, null);
     },

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { repairData, createStore, memoryBackend, parseImport, buildExport, summarize, exportFilename,
-         createBackups, memoryBackupAdapter, DATA_KEYS, BACKUPS_KEPT } from "../js/store.js";
+         createBackups, memoryBackupAdapter, DATA_KEYS, BACKUPS_KEPT, SAFETY_BACKUPS_KEPT } from "../js/store.js";
 import { SCHEMA_VERSION } from "../js/engine/migrations.js";
 
 const D = "2026-12-01T09:00:00.000Z";
@@ -215,6 +215,22 @@ test("automatic backups: at most one a day, last 7 kept", async () => {
   assert.equal(list[0].summary.logs, 10);
   assert.ok(!("data" in list[0]), "list() returns metadata only");
   assert.equal((await b.get(list[0].id)).data.logs.length, 10);
+});
+
+test("safety backups are a separate pool: imports never push out daily backups", async () => {
+  const b = createBackups(memoryBackupAdapter());
+  const snap = { schemaVersion: 1, data: { logs: [] } };
+  for(let d = 1; d <= 7; d++) await b.autoDaily(snap, new Date(2026, 11, d, 8));
+  for(let i = 0; i < 5; i++) await b.add(snap, i % 2 ? "before-restore" : "before-import", new Date(2026, 11, 7, 10 + i));
+  const list = await b.list();
+  assert.equal(list.filter(x => x.reason === "auto").length, BACKUPS_KEPT, "all 7 daily backups survive 5 imports/restores");
+  const safety = list.filter(x => x.reason !== "auto");
+  assert.equal(safety.length, SAFETY_BACKUPS_KEPT);
+  assert.deepEqual(safety.map(x => new Date(x.createdAt).getHours()), [14, 13, 12], "the last 3 safety backups are kept");
+  await b.autoDaily(snap, new Date(2026, 11, 8, 8));
+  const after = await b.list();
+  assert.equal(after.filter(x => x.reason === "auto").length, BACKUPS_KEPT);
+  assert.equal(after.filter(x => x.reason !== "auto").length, SAFETY_BACKUPS_KEPT, "a new daily backup doesn't prune safety ones");
 });
 
 test("backups fail silently when storage is unavailable", async () => {

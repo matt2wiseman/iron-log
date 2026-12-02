@@ -55,7 +55,9 @@ async function replaceWith(data, reason){
 async function paintBackups(){
   const el = document.getElementById("backup-list");
   if(!el) return;
-  const list = store.backups ? await store.backups.list() : [];
+  const all = store.backups ? await store.backups.list() : [];
+  // Daily backups first, then the safety backups (before import/restore/repair).
+  const list = [...all.filter(b => b.reason === "auto"), ...all.filter(b => b.reason !== "auto")];
   if(!document.body.contains(el)) return;
   if(!list.length){ el.textContent = "No backups on this device yet."; return; }
   el.innerHTML = list.map(b => `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:6px 0;border-top:1px solid #26292E">
