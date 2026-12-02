@@ -11,7 +11,8 @@ import * as LB from "../engine/logbook.js";
 import { ACCENT, GOOD, ICONS, esc, iconSpan, section } from "./html.js";
 import { CARDS, strengthCard, accessoryCard, runCard, skillCard, conditioningCard } from "./cards.js";
 import { wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
-import { wireNumFields, readSetRows, copyToClipboard } from "./components.js";
+import { wireNumFields, rawSetRows, showFormErrors, copyToClipboard } from "./components.js";
+import { readSets, parseDecimal } from "../engine/inputs.js";
 
 const sec = (key, title, subtitle, bodyHtml) => section(key, title, subtitle, bodyHtml, STATE.open[key]);
 
@@ -147,9 +148,25 @@ function wireSetTicks(){
   });
 }
 
+// Keep what's typed into a card so a re-render doesn't wipe it.
+function saveDraft(card){
+  const id = card.dataset.card, type = card.dataset.extype;
+  const val = sel => { const el = card.querySelector(sel); return el ? el.value : undefined; };
+  if(type === "strength" || type === "accessory") STATE.drafts[id] = { rows: rawSetRows(card) };
+  else if(type === "run") STATE.drafts[id] = { km: val('.f-km'), time: val('.f-time'), notes: val('.f-notes') };
+  else STATE.drafts[id] = { result: val('.result-input') };
+}
+const clearDraft = id => { delete STATE.drafts[id]; };
+
 export function attachTodayHandlers(){
   wireNumFields();
   wireSetTicks();
+  document.querySelectorAll('[data-card]').forEach(card => {
+    card.addEventListener('input', e => {
+      if(e.target.classList) e.target.classList.remove('invalid');
+      if(e.target.matches && e.target.matches('input:not(.settick)')) saveDraft(card);
+    });
+  });
   const cw = document.getElementById('change-week-link');
   if(cw) cw.onclick = () => { STATE.tab = "program"; render(); };
 
@@ -167,20 +184,26 @@ export function attachTodayHandlers(){
     const isStrength = card.dataset.extype==="strength";
     const logId = card.dataset.logid;
 
+    // Log records only the ticked rows when some (not all) are ticked.
     const logBtn = card.querySelector('.log-sets-btn');
     if(logBtn) logBtn.onclick = () => {
-      const ok = apply(isStrength ? LB.logStrength(book(), ex, readSetRows(card), ctx()) : LB.logAccessory(book(), ex, readSetRows(card), ctx()));
-      if(ok){ clearSetTicks(ex.id); renderMain(); }
+      const rows = rawSetRows(card);
+      const r = readSets(rows, { repUnit: ex.repUnit, ticks: setTicksFor(ex.id, rows.length) });
+      if(r.errors.length) return showFormErrors(card, r.errors);
+      const ok = apply(isStrength ? LB.logStrength(book(), ex, r.sets, ctx()) : LB.logAccessory(book(), ex, r.sets, ctx()));
+      if(ok){ clearDraft(ex.id); clearSetTicks(ex.id); renderMain(); }
     };
 
     const updBtn = card.querySelector('.update-sets-btn');
     if(updBtn && logId) updBtn.onclick = () => {
-      if(apply(LB.updateSetLog(book(), logId, { ...ex, type: card.dataset.extype }, readSetRows(card), ctx()))) renderMain();
+      const r = readSets(rawSetRows(card), { repUnit: ex.repUnit });
+      if(r.errors.length) return showFormErrors(card, r.errors);
+      if(apply(LB.updateSetLog(book(), logId, { ...ex, type: card.dataset.extype }, r.sets, ctx()))){ clearDraft(ex.id); renderMain(); }
     };
 
     const delBtn = card.querySelector('.delete-log-btn');
     if(delBtn && logId) delBtn.onclick = () => {
-      if(confirm(`Delete this ${ex.name} entry?`)){ apply(LB.deleteLog(book(), logId, ctx())); renderMain(); }
+      if(confirm(`Delete this ${ex.name} entry?`)){ apply(LB.deleteLog(book(), logId, ctx())); clearDraft(ex.id); renderMain(); }
     };
   });
 
@@ -191,22 +214,28 @@ export function attachTodayHandlers(){
     const input = card.querySelector('.result-input');
     const logId = card.dataset.logid;
 
+    const empty = () => {
+      if(input.value.trim()) return false;
+      showFormErrors(card, [{ message: "Enter a result first." }], input);
+      return true;
+    };
     const logBtn = card.querySelector('.log-text-btn');
     if(logBtn) logBtn.onclick = () => {
-      if(!input.value.trim()) return;
+      if(empty()) return;
       if(card.dataset.extype==="skill") apply(LB.logSkill(book(), ex, input.value.trim(), ctx()));
       else apply(LB.logConditioning(book(), ex, input.value.trim(), ctx()));
-      renderMain();
+      clearDraft(ex.id); renderMain();
     };
 
     const updBtn = card.querySelector('.update-text-btn');
     if(updBtn && logId) updBtn.onclick = () => {
-      if(apply(LB.updateTextLog(book(), logId, input.value, ctx()))) renderMain();
+      if(empty()) return;
+      if(apply(LB.updateTextLog(book(), logId, input.value, ctx()))){ clearDraft(ex.id); renderMain(); }
     };
 
     const delBtn = card.querySelector('.delete-log-btn');
     if(delBtn && logId) delBtn.onclick = () => {
-      if(confirm(`Delete this ${ex.name} entry?`)){ apply(LB.deleteLog(book(), logId, ctx())); renderMain(); }
+      if(confirm(`Delete this ${ex.name} entry?`)){ apply(LB.deleteLog(book(), logId, ctx())); clearDraft(ex.id); renderMain(); }
     };
   });
 
@@ -216,7 +245,8 @@ export function attachTodayHandlers(){
     const logId = card.dataset.logid;
     const err = card.querySelector('.run-error');
     const read = () => {
-      const km = parseFloat(card.querySelector('.f-km').value);
+      const kmIn = parseDecimal(card.querySelector('.f-km').value);
+      const km = kmIn.valid ? kmIn.value : NaN;
       const sec = parseTime(card.querySelector('.f-time').value);
       const notes = card.querySelector('.f-notes').value.trim();
       if(!(km > 0)){ err.textContent = "Enter the distance in km."; return null; }
@@ -227,11 +257,11 @@ export function attachTodayHandlers(){
       return { km, sec, notes };
     };
     const logBtn = card.querySelector('.log-run-btn');
-    if(logBtn) logBtn.onclick = () => { const v = read(); if(v && apply(LB.logRun(book(), ex, v.km, v.sec, v.notes, ctx()))) renderMain(); };
+    if(logBtn) logBtn.onclick = () => { const v = read(); if(v && apply(LB.logRun(book(), ex, v.km, v.sec, v.notes, ctx()))){ clearDraft(ex.id); renderMain(); } };
     const updBtn = card.querySelector('.update-run-btn');
-    if(updBtn && logId) updBtn.onclick = () => { const v = read(); if(v && apply(LB.updateRunLog(book(), logId, v.km, v.sec, v.notes, ctx()))) renderMain(); };
+    if(updBtn && logId) updBtn.onclick = () => { const v = read(); if(v && apply(LB.updateRunLog(book(), logId, v.km, v.sec, v.notes, ctx()))){ clearDraft(ex.id); renderMain(); } };
     const delBtn = card.querySelector('.delete-log-btn');
-    if(delBtn && logId) delBtn.onclick = () => { if(confirm(`Delete this ${ex.isTest ? "time trial" : "run"}?`)){ apply(LB.deleteLog(book(), logId, ctx())); renderMain(); } };
+    if(delBtn && logId) delBtn.onclick = () => { if(confirm(`Delete this ${ex.isTest ? "time trial" : "run"}?`)){ apply(LB.deleteLog(book(), logId, ctx())); clearDraft(ex.id); renderMain(); } };
   });
 
   attachWodHandlers();

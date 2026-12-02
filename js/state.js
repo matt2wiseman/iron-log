@@ -30,6 +30,7 @@ export const STATE = {
   wodParsing: false,
   wodDraft: null,
   wodEditing: false,
+  drafts: {},            // { cardId: { rows, result, km, time, notes } } - typed but not yet logged
 };
 
 // ---------- Render hooks (set by main.js) ----------
@@ -163,6 +164,7 @@ export function initFromData(data){
   }
 
   STATE.slotState = mig.slotState || {};
+  STATE.drafts = {};
   seedActiveProgram();
 
   // Catch up on any test already completed - including one done late, which
@@ -201,6 +203,7 @@ export function rollover(){
   if(day === seen.day && week === seen.week) return false;
   if(STATE.selectedDay === seen.today) STATE.selectedDay = todayName(n);
   if(week !== seen.week) refreshWeekScoped();
+  STATE.drafts = {};      // typed values belong to the day they were typed on
   dayChangeListeners.forEach(fn => fn());
   markSeen();
   return true;

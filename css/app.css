@@ -129,3 +129,7 @@ input[type=number] { -moz-appearance: textfield; }
 .toast { position: fixed; left: 16px; right: 16px; bottom: 76px; z-index: 30; max-width: 448px; margin: 0 auto;
   background: #26292E; color: #F2F0EA; border: 1px solid #E4572E; border-radius: 12px; padding: 10px 12px; font-size: 12px; }
 .toast[hidden] { display: none; }
+
+/* Inline validation */
+.form-error:not(:empty) { margin-top: 8px; margin-bottom: 4px; }
+input.invalid { box-shadow: inset 0 0 0 1px #E4572E; background: #2A1E1B; }

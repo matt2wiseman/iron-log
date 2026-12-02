@@ -6,13 +6,19 @@ import { accessoryMaxKeys, accessoryLabel } from "../engine/loads.js";
 import { fmtTime, fmtPace, paceText, parseTime } from "../engine/paces.js";
 import { ACCENT, GOOD, esc, fmtDate, iconSpan } from "./html.js";
 import { wireNumFields } from "./components.js";
+import { checkOneRM } from "../engine/inputs.js";
 import { renderDataCard, attachDataCard } from "./data-card.js";
 
+// The last rejected max, shown under that lift until the next edit.
+let liftError = null;
+
 function update1RM(lift, value){
-  const v = parseFloat(value);
-  if(isNaN(v)) return;
-  persistOneRMs({ ...STATE.oneRMs, [lift]: v });
+  const r = checkOneRM(value);
+  if(r.error){ liftError = { lift, message: `Not saved: ${r.error}.` }; return; }
+  liftError = null;
+  if(r.value !== (STATE.oneRMs[lift] || 0)) persistOneRMs({ ...STATE.oneRMs, [lift]: r.value });
 }
+const liftErrorLine = k => liftError && liftError.lift === k ? `<div class="xsmall accent" role="alert" style="margin-top:4px">${esc(liftError.message)}</div>` : '';
 
 function renderRunning(){
   const prog = activeProgram();
@@ -54,7 +60,8 @@ export function renderLifts(){
         </div>
         ${editing
           ? `<input inputmode="decimal" class="lift-edit-input tab-num numfield" data-lift="${esc(k)}" value="${esc(v)}" style="margin-top:4px;font-size:18px;font-weight:600;color:${ACCENT}"/>`
-          : `<div class="disp tab-num accent" style="font-size:24px;font-weight:600;margin-top:2px">${v} <span class="small muted">kg</span></div>`}
+          : `<div class="disp tab-num accent" style="font-size:24px;font-weight:600;margin-top:2px">${esc(v)} <span class="small muted">kg</span></div>`}
+        ${liftErrorLine(k)}
       </div>`;
     });
     html += `</div></div>`;
@@ -75,7 +82,8 @@ export function renderLifts(){
         </div>
         ${editing
           ? `<input inputmode="decimal" class="lift-edit-input tab-num numfield" data-lift="${esc(k)}" value="${esc(v)}" style="margin-top:4px;font-size:18px;font-weight:600;color:${ACCENT}"/>`
-          : `<div class="disp tab-num" style="font-size:22px;font-weight:600;margin-top:2px;color:#C7CAD1">${v} <span class="small muted">kg</span></div>`}
+          : `<div class="disp tab-num" style="font-size:22px;font-weight:600;margin-top:2px;color:#C7CAD1">${esc(v)} <span class="small muted">kg</span></div>`}
+        ${liftErrorLine(k)}
       </div>`;
     });
     html += `</div></div>`;

@@ -75,12 +75,14 @@ export function logAccessory(book, ex, setDetails, ctx){
   // loads - high-rep estimates are too unreliable for that - but it lets
   // progress on assistance work be tracked alongside the main lifts.
   // A carry over 40m isn't 40 reps - estimating a max from it produced nonsense.
-  if(topWeight > 0 && !ex.noEstimate && !ex.repUnit){
-    const key = ex.movement || slugify(ex.name);
-    patch = { ...patch, ...prPatch(book, applyPrIfBeaten(book, logId, key, topWeight, topSet.reps, now.toISOString(), { estimated:true, label: ex.name })) };
+  if(accessoryEstimates(ex, topWeight)){
+    patch = { ...patch, ...prPatch(book, applyPrIfBeaten(book, logId, accessoryKey(ex), topWeight, topSet.reps, now.toISOString(), { estimated:true, label: ex.name })) };
   }
   return patch;
 }
+
+const accessoryKey = ex => ex.movement || slugify(ex.name);
+const accessoryEstimates = (ex, topWeight) => topWeight > 0 && !ex.noEstimate && !ex.repUnit;
 
 // Overwrite an existing set-based log in place, keeping its position in history.
 export function updateSetLog(book, logId, ex, setDetails, ctx){
@@ -102,6 +104,10 @@ export function updateSetLog(book, logId, ex, setDetails, ctx){
   });
   let pr = reverted;
   if(isStrength && (!ex.prFromTestOnly || ex.isTest)) pr = applyPrIfBeaten(pr, logId, ex.lift, topWeight, topSet.reps, now.toISOString());
+  // Accessories re-apply their estimated max exactly as logAccessory does.
+  if(!isStrength && accessoryEstimates(ex, topWeight)){
+    pr = applyPrIfBeaten(pr, logId, accessoryKey(ex), topWeight, topSet.reps, now.toISOString(), { estimated:true, label: ex.name });
+  }
   return { logs, ...prPatch(book, pr) };
 }
 
