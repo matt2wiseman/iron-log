@@ -1,11 +1,15 @@
-// App entry: renders the shell and tab bar, routes tabs, and boots state.
+// App entry: renders the shell and tab bar, routes tabs, boots state, and
+// keeps the app usable when something goes wrong (render errors stay inside
+// the tab; failed saves show a persistent banner).
 
-import { STATE, hooks, loadState } from "./state.js";
-import { ACCENT, ICONS, iconSpan } from "./ui/html.js";
+import { STATE, hooks, loadState, autoBackup } from "./state.js";
+import { store } from "./store.js";
+import { ACCENT, ICONS, esc, iconSpan } from "./ui/html.js";
 import { renderToday, attachTodayHandlers } from "./ui/today.js";
 import { renderProgram, attachProgramHandlers } from "./ui/program.js";
 import { renderLifts, attachLiftsHandlers } from "./ui/lifts.js";
 import { renderLog, attachLogHandlers } from "./ui/log.js";
+import { downloadExport } from "./ui/data-card.js";
 
 function render(){
   const root = document.getElementById('app');
@@ -14,6 +18,9 @@ function render(){
     return;
   }
   root.innerHTML = `
+    <div id="save-banner" class="save-banner" role="alert" ${store.saveFailing ? "" : "hidden"}>
+      <strong>Your data isn't saving.</strong> This browser's storage is full or blocked, so anything you log now will be lost when the app closes. Export a backup from Lifts &rarr; Data.
+    </div>
     <header class="hdr"><div class="wrap">
       <div class="row">${iconSpan('flame',20,ACCENT)}<h1 class="disp">Iron Log</h1></div>
       <p>Hyrox strength &amp; conditioning</p>
@@ -26,10 +33,12 @@ function render(){
       ${tabBtn('log','notebook','Log')}
     </div></nav>
   `;
-  renderMain();
+  // Wire the tab bar before rendering the tab, so a tab that fails to render
+  // can never take navigation down with it.
   document.querySelectorAll('[data-tab]').forEach(btn=>{
     btn.onclick = () => { STATE.tab = btn.dataset.tab; render(); };
   });
+  renderMain();
 }
 
 function tabBtn(id,icon,label){
@@ -43,19 +52,67 @@ const TABS = {
   log: [renderLog, attachLogHandlers],
 };
 
+function errorCard(where, err){
+  return `<div class="card warn error-card">
+    <div class="disp" style="font-size:16px;font-weight:600">Something went wrong</div>
+    <div class="small muted" style="margin-top:4px">${esc(where)} couldn't be shown. Your data is safe - the other tabs still work.</div>
+    <div class="xsmall muted" style="margin-top:6px">${esc(err && err.message ? err.message : String(err))}</div>
+    <button class="btn btn-ghost error-export-btn" style="margin-top:10px">Export backup</button>
+  </div>`;
+}
+
 function renderMain(){
   const el = document.getElementById('main-content');
-  const t = TABS[STATE.tab];
-  if(t){ el.innerHTML = t[0](); t[1](); }
+  if(!el) return;
+  const t = TABS[STATE.tab] || TABS.today;
+  try{
+    el.innerHTML = t[0]();
+    t[1]();
+  }catch(err){
+    console.error("Iron Log: render failed", err);
+    el.innerHTML = errorCard("This tab", err);
+    el.querySelector('.error-export-btn').onclick = () => downloadExport();
+  }
 }
 
 hooks.render = render;
 hooks.renderMain = renderMain;
 
+// Persistent banner while any key fails to save.
+store.subscribe(ev => {
+  if(ev.type !== "saveError" && ev.type !== "recovered") return;
+  const b = document.getElementById('save-banner');
+  if(b) b.hidden = !store.saveFailing;
+});
+
+// Errors thrown by event handlers: log them and show a small notice rather
+// than failing silently.
+function showToast(msg){
+  let t = document.getElementById('toast');
+  if(!t){ t = document.createElement('div'); t.id = 'toast'; t.className = 'toast'; document.body.appendChild(t); }
+  t.textContent = msg;
+  t.hidden = false;
+  clearTimeout(showToast._t);
+  showToast._t = setTimeout(() => { t.hidden = true; }, 5000);
+}
+window.addEventListener('error', e => showToast(`Something went wrong: ${e.message || 'unknown error'}`));
+window.addEventListener('unhandledrejection', e => showToast(`Something went wrong: ${(e.reason && e.reason.message) || e.reason || 'unknown error'}`));
+
 async function boot(){
   render();
-  await loadState();
+  try{
+    await loadState();
+  }catch(err){
+    // Repair should make this unreachable; if not, still show the app shell.
+    console.error("Iron Log: startup failed", err);
+    STATE.loaded = true;
+    render();
+    const el = document.getElementById('main-content');
+    if(el){ el.innerHTML = errorCard("Your data", err); el.querySelector('.error-export-btn').onclick = () => downloadExport(); }
+    return;
+  }
   render();
+  autoBackup();
 }
 
 boot();

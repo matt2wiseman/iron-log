@@ -65,7 +65,7 @@ function saveKey(key, value){ return store.set(key, value); }
 export function saveSettings(){
   saveKey("settings", { programKey: STATE.programKey, blockWeeks: STATE.blockWeeks, run10k: STATE.run10k || null });
 }
-export function persistLogs(next){ STATE.logs = next; saveKey("logs", next); }
+export function persistLogs(next){ STATE.logs = next; saveKey("logs", next); autoBackup(); }
 export function persistOneRMs(next){ STATE.oneRMs = next; saveKey("oneRMs", next); }
 export function persistJournal(next){ STATE.journal = next; saveKey("journal", next); }
 export function persistPrs(next){ STATE.prs = next; saveKey("prs", next); }
@@ -117,17 +117,17 @@ export function seedActiveProgram(){
 }
 
 // ---------- Startup ----------
+// Load (validated, repaired) data from the store into STATE.
 export async function loadState(){
-  const [rms,l,j,p,storedSlotState,dayWods,storedTicks,settings] = await Promise.all([
-    store.get("oneRMs", DEFAULT_ONE_RMS),
-    store.get("logs", []),
-    store.get("journal", []),
-    store.get("prs", []),
-    store.get("slotState", {}),
-    store.get("dayWods", {}),
-    store.get("setTicks", {}),
-    store.get("settings", {}),
-  ]);
+  const { data } = await store.load();
+  initFromData(data);
+}
+
+// Re-read STATE from the store's current data (after import or restore).
+export function reloadFromStore(){ initFromData(store.snapshot().data); }
+
+export function initFromData(data){
+  const { oneRMs: rms, logs: l, journal: j, prs: p, slotState: storedSlotState, dayWods, setTicks: storedTicks, settings } = data;
   STATE.oneRMs = { ...DEFAULT_ONE_RMS, ...rms };
   // Carry the live app's per-day block state and old exercise ids across to
   // the per-program layout, so nothing already in progress gets reset.
@@ -169,4 +169,11 @@ export async function loadState(){
   // is what would otherwise leave two lifts testing in the same week.
   refreshSlotAlignment();
   STATE.loaded = true;
+}
+
+// ---------- Automatic backups ----------
+// At most one a day, taken after load and after logging. Silent on failure.
+export function autoBackup(){
+  // Deferred so every key of the current change is saved before the snapshot.
+  if(store.backups) setTimeout(() => store.backups.autoDaily(store.snapshot(), now()), 0);
 }

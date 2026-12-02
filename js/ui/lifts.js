@@ -6,6 +6,7 @@ import { accessoryMaxKeys, accessoryLabel } from "../engine/loads.js";
 import { fmtTime, fmtPace, paceText, parseTime } from "../engine/paces.js";
 import { ACCENT, GOOD, esc, fmtDate, iconSpan } from "./html.js";
 import { wireNumFields } from "./components.js";
+import { renderDataCard, attachDataCard } from "./data-card.js";
 
 function update1RM(lift, value){
   const v = parseFloat(value);
@@ -92,11 +93,12 @@ export function renderLifts(){
         <div class="xsmall muted tab-num">${pr.weight}kg x ${pr.reps}</div></div></div>`;
     });
   }
-  return html + `</div>`;
+  return html + `</div>` + renderDataCard();
 }
 
 export function attachLiftsHandlers(){
   wireNumFields();
+  attachDataCard();
   const r = document.getElementById('run10k-input');
   if(r){
     const commit = () => {
