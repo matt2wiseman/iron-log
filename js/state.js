@@ -1,0 +1,172 @@
+// In-memory app state, derived getters, persistence and startup loading.
+// UI modules read STATE and change it through apply()/persist*().
+
+import { store } from "./store.js";
+import { DEFAULT_ONE_RMS, DEFAULT_PROGRAM_KEY, DEFAULT_BLOCK_WEEKS, PROGRAMS, getProgram, clampBlockWeeks } from "./engine/data.js";
+import { todayName, weekBoundary } from "./engine/dates.js";
+import { cyclePosition, seedProgramSlots, realignSlotsAfterTests } from "./engine/cycle.js";
+import { buildDaySessions, dayAccessories, dayConditioning } from "./engine/sessions.js";
+import { runPaces } from "./engine/paces.js";
+import { migrateLegacy, correctInflatedSingles } from "./engine/migrations.js";
+
+export const STATE = {
+  tab: "today",
+  selectedDay: todayName(),
+  oneRMs: DEFAULT_ONE_RMS,
+  logs: [],
+  journal: [],
+  prs: [],
+  programKey: DEFAULT_PROGRAM_KEY,
+  blockWeeks: DEFAULT_BLOCK_WEEKS,
+  run10k: null,          // current 10k time in seconds - drives run paces
+  slotState: {},         // { programKey: { slot: {...} } } - namespaced per program
+  dayWods: {},           // { Monday: {..wod..}, ... } - cleared each Sunday 23:00
+  setTicks: {},          // { exerciseId: [bool,...] } - working state during a session
+  loaded: false,
+  open: { strength: true, run: true, wod: false },   // collapsible section state
+  editingLift: null,
+  logSearch: "",
+  logSubTab: "history",
+  wodParsing: false,
+  wodDraft: null,
+  wodEditing: false,
+};
+
+// ---------- Render hooks (set by main.js) ----------
+export const hooks = { render(){}, renderMain(){} };
+export function render(){ hooks.render(); }
+export function renderMain(){ hooks.renderMain(); }
+
+// ---------- Clock ----------
+export function now(){ return new Date(); }
+
+// ---------- Derived ----------
+export function activeProgram(){ return getProgram(STATE.programKey); }
+export function blockWeekCount(){ return clampBlockWeeks(STATE.blockWeeks); }
+export function slotsFor(programKey){ return (STATE.slotState && STATE.slotState[programKey]) || {}; }
+export function cyclePos(prog, slot){ return cyclePosition(prog, slot, slotsFor(prog.key), blockWeekCount(), now()); }
+export function daySessions(day){ const p = activeProgram(); return buildDaySessions(p, day, slotsFor(p.key), blockWeekCount(), now()); }
+export function dayAccs(day){ const p = activeProgram(); return dayAccessories(p, day, slotsFor(p.key), blockWeekCount(), now()); }
+export function dayCond(day){ return dayConditioning(activeProgram(), day); }
+export function paces(){ return runPaces(STATE.run10k, activeProgram().goal10k); }
+
+// The data a logbook operation works on, and its context.
+export function book(){
+  return { logs: STATE.logs, oneRMs: STATE.oneRMs, prs: STATE.prs, slotState: STATE.slotState,
+           run10k: STATE.run10k, journal: STATE.journal };
+}
+export function ctx(){
+  return { day: STATE.selectedDay, now: now(), prog: activeProgram(), total: blockWeekCount() };
+}
+
+// ---------- Persistence ----------
+function saveKey(key, value){ return store.set(key, value); }
+
+export function saveSettings(){
+  saveKey("settings", { programKey: STATE.programKey, blockWeeks: STATE.blockWeeks, run10k: STATE.run10k || null });
+}
+export function persistLogs(next){ STATE.logs = next; saveKey("logs", next); }
+export function persistOneRMs(next){ STATE.oneRMs = next; saveKey("oneRMs", next); }
+export function persistJournal(next){ STATE.journal = next; saveKey("journal", next); }
+export function persistPrs(next){ STATE.prs = next; saveKey("prs", next); }
+export function persistDayWods(next){ STATE.dayWods = next; saveKey("dayWods", next); }
+export function persistSlotState(next){ STATE.slotState = next; saveKey("slotState", next); }
+
+// Apply a logbook patch: update state and persist each changed key.
+export function apply(patch){
+  if(!patch) return false;
+  if("logs" in patch) persistLogs(patch.logs);
+  if("oneRMs" in patch) persistOneRMs(patch.oneRMs);
+  if("prs" in patch) persistPrs(patch.prs);
+  if("journal" in patch) persistJournal(patch.journal);
+  if("slotState" in patch) persistSlotState(patch.slotState);
+  if("run10k" in patch){ STATE.run10k = patch.run10k; saveSettings(); }
+  return true;
+}
+
+// ---------- Set ticks ----------
+export function persistSetTicks(next){
+  STATE.setTicks = next;
+  saveKey("setTicks", { weekStart: weekBoundary(now()).toISOString(), ticks: next });
+}
+export function setTicksFor(exId, count){
+  const t = STATE.setTicks[exId] || [];
+  return Array.from({length:count}, (_,i)=> !!t[i]);
+}
+export function toggleSetTick(exId, index, count){
+  const cur = setTicksFor(exId, count);
+  cur[index] = !cur[index];
+  persistSetTicks({ ...STATE.setTicks, [exId]: cur });
+  return cur[index];
+}
+export function clearSetTicks(exId){
+  const next = { ...STATE.setTicks };
+  delete next[exId];
+  persistSetTicks(next);
+}
+
+// Re-derive block start dates from completed tests and persist the result.
+export function refreshSlotAlignment(){
+  const r = realignSlotsAfterTests(STATE.slotState, STATE.logs, activeProgram(), blockWeekCount());
+  if(r.changed) persistSlotState(r.slotState);
+}
+
+export function seedActiveProgram(){
+  const r = seedProgramSlots(STATE.slotState, STATE.programKey, blockWeekCount(), now());
+  if(r.changed) persistSlotState(r.slotState);
+}
+
+// ---------- Startup ----------
+export async function loadState(){
+  const [rms,l,j,p,storedSlotState,dayWods,storedTicks,settings] = await Promise.all([
+    store.get("oneRMs", DEFAULT_ONE_RMS),
+    store.get("logs", []),
+    store.get("journal", []),
+    store.get("prs", []),
+    store.get("slotState", {}),
+    store.get("dayWods", {}),
+    store.get("setTicks", {}),
+    store.get("settings", {}),
+  ]);
+  STATE.oneRMs = { ...DEFAULT_ONE_RMS, ...rms };
+  // Carry the live app's per-day block state and old exercise ids across to
+  // the per-program layout, so nothing already in progress gets reset.
+  const mig = migrateLegacy(storedSlotState, l);
+  STATE.logs = mig.logs; STATE.journal = j; STATE.prs = p;
+  const infl = correctInflatedSingles(STATE.oneRMs, STATE.prs);
+  if(infl.changed){
+    STATE.oneRMs = infl.oneRMs; STATE.prs = infl.prs;
+    saveKey("oneRMs", STATE.oneRMs); saveKey("prs", STATE.prs);
+  }
+  if(mig.logsChanged) saveKey("logs", STATE.logs);
+  if(mig.slotsChanged) saveKey("slotState", mig.slotState);
+
+  STATE.programKey = (settings && PROGRAMS[settings.programKey]) ? settings.programKey : DEFAULT_PROGRAM_KEY;
+  STATE.blockWeeks = (settings && settings.blockWeeks) ? settings.blockWeeks : DEFAULT_BLOCK_WEEKS;
+  STATE.run10k = (settings && settings.run10k) ? settings.run10k : null;
+
+  // Drop any WOD saved before the current training week began.
+  const boundary = weekBoundary(now());
+  const freshWods = {};
+  Object.entries(dayWods||{}).forEach(([day,w])=>{
+    if(w && w.savedAt && new Date(w.savedAt) >= boundary) freshWods[day] = w;
+  });
+  STATE.dayWods = freshWods;
+  if(Object.keys(freshWods).length !== Object.keys(dayWods||{}).length) saveKey("dayWods", freshWods);
+
+  // Set ticks are working state for the current week only.
+  if(storedTicks && storedTicks.weekStart === boundary.toISOString()){
+    STATE.setTicks = storedTicks.ticks || {};
+  } else {
+    STATE.setTicks = {};
+    saveKey("setTicks", { weekStart: boundary.toISOString(), ticks: {} });
+  }
+
+  STATE.slotState = mig.slotState || {};
+  seedActiveProgram();
+
+  // Catch up on any test already completed - including one done late, which
+  // is what would otherwise leave two lifts testing in the same week.
+  refreshSlotAlignment();
+  STATE.loaded = true;
+}

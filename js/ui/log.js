@@ -1,0 +1,78 @@
+// Log tab: searchable history and the journal.
+
+import { STATE, renderMain, book, ctx, apply } from "../state.js";
+import { logLine, logName } from "../engine/copytext.js";
+import * as LB from "../engine/logbook.js";
+import { ACCENT, ICONS, esc, fmtDate, iconSpan } from "./html.js";
+
+export function renderLog(){
+  let html = `<div class="flex-gap" style="margin-bottom:16px">
+    <button class="pill ${STATE.logSubTab==='history'?'active':''}" data-logsub="history">History</button>
+    <button class="pill ${STATE.logSubTab==='journal'?'active':''}" data-logsub="journal">Journal</button></div>`;
+  if(STATE.logSubTab==="history"){
+    html += `<div style="position:relative;margin-bottom:12px">
+      <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:#8B8F96">${ICONS.search}</span>
+      <input type="text" id="log-search" value="${esc(STATE.logSearch)}" placeholder="Search by exercise or WOD name" style="padding-left:32px"/>
+    </div><div id="log-results"></div>`;
+  } else {
+    html += `<div class="flex-gap">
+      <input type="text" id="journal-input" placeholder="Quick note or thought" style="flex:1"/>
+      <button id="journal-add-btn" style="background:${ACCENT};border:none;border-radius:12px;width:40px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer">${iconSpan('plus',18,'#121316')}</button>
+    </div>`;
+    if(!STATE.journal.length){
+      html += `<div class="card small muted" style="margin-top:12px">No notes yet.</div>`;
+    } else {
+      html += `<div style="margin-top:12px">`;
+      STATE.journal.forEach(j=>{
+        html += `<div class="card" style="padding:12px"><div class="xsmall muted" style="margin-bottom:4px">${fmtDate(j.date)}${j.day?` - ${j.day}`:''}</div>
+          <div class="small" style="color:#e7e5e4">${esc(j.text)}</div></div>`;
+      });
+      html += `</div>`;
+    }
+  }
+  return html;
+}
+
+function renderLogResults(){
+  const q = STATE.logSearch.toLowerCase();
+  const filtered = STATE.logs.filter(l => logName(l).toLowerCase().includes(q));
+  if(!filtered.length){
+    return `<div class="card small muted">${STATE.logs.length===0 ? "Nothing logged yet." : "No matches for that search."}</div>`;
+  }
+  return filtered.slice(0,60).map(l=>`<div class="card" style="padding:12px">
+    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <div class="small" style="font-weight:500;flex:1">${esc(logName(l))}
+        ${l.isTest?`<span class="xsmall good" style="margin-left:6px">TEST</span>`:''}</div>
+      <div class="xsmall muted" style="white-space:nowrap">${fmtDate(l.date)}${l.day?` - ${l.day.slice(0,3)}`:''}</div>
+      <button class="hist-del-btn" data-logid="${l.id}" title="Delete"
+        style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('trash',13,'#5c6067')}</button>
+    </div>
+    <div class="xsmall muted tab-num" style="margin-top:2px;white-space:pre-line">${esc(logLine(l))}</div></div>`).join('');
+}
+
+export function attachLogHandlers(){
+  document.querySelectorAll('[data-logsub]').forEach(b=>{
+    b.onclick = () => { STATE.logSubTab = b.dataset.logsub; renderMain(); };
+  });
+  if(STATE.logSubTab==="history"){
+    const res = document.getElementById('log-results');
+    const paint = () => {
+      res.innerHTML = renderLogResults();
+      res.querySelectorAll('.hist-del-btn').forEach(b=>{
+        b.onclick = () => {
+          const entry = STATE.logs.find(l=>l.id===b.dataset.logid);
+          if(entry && confirm(`Delete this ${logName(entry)} entry?`)){ apply(LB.deleteLog(book(), b.dataset.logid, ctx())); paint(); }
+        };
+      });
+    };
+    paint();
+    const s = document.getElementById('log-search');
+    s.oninput = () => { STATE.logSearch = s.value; paint(); };
+  } else {
+    const add = document.getElementById('journal-add-btn');
+    const inp = document.getElementById('journal-input');
+    const go = () => { apply(LB.addJournal(book(), inp.value, ctx())); inp.value=''; renderMain(); };
+    add.onclick = go;
+    inp.onkeydown = (e) => { if(e.key==='Enter') go(); };
+  }
+}
