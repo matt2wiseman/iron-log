@@ -117,8 +117,6 @@ function switchProgram(key){
   // place, so switching back resumes mid-block rather than restarting.
   seedActiveProgram();
   refreshSlotAlignment();
-  // Selected day may not exist as a training day in the new program.
-  STATE.wodDraft = null; STATE.wodEditing = false;
   renderMain();
 }
 

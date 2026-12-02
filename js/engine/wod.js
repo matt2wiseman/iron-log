@@ -29,3 +29,46 @@ export function needsWeight(name){
   if(NO_WEIGHT_PATTERNS.some(p=>n.includes(p))) return false;
   return true;
 }
+
+// ============================================================
+// Parsed WOD from the server
+// ============================================================
+// The parser is a language model, so its JSON is checked rather than trusted.
+// Returns { wod } or { error } with a message fit to show the user.
+const text = v => (typeof v === "string" ? v.trim() : typeof v === "number" && isFinite(v) ? String(v) : "");
+
+export function normalizeParsedWod(p){
+  if(!p || typeof p !== "object" || Array.isArray(p)) return { error: "The WOD reader didn't send back a workout." };
+  const list = Array.isArray(p.movements) ? p.movements : [];
+  const movements = list
+    .filter(m => m && typeof m === "object" && text(m.name))
+    .map(m => ({ name: text(m.name), scheme: text(m.scheme), load: text(m.load) }));
+  if(!movements.length) return { error: "Couldn't pick out any movements from that." };
+  return { wod: {
+    title: text(p.title) || "Custom WOD",
+    format: text(p.format) || null,
+    timeCap: text(p.timeCap) || null,
+    movements,
+    notes: text(p.notes) || null,
+  } };
+}
+
+// ============================================================
+// WOD history
+// ============================================================
+// A day's saved WOD can be copied into the log once. The day WOD keeps the
+// id of that log entry (historyLogId) so later edits update the same entry
+// instead of leaving a stale copy or creating a second one.
+
+export function wodLogFields(w){
+  return { title: w.title || "Custom WOD", format: w.format || null, timeCap: w.timeCap || null,
+           movements: Array.isArray(w.movements) ? w.movements : [], rawText: w.rawText || "", result: w.result || "" };
+}
+
+// The history entry a saved day WOD points to, if it still exists. WODs saved
+// before historyLogId existed are matched on day and title within the week.
+export function findWodHistoryLog(logs, day, w, isThisWeek){
+  if(!w || !w.savedToHistory) return null;
+  if(w.historyLogId) return logs.find(l => l.id === w.historyLogId && l.type === "customWod") || null;
+  return logs.find(l => l.type === "customWod" && l.day === day && l.title === w.title && isThisWeek(l.date)) || null;
+}

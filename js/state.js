@@ -27,9 +27,7 @@ export const STATE = {
   editingLift: null,
   logSearch: "",
   logSubTab: "history",
-  wodParsing: false,
-  wodDraft: null,
-  wodEditing: false,
+  wod: {},               // { day: { parsing, error, draft, editing, raw, result } } - WOD editor state per day
   drafts: {},            // { cardId: { rows, result, km, time, notes } } - typed but not yet logged
 };
 
@@ -165,6 +163,7 @@ export function initFromData(data){
 
   STATE.slotState = mig.slotState || {};
   STATE.drafts = {};
+  STATE.wod = {};
   seedActiveProgram();
 
   // Catch up on any test already completed - including one done late, which
@@ -193,6 +192,7 @@ export function refreshWeekScoped(){
   Object.entries(STATE.dayWods || {}).forEach(([day, w]) => { if(w && w.savedAt && new Date(w.savedAt) >= boundary) fresh[day] = w; });
   if(Object.keys(fresh).length !== Object.keys(STATE.dayWods || {}).length) persistDayWods(fresh);
   persistSetTicks({});
+  STATE.wod = {};
 }
 
 // Returns true when the calendar day or training week changed since last seen.

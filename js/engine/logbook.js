@@ -10,6 +10,7 @@ import { applyPrIfBeaten, revertPrsForLog } from "./loads.js";
 import { realignSlotsAfterTests, restoreSlotsAfterTestDelete } from "./cycle.js";
 import { tenKEquivalent, runResult } from "./paces.js";
 import { setsSummary } from "./copytext.js";
+import { wodLogFields } from "./wod.js";
 
 // Monotonic unique id. A timestamp alone collides when two entries are saved
 // in the same millisecond, which would make delete-by-id remove both.
@@ -189,4 +190,18 @@ export function addJournal(book, text, ctx){
   if(!text.trim()) return null;
   const now = nowOf(ctx);
   return { journal: [{ id:(ctx && ctx.id) || uid(now), date:now.toISOString(), day:ctx.day, text }, ...book.journal] };
+}
+
+// Copy a day's WOD into the history. Returns the patch and the new log's id.
+export function logWod(book, w, ctx){
+  const now = nowOf(ctx);
+  const id = (ctx && ctx.id) || uid(now);
+  return { id, patch: { logs: [{ id, date: now.toISOString(), day: ctx.day, type: "customWod", ...wodLogFields(w) }, ...book.logs] } };
+}
+
+// Bring an existing WOD history entry in line with an edited day WOD.
+export function updateWodLog(book, logId, w, ctx){
+  const now = nowOf(ctx);
+  if(!book.logs.some(l => l.id === logId)) return null;
+  return { logs: book.logs.map(l => l.id !== logId ? l : { ...l, ...wodLogFields(w), editedAt: now.toISOString() }) };
 }

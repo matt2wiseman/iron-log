@@ -10,7 +10,7 @@ import { buildDayCopyText } from "../engine/copytext.js";
 import * as LB from "../engine/logbook.js";
 import { ACCENT, GOOD, ICONS, esc, iconSpan, section } from "./html.js";
 import { CARDS, strengthCard, accessoryCard, runCard, skillCard, conditioningCard } from "./cards.js";
-import { wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
+import { wodUi, wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
 import { wireNumFields, rawSetRows, showFormErrors, copyToClipboard } from "./components.js";
 import { readSets, parseDecimal } from "../engine/inputs.js";
 
@@ -110,7 +110,7 @@ export function renderToday(){
   const saved = STATE.dayWods[day];
   const wodSub = saved ? esc(saved.title) : "None added";
   html += sec("wod", "WOD", wodSub,
-    (saved && !STATE.wodEditing) ? savedWodCard(day, saved) : wodEditor(day, saved));
+    (saved && !wodUi(day).editing) ? savedWodCard(day, saved) : wodEditor(day, saved));
 
   // ----- Copy workout button (always present): plain text for any app -----
   const copyText = buildDayCopyText(day, STATE.logs, STATE.journal, STATE.dayWods[day], { now: now() });
@@ -171,7 +171,7 @@ export function attachTodayHandlers(){
   if(cw) cw.onclick = () => { STATE.tab = "program"; render(); };
 
   document.querySelectorAll('[data-day]').forEach(b=>{
-    b.onclick = () => { STATE.selectedDay = b.dataset.day; STATE.wodDraft=null; STATE.wodEditing=false; renderMain(); };
+    b.onclick = () => { STATE.selectedDay = b.dataset.day; renderMain(); };
   });
   document.querySelectorAll('[data-section]').forEach(h=>{
     h.onclick = () => { const k=h.dataset.section; STATE.open[k]=!STATE.open[k]; renderMain(); };
