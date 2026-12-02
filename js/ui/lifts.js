@@ -25,7 +25,7 @@ function renderRunning(){
     <div class="card">
       <div class="grid2">
         <div><div class="lbl">Current 10k</div>
-          <input type="text" inputmode="numeric" id="run10k-input" class="tab-num" value="${STATE.run10k ? fmtTime(STATE.run10k) : ''}" placeholder="e.g. 49:30" style="font-size:18px;font-weight:600;color:${ACCENT}"/></div>
+          <input type="text" inputmode="numeric" id="run10k-input" class="tab-num" value="${esc(STATE.run10k ? fmtTime(STATE.run10k) : '')}" placeholder="e.g. 49:30" style="font-size:18px;font-weight:600;color:${ACCENT}"/></div>
         <div><div class="lbl">Goal</div><div class="disp tab-num" style="font-size:22px;font-weight:600;margin-top:4px">${fmtTime(goal)}</div>
           <div class="xsmall muted">${fmtPace(goal/10)}</div></div>
       </div>
@@ -50,10 +50,10 @@ export function renderLifts(){
       html += `<div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center">
           <div class="xsmall muted" style="text-transform:uppercase">${LIFT_LABELS[k]}</div>
-          <button class="edit-lift-btn" data-lift="${k}" style="background:none;border:none;cursor:pointer;padding:0">${iconSpan('pencil',13,'#8B8F96')}</button>
+          <button class="edit-lift-btn" data-lift="${esc(k)}" style="background:none;border:none;cursor:pointer;padding:0">${iconSpan('pencil',13,'#8B8F96')}</button>
         </div>
         ${editing
-          ? `<input inputmode="decimal" class="lift-edit-input tab-num numfield" data-lift="${k}" value="${v}" style="margin-top:4px;font-size:18px;font-weight:600;color:${ACCENT}"/>`
+          ? `<input inputmode="decimal" class="lift-edit-input tab-num numfield" data-lift="${esc(k)}" value="${esc(v)}" style="margin-top:4px;font-size:18px;font-weight:600;color:${ACCENT}"/>`
           : `<div class="disp tab-num accent" style="font-size:24px;font-weight:600;margin-top:2px">${v} <span class="small muted">kg</span></div>`}
       </div>`;
     });
@@ -71,10 +71,10 @@ export function renderLifts(){
       html += `<div class="card">
         <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
           <div class="xsmall muted" style="text-transform:uppercase;line-height:1.2">${esc(accessoryLabel(k, STATE.prs, STATE.logs))}</div>
-          <button class="edit-lift-btn" data-lift="${k}" style="background:none;border:none;cursor:pointer;padding:0">${iconSpan('pencil',13,'#8B8F96')}</button>
+          <button class="edit-lift-btn" data-lift="${esc(k)}" style="background:none;border:none;cursor:pointer;padding:0">${iconSpan('pencil',13,'#8B8F96')}</button>
         </div>
         ${editing
-          ? `<input inputmode="decimal" class="lift-edit-input tab-num numfield" data-lift="${k}" value="${v}" style="margin-top:4px;font-size:18px;font-weight:600;color:${ACCENT}"/>`
+          ? `<input inputmode="decimal" class="lift-edit-input tab-num numfield" data-lift="${esc(k)}" value="${esc(v)}" style="margin-top:4px;font-size:18px;font-weight:600;color:${ACCENT}"/>`
           : `<div class="disp tab-num" style="font-size:22px;font-weight:600;margin-top:2px;color:#C7CAD1">${v} <span class="small muted">kg</span></div>`}
       </div>`;
     });

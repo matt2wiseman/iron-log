@@ -44,7 +44,7 @@ function renderLogResults(){
       <div class="small" style="font-weight:500;flex:1">${esc(logName(l))}
         ${l.isTest?`<span class="xsmall good" style="margin-left:6px">TEST</span>`:''}</div>
       <div class="xsmall muted" style="white-space:nowrap">${fmtDate(l.date)}${l.day?` - ${l.day.slice(0,3)}`:''}</div>
-      <button class="hist-del-btn" data-logid="${l.id}" title="Delete"
+      <button class="hist-del-btn" data-logid="${esc(l.id)}" title="Delete"
         style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('trash',13,'#5c6067')}</button>
     </div>
     <div class="xsmall muted tab-num" style="margin-top:2px;white-space:pre-line">${esc(logLine(l))}</div></div>`).join('');

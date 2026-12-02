@@ -9,7 +9,7 @@ import { parseTime, fmtPace } from "../engine/paces.js";
 import { buildDayCopyText } from "../engine/copytext.js";
 import * as LB from "../engine/logbook.js";
 import { ACCENT, GOOD, ICONS, esc, iconSpan, section } from "./html.js";
-import { strengthCard, accessoryCard, runCard, skillCard, conditioningCard } from "./cards.js";
+import { CARDS, strengthCard, accessoryCard, runCard, skillCard, conditioningCard } from "./cards.js";
 import { wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
 import { wireNumFields, readSetRows, copyToClipboard } from "./components.js";
 
@@ -22,6 +22,7 @@ function dayKindLabel(cfg, sessions, syncedPos){
 }
 
 export function renderToday(){
+  CARDS.clear();
   const day = STATE.selectedDay;
   const prog = activeProgram();
   const cfg = dayConfig(prog, day);
@@ -47,7 +48,7 @@ export function renderToday(){
   }
 
   let html = `<div class="pill-row">${DAY_ORDER.map(d=>
-    `<button class="pill ${d===day?'active':''}" data-day="${d}">${d.slice(0,3)}</button>`
+    `<button class="pill ${d===day?'active':''}" data-day="${esc(d)}">${d.slice(0,3)}</button>`
   ).join('')}</div>`;
 
   html += `<div style="margin-bottom:16px">
@@ -161,7 +162,8 @@ export function attachTodayHandlers(){
 
   // Set-based cards: log, update, or delete
   document.querySelectorAll('[data-card][data-extype="strength"], [data-card][data-extype="accessory"]').forEach(card=>{
-    const ex = JSON.parse(card.dataset.exjson.replace(/&#39;/g,"'"));
+    const ex = CARDS.get(card.dataset.card);
+    if(!ex) return;
     const isStrength = card.dataset.extype==="strength";
     const logId = card.dataset.logid;
 
@@ -184,7 +186,8 @@ export function attachTodayHandlers(){
 
   // Text-result cards: log, update, or delete
   document.querySelectorAll('[data-card][data-extype="skill"], [data-card][data-extype="conditioning"]').forEach(card=>{
-    const ex = JSON.parse(card.dataset.exjson.replace(/&#39;/g,"'"));
+    const ex = CARDS.get(card.dataset.card);
+    if(!ex) return;
     const input = card.querySelector('.result-input');
     const logId = card.dataset.logid;
 
@@ -208,7 +211,8 @@ export function attachTodayHandlers(){
   });
 
   document.querySelectorAll('[data-card][data-extype="run"]').forEach(card=>{
-    const ex = JSON.parse(card.dataset.exjson.replace(/&#39;/g,"'"));
+    const ex = CARDS.get(card.dataset.card);
+    if(!ex) return;
     const logId = card.dataset.logid;
     const err = card.querySelector('.run-error');
     const read = () => {

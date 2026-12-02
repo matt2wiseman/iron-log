@@ -3,14 +3,17 @@
 
 export const ACCENT = "#E4572E", GOOD = "#7FB069";
 
-// Escape text for use in HTML content.
+// Escape text for HTML content and quoted attribute values alike.
 export function esc(s){
   return (s==null?"":String(s))
-    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/ /g,"&nbsp;");
+    .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;").replace(/\u00a0/g,"&nbsp;");
 }
-export function escAttr(obj){ return esc(JSON.stringify(obj)).replace(/'/g,'&#39;'); }
 
-export function fmtDate(d){ return new Date(d).toLocaleDateString(undefined,{month:"short",day:"numeric"}); }
+export function fmtDate(d){
+  const x = new Date(d);
+  return isNaN(x.getTime()) ? "" : x.toLocaleDateString(undefined,{month:"short",day:"numeric"});
+}
 
 export const ICONS = {
   calendar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
@@ -35,14 +38,14 @@ export function iconSpan(name,size,color){
 
 // Numeric input tuned for phones: decimal keypad, no spinner, no leading zero.
 export function numInput(cls, value, placeholder, extra){
-  return `<input inputmode="decimal" class="tab-num numfield ${cls}" value="${value===null||value===undefined?'':value}"
-    placeholder="${placeholder||''}" ${extra||''}/>`;
+  return `<input inputmode="decimal" class="tab-num numfield ${cls}" value="${esc(value===null||value===undefined?'':value)}"
+    placeholder="${esc(placeholder||'')}" ${extra||''}/>`;
 }
 
 // Collapsible section.
 export function section(key, title, subtitle, bodyHtml, open){
   return `<div class="section">
-    <div class="section-head" data-section="${key}">
+    <div class="section-head" data-section="${esc(key)}">
       <div class="titles"><div class="t">${title}</div><div class="s">${subtitle}</div></div>
       <span class="chev ${open?'open':''}">${ICONS.chevron}</span>
     </div>

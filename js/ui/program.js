@@ -85,7 +85,7 @@ function renderProgramPicker(){
       const c = p.days[d];
       return c && ((c.sessions||[]).length || (c.accessories||[]).length || c.conditioning);
     }).length;
-    html += `<div class="card" data-progpick="${p.key}" style="cursor:pointer;${active?`border:1px solid ${ACCENT}`:''}">
+    html += `<div class="card" data-progpick="${esc(p.key)}" style="cursor:pointer;${active?`border:1px solid ${ACCENT}`:''}">
       <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
         <div style="flex:1">
           <div class="disp" style="font-size:15px;font-weight:600">${esc(p.name)}</div>
@@ -135,7 +135,7 @@ function setBlockWeeks(n){
 function weekPills(slot, current, total){
   let h = `<div class="pill-row" style="margin:6px -16px 0;padding-bottom:2px">`;
   for(let n=1; n<=total; n++){
-    h += `<button class="pill ${n===current?'active':''}" data-setweek="${n}" data-slot="${slot}"
+    h += `<button class="pill ${n===current?'active':''}" data-setweek="${n}" data-slot="${esc(slot)}"
       style="padding:5px 11px">${n===total ? `${n} test` : n}</button>`;
   }
   return h + `</div>`;

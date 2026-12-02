@@ -1,13 +1,18 @@
 // Exercise cards on the Today tab: strength, accessory, run, skill and
 // conditioning. Each returns an HTML string; handlers live in today.js.
+// Every rendered exercise is kept in CARDS by id, so handlers look it up
+// instead of parsing JSON out of an attribute.
 
 import { STATE, now, paces, setTicksFor } from "../state.js";
 import { recommendedWeight } from "../engine/loads.js";
 import { isThisTrainingWeek } from "../engine/dates.js";
 import { logLine } from "../engine/copytext.js";
 import { fmtTime, fillPaces, paceText, PACE_NAMES } from "../engine/paces.js";
-import { ACCENT, GOOD, esc, escAttr, fmtDate, iconSpan, numInput } from "./html.js";
+import { ACCENT, GOOD, esc, fmtDate, iconSpan, numInput } from "./html.js";
 import { roleChip, prescriptionLine, rirLine, blockBadge } from "./prescription.js";
+
+export const CARDS = new Map();
+const register = ex => { CARDS.set(ex.id, ex); };
 
 // Small progress line so a part-finished lift is obvious at a glance. Always
 // rendered (blank at zero) so the tick handler has an element to update.
@@ -53,6 +58,7 @@ export function loggedThisWeek(exId){
 }
 
 export function strengthCard(ex){
+  register(ex);
   const rec = recommendedWeight(ex, STATE.oneRMs, STATE.logs);
   const already = loggedThisWeek(ex.id);
   const last = already ? null : lastEntryFor(ex);
@@ -62,8 +68,8 @@ export function strengthCard(ex){
     ? already.setDetails
     : Array.from({length:ex.sets}, () => ({ reps: ex.reps, weight: rec ? rec : '' }));
   const rowCount = already ? prefill.length : ex.sets;
-  return `<div class="card ${ex.isTest?'test':''}" data-card="${ex.id}" data-extype="strength"
-      data-exjson='${escAttr(ex)}' ${already?`data-logid="${already.id}"`:''}>
+  return `<div class="card ${ex.isTest?'test':''}" data-card="${esc(ex.id)}" data-extype="strength"
+      ${already?`data-logid="${esc(already.id)}"`:''}>
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
       <div>
         <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.name)}${roleChip(ex.role)}</div>
@@ -88,6 +94,7 @@ export function strengthCard(ex){
 }
 
 export function accessoryCard(ex){
+  register(ex);
   const already = loggedThisWeek(ex.id);
   const last = already ? null : lastEntryFor(ex);
   // Programmed accessories declare bodyweight explicitly. Guessing from the
@@ -102,8 +109,8 @@ export function accessoryCard(ex){
       }));
   const rowCount = already ? prefill.length : ex.sets;
   const unit = ex.repUnit || "";
-  return `<div class="card" data-card="${ex.id}" data-extype="accessory"
-      data-exjson='${escAttr(ex)}' ${already?`data-logid="${already.id}"`:''}>
+  return `<div class="card" data-card="${esc(ex.id)}" data-extype="accessory"
+      ${already?`data-logid="${esc(already.id)}"`:''}>
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
       <div>
         <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.name)}</div>
@@ -126,6 +133,7 @@ export function accessoryCard(ex){
 }
 
 export function runCard(ex){
+  register(ex);
   const already = loggedThisWeek(ex.id);
   const last = already ? null : lastEntryFor(ex);
   const p = paces();
@@ -133,8 +141,8 @@ export function runCard(ex){
   const paceLine = keys.map(k => `${PACE_NAMES[k]} ${paceText(k, p)}`).join(" &middot; ");
   const kmVal = already ? already.km : (ex.isTest ? (ex.testKm || 10) : "");
   const timeVal = already ? fmtTime(already.sec) : "";
-  return `<div class="card ${ex.isTest?'test':''}" data-card="${ex.id}" data-extype="run"
-      data-exjson='${escAttr(ex)}' ${already?`data-logid="${already.id}"`:''}>
+  return `<div class="card ${ex.isTest?'test':''}" data-card="${esc(ex.id)}" data-extype="run"
+      ${already?`data-logid="${esc(already.id)}"`:''}>
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
       <div>
         <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.isTest ? "10k Time Trial" : ex.name)}${roleChip(ex.isTest ? "test" : ex.role === "light" ? "light" : "run")}</div>
@@ -150,7 +158,7 @@ export function runCard(ex){
     ${already ? `<div class="xsmall good" style="margin-top:10px">Logged ${fmtDate(already.date)}${already.editedAt?' (edited)':''} - adjust below to correct it</div>`:''}
     <div class="grid2" style="margin-top:12px;gap:8px">
       <div><div class="lbl">Distance km</div>${numInput('f-km', kmVal, 'e.g. 8.2')}</div>
-      <div><div class="lbl">Time (mm:ss)</div><input type="text" inputmode="numeric" class="f-time tab-num" value="${timeVal}" placeholder="e.g. 42:30"/></div>
+      <div><div class="lbl">Time (mm:ss)</div><input type="text" inputmode="numeric" class="f-time tab-num" value="${esc(timeVal)}" placeholder="e.g. 42:30"/></div>
     </div>
     <input type="text" class="f-notes" style="margin-top:8px" placeholder="Notes (optional) - splits, how it felt" value="${already ? esc(already.notes||'') : ''}"/>
     <div class="xsmall accent run-error" style="margin-top:6px"></div>
@@ -164,10 +172,11 @@ export function runCard(ex){
 }
 
 export function skillCard(ex){
+  register(ex);
   const already = loggedThisWeek(ex.id);
   const last = already ? null : lastEntryFor(ex);
-  return `<div class="card ${ex.isTest?'test':''}" data-card="${ex.id}" data-extype="skill"
-      data-exjson='${escAttr(ex)}' ${already?`data-logid="${already.id}"`:''}>
+  return `<div class="card ${ex.isTest?'test':''}" data-card="${esc(ex.id)}" data-extype="skill"
+      ${already?`data-logid="${esc(already.id)}"`:''}>
     <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.name)}</div>
     <div class="small muted" style="margin-top:4px">${esc(ex.prescription)}</div>
     ${blockBadge(ex)}
@@ -186,10 +195,11 @@ export function skillCard(ex){
 }
 
 export function conditioningCard(ex){
+  register(ex);
   const already = loggedThisWeek(ex.id);
   const last = already ? null : lastEntryFor(ex);
-  return `<div class="card" data-card="${ex.id}" data-extype="conditioning"
-      data-exjson='${escAttr(ex)}' ${already?`data-logid="${already.id}"`:''}>
+  return `<div class="card" data-card="${esc(ex.id)}" data-extype="conditioning"
+      ${already?`data-logid="${esc(already.id)}"`:''}>
     <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.name)}</div>
     <div class="small muted" style="margin-top:4px">${esc(ex.detail)}</div>
     ${ex.cap ? `<div class="xsmall accent" style="margin-top:4px">${esc(ex.cap)}</div>`:''}
