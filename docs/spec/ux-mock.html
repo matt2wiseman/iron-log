@@ -1,0 +1,861 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Iron Log UX mock</title>
+<meta name="description" content="Static mock of the Iron Log rebuild: onboarding, Program week layout with a move in progress, the swap sheet, Today and Settings. Companion to docs/spec/ux.md." />
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Inter:wght@400;500;600&display=swap');
+
+  /* ---- Tokens: the app's existing palette plus the three this spec adds ---- */
+  :root{
+    --bg:#121316; --card:#1C1E22; --card2:#23262B; --sub:#26292E; --tabbar:#17181B;
+    --text:#F2F0EA; --text2:#D6D3D1; --muted:#8B8F96; --muted2:#9AA0A8;
+    --accent:#E4572E; --accent-text:#F07A52; --good:#7FB069;
+    --warn:#E9B949;            /* new: warnings, estimates */
+    --info:#8FB8E8; --info-bg:#3B5B7A;  /* new text colour; bg already used by the Volume chip */
+    --tick:#6E737B;            /* new: tick-box border that passes 3:1 */
+  }
+  *{ box-sizing:border-box; }
+  html,body{ margin:0; padding:0; }
+  body{ background:#0A0B0D; color:var(--text); font-family:'Inter',system-ui,sans-serif; -webkit-font-smoothing:antialiased; }
+  .disp{ font-family:'Oswald',sans-serif; letter-spacing:0.02em; }
+  .tab-num{ font-variant-numeric:tabular-nums; }
+  .ic{ width:20px; height:20px; fill:none; stroke:currentColor; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; flex-shrink:0; }
+  .ic.s14{ width:14px; height:14px; } .ic.s16{ width:16px; height:16px; } .ic.s18{ width:18px; height:18px; }
+  .muted{ color:var(--muted); } .muted2{ color:var(--muted2); } .good{ color:var(--good); } .accent{ color:var(--accent-text); }
+  .warnc{ color:var(--warn); } .infoc{ color:var(--info); }
+  .small{ font-size:13px; } .xs{ font-size:12px; } .lh{ line-height:1.45; }
+
+  /* ---- Page around the phones ---- */
+  .page-head{ max-width:1180px; margin:0 auto; padding:36px 20px 8px; }
+  .page-head h1{ font-family:'Oswald',sans-serif; font-weight:600; text-transform:uppercase; font-size:30px; margin:0 0 6px; letter-spacing:0.02em; }
+  .page-head p{ color:var(--muted2); font-size:14px; line-height:1.55; max-width:760px; margin:0 0 10px; }
+  .page-head code{ background:#1C1E22; padding:1px 6px; border-radius:6px; font-size:13px; }
+  .legend{ display:flex; flex-wrap:wrap; gap:8px 18px; margin:14px 0 6px; font-size:13px; color:var(--muted2); }
+  .legend span{ display:inline-flex; align-items:center; gap:7px; }
+  .legend i{ width:12px; height:12px; border-radius:4px; display:inline-block; }
+  .jump{ display:flex; flex-wrap:wrap; gap:8px; margin-top:14px; }
+  .jump a{ color:var(--text2); text-decoration:none; background:#1C1E22; border-radius:999px; padding:10px 14px; font-size:13px; font-weight:500; min-height:40px; display:inline-flex; align-items:center; }
+  .jump a:hover, .jump a:focus-visible{ background:#26292E; outline:none; }
+  .shots{ display:flex; flex-wrap:wrap; justify-content:center; gap:64px 44px; padding:28px 20px 80px; max-width:1500px; margin:0 auto; }
+  figure.shot{ margin:0; width:390px; display:flex; flex-direction:column; gap:16px; scroll-margin-top:16px; }
+  figure.shot figcaption{ font-size:14px; color:var(--muted2); line-height:1.45; min-height:42px; }
+  figure.shot figcaption b{ font-family:'Oswald',sans-serif; font-weight:600; text-transform:uppercase; letter-spacing:0.03em; color:var(--text); font-size:16px; margin-right:6px; }
+  figure.shot figcaption .k{ color:var(--accent-text); }
+  ul.notes{ margin:0; padding-left:18px; color:var(--muted2); font-size:13px; line-height:1.55; }
+  ul.notes li + li{ margin-top:4px; }
+  ul.notes code{ background:#1C1E22; padding:0 5px; border-radius:5px; font-size:12px; }
+
+  /* ---- Phone frame ---- */
+  .phone{ position:relative; width:390px; height:844px; border-radius:50px; background:var(--bg); overflow:hidden;
+    box-shadow:0 0 0 9px #050506, 0 0 0 10px #2A2D33, 0 30px 80px rgba(0,0,0,.55); }
+  .status{ position:absolute; top:0; left:0; right:0; height:47px; display:flex; align-items:center; justify-content:space-between;
+    padding:8px 34px 0 38px; font-size:15px; font-weight:600; z-index:30; pointer-events:none; }
+  .status .r{ display:flex; align-items:center; gap:6px; font-size:12px; }
+  .bat{ width:25px; height:12px; border:1.5px solid rgba(242,240,234,.55); border-radius:4px; position:relative; }
+  .bat::after{ content:""; position:absolute; top:1.5px; bottom:1.5px; left:1.5px; right:6px; background:var(--text); border-radius:1.5px; }
+  .island{ position:absolute; top:11px; left:50%; transform:translateX(-50%); width:122px; height:35px; background:#000; border-radius:20px; z-index:31; }
+  .home{ position:absolute; bottom:8px; left:50%; transform:translateX(-50%); width:134px; height:5px; border-radius:3px; background:var(--text); z-index:40; opacity:.92; }
+  .app{ position:absolute; top:47px; left:0; right:0; bottom:0; display:flex; flex-direction:column; }
+  .scroll{ flex:1; overflow-y:auto; padding:0 16px 120px; scrollbar-width:none; }
+  .scroll::-webkit-scrollbar{ display:none; }
+  @media (max-width:440px){ figure.shot, .phone{ width:100%; } }
+
+  /* ---- App chrome ---- */
+  .hdr{ padding:10px 0 14px; display:flex; justify-content:space-between; align-items:flex-start; }
+  .hdr .row{ display:flex; align-items:center; gap:8px; }
+  .hdr h1{ font-family:'Oswald',sans-serif; font-size:20px; font-weight:600; text-transform:uppercase; margin:0; letter-spacing:0.02em; }
+  .hdr p{ font-size:12px; color:var(--muted); margin:3px 0 0; }
+  .tabbar{ position:absolute; left:0; right:0; bottom:0; background:var(--tabbar); border-top:1px solid #26292E; display:flex; padding:4px 4px 26px; z-index:20; }
+  .tabbar button{ flex:1; min-height:52px; background:none; border:0; color:var(--muted); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+    font:500 11px 'Inter',sans-serif; letter-spacing:0.03em; text-transform:uppercase; }
+  .tabbar button.on{ color:var(--accent); }
+
+  /* ---- Existing components (from index.html), with the spec's size and contrast fixes ---- */
+  .card{ background:var(--card); border-radius:16px; padding:16px; margin-bottom:12px; }
+  .card.sub{ background:var(--sub); border-radius:12px; padding:10px 12px; }
+  .section{ background:var(--card); border-radius:16px; margin-bottom:12px; overflow:hidden; }
+  .section-head{ display:flex; align-items:center; justify-content:space-between; padding:12px 16px; min-height:58px; gap:10px; }
+  .section-head .t{ font-family:'Oswald',sans-serif; font-size:15px; font-weight:600; text-transform:uppercase; letter-spacing:0.02em; }
+  .section-head .s{ font-size:12px; color:var(--muted); margin-top:2px; }
+  .chev{ color:var(--muted); width:18px; height:18px; }
+  .chev.open{ transform:rotate(90deg); }
+  .section-body{ padding:0 12px 12px; }
+  .section-body > .card{ background:var(--card2); }
+  .section-body > .card .card.sub{ background:var(--sub); }
+  .pill-row{ display:flex; gap:6px; overflow-x:auto; margin:0 -16px 12px; padding:0 16px 4px; scrollbar-width:none; }
+  .pill-row::-webkit-scrollbar{ display:none; }
+  .pill{ flex-shrink:0; min-height:36px; padding:0 12px; border-radius:999px; font:600 12px 'Inter',sans-serif; text-transform:uppercase; letter-spacing:0.02em;
+    background:var(--card); color:var(--muted2); border:0; position:relative; display:inline-flex; align-items:center; gap:6px; }
+  .pill.on{ background:var(--accent); color:#121316; }
+  .pill.train::after{ content:""; position:absolute; bottom:4px; left:50%; width:4px; height:4px; margin-left:-2px; border-radius:50%; background:currentColor; opacity:.7; }
+  .lbl{ font-size:11px; text-transform:uppercase; color:var(--muted2); letter-spacing:0.04em; margin-bottom:4px; font-weight:500; }
+  .inp{ background:var(--sub); color:var(--text); border:0; border-radius:10px; padding:10px 12px; font:16px 'Inter',sans-serif; width:100%; min-height:44px; }
+  .inp::placeholder{ color:var(--muted2); }
+  .setrow{ display:grid; grid-template-columns:40px 18px 1fr 1fr; gap:8px; align-items:center; margin-bottom:4px; }
+  .setrow.head{ margin-bottom:2px; }
+  .tickhit{ width:44px; height:44px; display:grid; place-items:center; margin-left:-4px; }
+  .tick{ width:24px; height:24px; border-radius:6px; border:1.5px solid var(--tick); background:var(--sub); display:grid; place-items:center; color:transparent; }
+  .tick.on{ background:var(--good); border-color:var(--good); color:#121316; }
+  .setno{ font-family:'Oswald',sans-serif; font-size:14px; color:var(--muted2); text-align:center; }
+  .setrow.ticked .setno{ color:var(--good); }
+  .btn{ width:100%; min-height:44px; border:0; border-radius:12px; padding:10px; font-family:'Oswald',sans-serif; text-transform:uppercase; font-weight:600;
+    font-size:14px; letter-spacing:0.03em; display:inline-flex; align-items:center; justify-content:center; gap:8px; cursor:pointer; }
+  .btn-primary{ background:var(--accent); color:#121316; }
+  .btn-ghost{ background:var(--sub); color:var(--text); }
+  .btn-danger{ background:transparent; color:var(--accent-text); box-shadow:inset 0 0 0 1.5px var(--accent); }
+  .btn.auto{ width:auto; padding:0 14px; font-size:12px; }
+  .btn[disabled]{ opacity:.5; }
+  .linkbtn{ background:none; border:0; color:var(--muted2); font:500 12px 'Inter',sans-serif; text-decoration:underline; min-height:44px; padding:0 6px; display:inline-flex; align-items:center; }
+  .iconbtn{ width:44px; height:44px; display:inline-grid; place-items:center; background:none; border:0; color:var(--muted2); border-radius:12px; flex-shrink:0; }
+  .swapbtn{ min-height:44px; padding:0 12px; border-radius:999px; background:var(--sub); color:var(--text2); border:0; display:inline-flex; align-items:center; gap:6px; font:500 12px 'Inter',sans-serif; flex-shrink:0; }
+  .chip{ display:inline-flex; align-items:center; gap:4px; background:var(--sub); color:var(--muted2); border-radius:999px; padding:3px 8px; font-size:10.5px;
+    text-transform:uppercase; letter-spacing:0.04em; font-weight:600; vertical-align:middle; line-height:1.3; }
+  .chip.good{ background:var(--good); color:#121316; }
+  .chip.warn{ background:rgba(233,185,73,.15); color:var(--warn); }
+  .chip.info{ background:var(--info-bg); color:#DCE8F4; }
+  .chip.swap{ background:rgba(143,184,232,.14); color:var(--info); }
+  .btn-copy{ background:var(--card); color:#C7CAD1; border:1px solid #3A3E45; border-radius:999px; min-height:44px; padding:0 20px; font:500 13px 'Inter',sans-serif;
+    display:inline-flex; align-items:center; gap:8px; }
+
+  /* ---- Banners ---- */
+  .banner{ display:flex; gap:10px; align-items:flex-start; border-radius:14px; padding:12px 14px; margin-bottom:12px; font-size:13px; line-height:1.45; background:var(--card); }
+  .banner .ic{ margin-top:1px; }
+  .banner.info{ border:1px solid #4F7BAE; }
+  .banner.warn{ border:1px solid var(--warn); }
+  .banner b{ font-weight:600; }
+  .banner .acts{ display:flex; gap:8px; margin-top:10px; }
+
+  /* ---- Onboarding ---- */
+  .obar{ display:flex; align-items:center; justify-content:space-between; height:52px; margin:0 -8px; }
+  .obar .step{ font-size:13px; color:var(--muted2); font-weight:500; }
+  .progress{ height:4px; background:var(--sub); border-radius:2px; overflow:hidden; margin:2px 0 18px; }
+  .progress i{ display:block; height:100%; background:var(--accent); border-radius:2px; }
+  .h-xl{ font-family:'Oswald',sans-serif; font-size:28px; font-weight:600; text-transform:uppercase; margin:0 0 6px; line-height:1.12; letter-spacing:0.01em; }
+  .opt{ display:grid; grid-template-columns:22px 1fr; gap:12px; align-items:start; background:var(--card); border-radius:16px; padding:12px 16px; margin-bottom:8px;
+    border:1.5px solid transparent; min-height:64px; width:100%; text-align:left; color:var(--text); font-family:'Inter',sans-serif; }
+  .opt.on{ border-color:var(--accent); }
+  .radio{ width:22px; height:22px; border-radius:50%; border:2px solid var(--tick); margin-top:1px; }
+  .opt.on .radio{ border-color:var(--accent); background:radial-gradient(circle, var(--accent) 0 5px, transparent 5.5px); }
+  .opt .nm{ font-family:'Oswald',sans-serif; font-size:17px; font-weight:600; text-transform:uppercase; letter-spacing:0.02em; display:flex; align-items:center; gap:8px; }
+  .opt .how{ font-size:13px; color:var(--text2); line-height:1.4; margin-top:3px; }
+  .opt .who{ font-size:12px; color:var(--muted2); margin-top:4px; }
+  .dayopt{ display:grid; grid-template-columns:22px 44px 1fr; gap:12px; align-items:center; }
+  .dayopt .n{ font-family:'Oswald',sans-serif; font-size:30px; font-weight:600; line-height:1; text-align:center; }
+  .footer{ position:absolute; left:0; right:0; bottom:0; padding:12px 16px 30px; background:linear-gradient(to top, var(--bg) 78%, rgba(18,19,22,0)); z-index:10; }
+  .footer .hint{ text-align:center; font-size:12px; color:var(--muted2); margin-top:8px; }
+  .suggest{ border:1px solid var(--good); border-radius:16px; padding:10px 14px; margin-bottom:12px; background:rgba(127,176,105,.06); }
+
+  /* ---- Program: block strip and week rows ---- */
+  .wkstrip{ display:grid; grid-template-columns:repeat(8,1fr); gap:4px; margin:10px 0 8px; }
+  .wk{ height:30px; border-radius:7px; background:var(--sub); display:grid; place-items:center; font:600 12px 'Oswald',sans-serif; color:var(--muted2); }
+  .wk.done{ background:#33363C; color:var(--text2); }
+  .wk.d{ background:var(--info-bg); color:#DCE8F4; }
+  .wk.t{ background:rgba(127,176,105,.22); color:var(--good); }
+  .wk.now{ box-shadow:0 0 0 2px var(--accent); }
+  .dim{ opacity:.38; pointer-events:none; }
+  .week{ display:flex; flex-direction:column; gap:8px; }
+  .dayrow{ display:grid; grid-template-columns:40px 1fr auto; column-gap:10px; row-gap:6px; align-items:center; width:100%; text-align:left; background:var(--card);
+    border:1.5px solid transparent; border-radius:14px; padding:11px 12px; min-height:64px; color:var(--text); font-family:'Inter',sans-serif; }
+  .dayrow .d{ font-family:'Oswald',sans-serif; font-size:15px; font-weight:600; color:var(--muted2); letter-spacing:0.03em; }
+  .dayrow .ttl{ font-size:14px; font-weight:600; }
+  .dayrow .tags{ display:flex; gap:4px; margin-top:5px; flex-wrap:wrap; }
+  .tag{ font-size:10.5px; padding:2px 7px; border-radius:999px; background:var(--sub); color:var(--muted2); font-weight:500; }
+  .dayrow .act{ font:600 12px 'Oswald',sans-serif; text-transform:uppercase; letter-spacing:0.05em; display:flex; align-items:center; gap:5px; white-space:nowrap; }
+  .dayrow .why{ grid-column:2 / 4; font-size:12px; line-height:1.4; }
+  .dayrow.ok{ border-color:rgba(127,176,105,.6); } .dayrow.ok .act{ color:var(--good); }
+  .dayrow.warn{ border-color:var(--warn); } .dayrow.warn .act, .dayrow.warn .why{ color:var(--warn); }
+  .dayrow.block{ background:#18191C; border-color:#2A2D33; } .dayrow.block .ttl, .dayrow.block .act, .dayrow.block .why{ color:var(--muted2); }
+  .dayrow.block .tag{ background:#222428; }
+  .dayrow.src{ border-color:var(--accent); background:#271A16; } .dayrow.src .act{ color:var(--accent-text); }
+  .dayrow.rest .ttl{ color:var(--muted2); font-weight:500; }
+  .movebar{ position:absolute; left:10px; right:10px; bottom:92px; background:#2C2F35; border-radius:16px; padding:8px 8px 8px 14px; display:flex; align-items:center; gap:10px;
+    box-shadow:0 10px 30px rgba(0,0,0,.55); z-index:15; font-size:13px; line-height:1.35; }
+  .movebar .txt{ flex:1; }
+  .movebar b{ font-weight:600; }
+  .movebar.dock{ left:0; right:0; bottom:0; border-radius:20px 20px 0 0; padding:12px 12px 36px 16px; background:#2C2F35; border-top:1px solid #3A3E45; z-index:21; }
+
+  /* ---- Bottom sheet ---- */
+  .scrim{ position:absolute; inset:0; background:rgba(5,6,8,.68); z-index:25; }
+  .sheet{ position:absolute; left:0; right:0; bottom:0; height:88%; background:var(--card); border-radius:22px 22px 0 0; z-index:26; display:flex; flex-direction:column;
+    box-shadow:0 -12px 40px rgba(0,0,0,.5); }
+  .grab{ width:40px; height:5px; border-radius:3px; background:#4A4E56; margin:8px auto 2px; }
+  .sheet-h{ display:flex; align-items:flex-start; justify-content:space-between; padding:4px 6px 6px 16px; }
+  .sheet-h .t{ font-family:'Oswald',sans-serif; font-size:21px; font-weight:600; text-transform:uppercase; letter-spacing:0.02em; margin-top:8px; }
+  .sheet-h .c{ font-size:12px; color:var(--muted2); margin-top:3px; }
+  .sheet-b{ flex:1; overflow-y:auto; padding:4px 16px 16px; scrollbar-width:none; }
+  .sheet-b::-webkit-scrollbar{ display:none; }
+  .sheet-f{ padding:10px 16px 34px; border-top:1px solid var(--sub); background:var(--card); }
+  .sheet-f .cons{ font-size:12px; color:var(--muted2); margin-bottom:8px; text-align:center; }
+  .seg{ display:grid; grid-template-columns:1fr 1fr; background:var(--sub); border-radius:12px; padding:3px; gap:3px; }
+  .seg button{ min-height:40px; border:0; border-radius:9px; background:transparent; color:var(--muted2); font:600 13px 'Inter',sans-serif; }
+  .seg button.on{ background:var(--text); color:#121316; }
+  .fchips{ display:flex; gap:6px; overflow-x:auto; margin:14px -16px 12px; padding:0 16px 2px; scrollbar-width:none; }
+  .fchips::-webkit-scrollbar{ display:none; }
+  .fchip{ flex-shrink:0; min-height:36px; padding:0 12px; border-radius:999px; border:1px solid #3A3E45; background:transparent; color:var(--text2); font:500 12.5px 'Inter',sans-serif;
+    display:inline-flex; align-items:center; gap:5px; }
+  .fchip.on{ background:var(--text); color:#121316; border-color:var(--text); }
+  .cand{ display:grid; grid-template-columns:22px 1fr; gap:12px; padding:12px; border-radius:14px; background:var(--card2); margin-bottom:8px; border:1.5px solid transparent;
+    width:100%; text-align:left; color:var(--text); font-family:'Inter',sans-serif; }
+  .cand.on{ border-color:var(--accent); }
+  .cand .radio{ margin-top:2px; }
+  .cand.on .radio{ border-color:var(--accent); background:radial-gradient(circle, var(--accent) 0 5px, transparent 5.5px); }
+  .cand .nm{ font-weight:600; font-size:15px; }
+  .cand .eq{ font-size:12px; color:var(--muted2); font-weight:400; margin-left:4px; }
+  .cand .rs{ font-size:12.5px; color:var(--text2); line-height:1.42; margin-top:3px; }
+  .badges{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+  .badge{ font-size:11px; padding:3px 8px; border-radius:999px; font-weight:600; }
+  .badge.warn{ background:rgba(233,185,73,.14); color:var(--warn); }
+  .badge.new{ background:var(--sub); color:var(--muted2); }
+  .badge.diff{ background:rgba(143,184,232,.14); color:var(--info); }
+  .estbox{ margin-top:10px; padding:10px 12px; border-radius:10px; background:rgba(233,185,73,.08); border:1px solid rgba(233,185,73,.35); font-size:12.5px; line-height:1.45; color:var(--text2); }
+
+  /* ---- Settings lists ---- */
+  .grp-t{ font-size:11px; text-transform:uppercase; letter-spacing:0.06em; color:var(--muted); margin:22px 4px 8px; font-weight:600; }
+  .list{ background:var(--card); border-radius:16px; overflow:hidden; }
+  .li{ display:flex; align-items:center; justify-content:space-between; gap:12px; min-height:52px; padding:10px 8px 10px 14px; border-top:1px solid #26292E; }
+  .li:first-child{ border-top:0; }
+  .li .k{ font-size:14px; }
+  .li .v{ font-size:13px; color:var(--muted2); text-align:right; display:flex; align-items:center; gap:2px; }
+  .li .sub2{ font-size:12px; color:var(--muted2); margin-top:2px; }
+  .li.dashed{ outline:1.5px dashed #4A4E56; outline-offset:-5px; border-radius:12px; }
+  .stat{ display:flex; align-items:center; gap:8px; font-size:13px; }
+  .stat i{ width:8px; height:8px; border-radius:50%; display:inline-block; }
+
+  /* ---- Today extras ---- */
+  .notes-card{ border:1px dashed #3A3E45; }
+  .notes-card ul{ margin:6px 0 0; padding-left:16px; font-size:13px; color:var(--text2); line-height:1.6; }
+  .logged-row{ display:flex; align-items:center; justify-content:space-between; gap:10px; min-height:56px; padding:8px 12px 8px 16px; }
+</style>
+</head>
+<body>
+
+<!-- Icon sprite. Paths match index.html's ICONS where one exists; the rest are Lucide-style. -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-flame" viewBox="0 0 24 24"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17a2.5 2.5 0 0 0 2.5-2.5c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7.5 7.5 0 1 1-15 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></symbol>
+  <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></symbol>
+  <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 18l6-6-6-6"/></symbol>
+  <symbol id="i-back" viewBox="0 0 24 24"><path d="M15 18l-6-6 6-6"/></symbol>
+  <symbol id="i-dumbbell" viewBox="0 0 24 24"><path d="M6.5 6.5 17.5 17.5M2 8l4-4M22 16l-4 4M6 4l2 2M18 18l2 2M4 12h2M18 12h2M7 9l1.5 1.5M15.5 13.5 17 15"/></symbol>
+  <symbol id="i-notebook" viewBox="0 0 24 24"><path d="M2 6a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a2 2 0 0 1-2-2V6z"/><path d="M6 4v18"/></symbol>
+  <symbol id="i-gear" viewBox="0 0 24 24"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4M12 8h.01"/></symbol>
+  <symbol id="i-down" viewBox="0 0 24 24"><path d="M22 17 13.5 8.5 8.5 13.5 2 7M16 17h6v-6"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></symbol>
+  <symbol id="i-pencil" viewBox="0 0 24 24"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="i-download" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M17 8l-5-5-5 5M12 3v12"/></symbol>
+  <symbol id="i-move" viewBox="0 0 24 24"><path d="m21 16-4 4-4-4M17 20V4M3 8l4-4 4 4M7 4v16"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 15-6.7L21 8M21 3v5h-5M21 12a9 9 0 0 1-15 6.7L3 16M3 21v-5h5"/></symbol>
+</svg>
+
+<header class="page-head">
+  <h1>Iron Log · UX mock</h1>
+  <p>Static screens for <code>docs/spec/ux.md</code>, at 390 × 844 in the app's own style. The user is on Hybrid at Intermediate, training 5 days a week on 8-week blocks. It's week 4, the deload week. They're swapping Front Squat for Back Squat (c), and Today shows the result (d). Every string comes from §8 of the spec, and the numbers are consistent across screens. Each phone scrolls on its own.</p>
+  <div class="legend" aria-label="Colour key">
+    <span><i style="background:var(--accent)"></i>Primary action / item being moved</span>
+    <span><i style="background:var(--good)"></i>OK / done / suggested</span>
+    <span><i style="background:var(--warn)"></i>Warning / estimate</span>
+    <span><i style="background:var(--info-bg)"></i>Deload / information</span>
+    <span><i style="background:#2A2D33;border:1px solid #4A4E56"></i>Blocked (with lock and reason)</span>
+  </div>
+  <nav class="jump" aria-label="Jump to screen">
+    <a href="#a1">(a) Onboarding: level</a><a href="#a2">(a) Onboarding: days</a><a href="#b">(b) Program: moving a day</a>
+    <a href="#c">(c) Swap sheet</a><a href="#d">(d) Today</a><a href="#e">(e) Settings &amp; Data</a>
+  </nav>
+</header>
+
+<main class="shots">
+
+<!-- ============================================================ (a1) Level -->
+<figure class="shot" id="a1">
+  <figcaption><b><span class="k">(a)</span> Onboarding · Level</b>Step 3 of 9. The suggestion comes from bodyweight, sex and training history, and maxes can refine it later.</figcaption>
+  <div class="phone">
+    <div class="island"></div><div class="status"><span>9:41</span><span class="r">5G <span class="bat"></span></span></div>
+    <div class="app">
+      <div class="scroll" style="padding-bottom:110px">
+        <div class="obar">
+          <button class="iconbtn" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <span class="step">Step 3 of 9</span>
+          <span style="width:44px"></span>
+        </div>
+        <div class="progress" aria-hidden="true"><i style="width:33%"></i></div>
+
+        <h2 class="h-xl">Pick your level</h2>
+        <p class="small muted2 lh" style="margin:0 0 14px">This changes how your plan progresses, not just how hard it is. You can change it later in Program.</p>
+
+        <div class="suggest">
+          <div class="disp good" style="font-size:16px;font-weight:600;text-transform:uppercase">Suggested: Intermediate</div>
+          <div class="xs lh" style="color:var(--text2);margin-top:3px">Why: 1-3 years of training, bodyweight 82 kg. Your maxes in step 8 can fine-tune this.</div>
+        </div>
+
+        <div role="radiogroup" aria-label="Level">
+          <button class="opt" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span><span class="nm">Beginner</span>
+              <span class="how" style="display:block">Add a little weight every session. No max tests.</span>
+              <span class="who" style="display:block">Usually: under a year of steady training.</span></span>
+          </button>
+          <button class="opt on" role="radio" aria-checked="true">
+            <span class="radio"></span>
+            <span><span class="nm">Intermediate <span class="chip good">Suggested</span></span>
+              <span class="how" style="display:block">Blocks of 4-8 weeks with a lighter week, ending in a test of your new max.</span>
+              <span class="who" style="display:block">Usually: 1-3 years.</span></span>
+          </button>
+          <button class="opt" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span><span class="nm">Advanced</span>
+              <span class="how" style="display:block">Longer blocks with more variety and planned lighter weeks.</span>
+              <span class="who" style="display:block">Usually: 3+ years, and progress has slowed.</span></span>
+          </button>
+          <button class="opt" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span><span class="nm">Elite</span>
+              <span class="how" style="display:block">High volume, built to peak for competition.</span>
+              <span class="who" style="display:block">Usually: you compete.</span></span>
+          </button>
+        </div>
+      </div>
+      <div class="footer">
+        <button class="btn btn-primary">Next</button>
+      </div>
+    </div>
+    <div class="home"></div>
+  </div>
+  <ul class="notes">
+    <li>Each card says how you'll <em>progress</em>, which is what a level really changes (§2, step 3).</li>
+    <li>The suggested card is preselected, and the reason is in plain words.</li>
+    <li>If the maxes entered in step 8 point to another level, an amber nudge offers to switch.</li>
+  </ul>
+</figure>
+
+<!-- ============================================================ (a2) Days -->
+<figure class="shot" id="a2">
+  <figcaption><b><span class="k">(a)</span> Onboarding · Days per week</b>Step 4 of 9. Only valid counts are shown, and one line says why the others aren't.</figcaption>
+  <div class="phone">
+    <div class="island"></div><div class="status"><span>9:41</span><span class="r">5G <span class="bat"></span></span></div>
+    <div class="app">
+      <div class="scroll" style="padding-bottom:150px">
+        <div class="obar">
+          <button class="iconbtn" aria-label="Back"><svg class="ic"><use href="#i-back"/></svg></button>
+          <span class="step">Step 4 of 9</span>
+          <span style="width:44px"></span>
+        </div>
+        <div class="progress" aria-hidden="true"><i style="width:44%"></i></div>
+
+        <h2 class="h-xl">How many days a week can you train?</h2>
+        <p class="small muted2" style="margin:0 0 16px">Hybrid · Intermediate</p>
+
+        <div role="radiogroup" aria-label="Days per week">
+          <button class="opt dayopt" role="radio" aria-checked="false">
+            <span class="radio"></span><span class="n">3</span>
+            <span class="how" style="margin:0">Run and lift on the same days: 2 strength sessions and 3 key runs.</span>
+          </button>
+          <button class="opt dayopt" role="radio" aria-checked="false">
+            <span class="radio"></span><span class="n">4</span>
+            <span class="how" style="margin:0">2 lower and 1 upper session, plus 3 key runs.</span>
+          </button>
+          <button class="opt dayopt on" role="radio" aria-checked="true">
+            <span class="radio"></span><span class="n">5</span>
+            <span><span class="chip good" style="margin-bottom:4px">Recommended</span>
+              <span class="how" style="display:block;margin:0">2 lower, 2 upper and 3 key runs. The full plan.</span></span>
+          </button>
+          <button class="opt dayopt" role="radio" aria-checked="false">
+            <span class="radio"></span><span class="n">6</span>
+            <span class="how" style="margin:0">Adds an easy run and a core and mobility day.</span>
+          </button>
+        </div>
+
+        <div class="flex xs lh" style="display:flex;gap:8px;color:var(--muted2);margin-top:6px">
+          <svg class="ic s16" style="margin-top:1px"><use href="#i-info"/></svg>
+          <span>Not offered: 2 days (too few to train strength and running) and 7 days (Intermediate needs at least one rest day).</span>
+        </div>
+      </div>
+      <div class="footer">
+        <button class="btn btn-primary">Next</button>
+        <div class="hint">Next: choose which days.</div>
+      </div>
+    </div>
+    <div class="home"></div>
+  </div>
+  <ul class="notes">
+    <li>The counts and their descriptions come from <code>validDayCounts(program, level)</code> (§11). The Hybrid ranges are from <code>hybrid-running.md</code> §C1 (Intermediate: 3-6).</li>
+    <li>Rows are 64 px or taller, with the count in large type, so they're easy to hit with a thumb.</li>
+    <li>The next step picks the weekdays and shows a live preview of where each session lands.</li>
+  </ul>
+</figure>
+
+<!-- ============================================================ (b) Program move -->
+<figure class="shot" id="b">
+  <figcaption><b><span class="k">(b)</span> Program · Moving a day</b>Thursday's session is being moved. Every other day shows what would happen if you tap it.</figcaption>
+  <div class="phone">
+    <div class="island"></div><div class="status"><span>9:41</span><span class="r">5G <span class="bat"></span></span></div>
+    <div class="app">
+      <div class="scroll" style="padding-bottom:110px">
+        <header class="hdr">
+          <div><div class="row"><svg class="ic" style="color:var(--accent)"><use href="#i-flame"/></svg><h1>Iron Log</h1></div>
+          <p>Hybrid · Intermediate · Week 4 of 8</p></div>
+        </header>
+
+        <div class="card dim" style="padding:10px 14px;margin-bottom:0;display:flex;justify-content:space-between;align-items:center">
+          <span class="small"><b class="disp" style="font-size:15px;text-transform:uppercase;letter-spacing:0.03em">Hybrid</b> · Block 2 · Week 4 of 8</span>
+          <span class="chip info">Deload</span>
+        </div>
+
+        <div class="lbl" style="margin:16px 2px 8px">Your week</div>
+        <div class="week">
+          <button class="dayrow ok" aria-label="Monday, Intervals plus Lower A. Swap days.">
+            <span class="d">MON</span>
+            <span><span class="ttl">Intervals + Lower A</span><span class="tags"><span class="tag">Hard run</span><span class="tag">Heavy legs</span></span></span>
+            <span class="act"><svg class="ic s14"><use href="#i-swap"/></svg>Swap days</span>
+          </button>
+          <button class="dayrow block" aria-disabled="true" aria-label="Tuesday, Upper A. Can't go here: two heavy leg days in a row, Monday and Tuesday, plus 1 more.">
+            <span class="d">TUE</span>
+            <span><span class="ttl">Upper A</span><span class="tags"><span class="tag">Heavy upper</span></span></span>
+            <span class="act"><svg class="ic s14"><use href="#i-lock"/></svg>Can't</span>
+            <span class="why">Can't go here: two heavy leg days in a row (Mon, Tue). (+1 more)</span>
+          </button>
+          <button class="dayrow ok rest" aria-label="Wednesday, rest. Move here.">
+            <span class="d">WED</span>
+            <span class="ttl">Rest</span>
+            <span class="act"><svg class="ic s14"><use href="#i-check"/></svg>Move here</span>
+          </button>
+          <div class="dayrow src" aria-current="true">
+            <span class="d" style="color:var(--accent-text)">THU</span>
+            <span><span class="ttl">Tempo + Lower B</span><span class="tags"><span class="tag">Hard run</span><span class="tag">Heavy legs</span></span></span>
+            <span class="act"><svg class="ic s14"><use href="#i-move"/></svg>Moving</span>
+          </div>
+          <button class="dayrow warn" aria-label="Friday, Upper B. Warning: long run the day after heavy legs, Friday and Saturday. Swap days.">
+            <span class="d">FRI</span>
+            <span><span class="ttl">Upper B</span><span class="tags"><span class="tag">Heavy upper</span></span></span>
+            <span class="act"><svg class="ic s14"><use href="#i-alert"/></svg>Swap days</span>
+            <span class="why">Long run the day after heavy legs (Fri, Sat).</span>
+          </button>
+          <button class="dayrow ok" aria-label="Saturday, Long run. Swap days.">
+            <span class="d">SAT</span>
+            <span><span class="ttl">Long run</span><span class="tags"><span class="tag">Long run</span></span></span>
+            <span class="act"><svg class="ic s14"><use href="#i-swap"/></svg>Swap days</span>
+          </button>
+          <button class="dayrow block rest" aria-disabled="true" aria-label="Sunday, rest. Can't go here: heavy legs on Sunday, then a hard run on Monday.">
+            <span class="d">SUN</span>
+            <span class="ttl">Rest</span>
+            <span class="act"><svg class="ic s14"><use href="#i-lock"/></svg>Can't</span>
+            <span class="why">Can't go here: heavy legs on Sunday, then a hard run on Monday.</span>
+          </button>
+        </div>
+
+        <div class="dim">
+          <p class="xs muted2 lh" style="margin:12px 2px 0">Just this week? You don't need to move anything. Open the day on Today and log it whenever you train.</p>
+          <button class="linkbtn" style="margin-top:4px">Reset to recommended layout</button>
+        </div>
+      </div>
+
+      <div class="movebar dock" role="status">
+        <svg class="ic s18" style="color:var(--accent)"><use href="#i-move"/></svg>
+        <span class="txt"><b>Moving Tempo + Lower B.</b> Tap a day to put it there.</span>
+        <button class="btn btn-ghost auto" style="background:#3A3E45">Cancel</button>
+      </div>
+    </div>
+    <div class="home"></div>
+  </div>
+  <ul class="notes">
+    <li><b>Tap-to-move, not drag</b> (§3.3). The whole row is the target, and its outcome is shown before you tap.</li>
+    <li><b>Blocked</b> (Tue, Sun): a lock, the word "Can't" and the reason. The row is <code>aria-disabled</code>; tapping it shows the full reason. Sunday is blocked because the week wraps round to Monday's intervals.</li>
+    <li><b>Warned</b> (Fri): tapping opens "Move anyway?" with the full reason. OK targets commit at once, followed by an Undo snackbar.</li>
+    <li>The rules shown follow <code>hybrid-running.md</code> R1, R5 and R6 at Intermediate. Tapping a day with a session swaps the two days; tapping a rest day moves the session there.</li>
+    <li>While moving, the header collapses to one dimmed line and the move bar takes the tab bar's place, so all seven days fit and Cancel is under the thumb.</li>
+  </ul>
+</figure>
+
+<!-- ============================================================ (c) Swap sheet -->
+<figure class="shot" id="c">
+  <figcaption><b><span class="k">(c)</span> Swap sheet · Front Squat</b>Opened from the Today card. Back Squat is selected and has an estimated max.</figcaption>
+  <div class="phone">
+    <div class="island"></div><div class="status"><span>9:41</span><span class="r">5G <span class="bat"></span></span></div>
+    <div class="app">
+      <div class="scroll">
+        <header class="hdr">
+          <div><div class="row"><svg class="ic" style="color:var(--accent)"><use href="#i-flame"/></svg><h1>Iron Log</h1></div>
+          <p>Hybrid · Intermediate · Week 4 of 8</p></div>
+        </header>
+        <div class="disp" style="font-size:24px;font-weight:600;text-transform:uppercase">Monday</div>
+        <div class="card" style="margin-top:12px"><div class="disp" style="font-size:16px;font-weight:600">Front Squat</div><div class="xs muted">3 × 5 @ 60%</div></div>
+      </div>
+      <nav class="tabbar" aria-hidden="true">
+        <button class="on"><svg class="ic"><use href="#i-calendar"/></svg>Today</button>
+        <button><svg class="ic"><use href="#i-chevron"/></svg>Program</button>
+        <button><svg class="ic"><use href="#i-dumbbell"/></svg>Lifts</button>
+        <button><svg class="ic"><use href="#i-notebook"/></svg>Log</button>
+        <button><svg class="ic"><use href="#i-gear"/></svg>Settings</button>
+      </nav>
+    </div>
+    <div class="scrim"></div>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="swap-t">
+      <div class="grab" aria-hidden="true"></div>
+      <div class="sheet-h">
+        <div>
+          <div class="t" id="swap-t">Swap Front Squat</div>
+          <div class="c">Intervals + Lower A · Monday · Deload · Week 4 of 8</div>
+        </div>
+        <button class="iconbtn" aria-label="Close"><svg class="ic"><use href="#i-x"/></svg></button>
+      </div>
+      <div class="sheet-b">
+        <div class="seg" role="radiogroup" aria-label="Swap for">
+          <button class="on" role="radio" aria-checked="true">Whole block</button>
+          <button role="radio" aria-checked="false">Today only</button>
+        </div>
+        <div class="xs muted2 lh" style="margin:8px 2px 0">Applies to every Front Squat session (Mon, Thu) until this block ends on 3 Jan.</div>
+
+        <div class="fchips" role="group" aria-label="Filters">
+          <button class="fchip on" aria-pressed="true"><svg class="ic s14"><use href="#i-check"/></svg>My gym</button>
+          <button class="fchip on" aria-pressed="true">All</button>
+          <button class="fchip" aria-pressed="false">Strength</button>
+          <button class="fchip" aria-pressed="false">Muscle size</button>
+          <button class="fchip" aria-pressed="false">Easy on joints</button>
+          <button class="fchip" aria-pressed="false">Home gym</button>
+          <button class="fchip" aria-pressed="false">Power</button>
+        </div>
+
+        <div role="radiogroup" aria-label="Exercises">
+          <button class="cand on" role="radio" aria-checked="true">
+            <span class="radio"></span>
+            <span>
+              <span class="nm">Back Squat<span class="eq">barbell</span></span>
+              <span class="rs" style="display:block">Same squat with the bar on your back. Expect about 15-20% more weight, and more hip and back work.</span>
+              <span class="badges"><span class="badge warn">Estimated: about 117.5 kg</span></span>
+              <span class="estbox" style="display:block">We'll estimate your Back Squat max at about 117.5 kg from your Front Squat (100 kg). It's a starting guess: people vary by 10% or more, so your first session checks it.</span>
+            </span>
+          </button>
+          <button class="cand" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span>
+              <span class="nm">Safety-Bar Squat<span class="eq">barbell</span></span>
+              <span class="rs" style="display:block">Closest feel to a front squat, without the front-rack strain on wrists and elbows.</span>
+              <span class="badges"><span class="badge new">New: first session finds your weight</span></span>
+            </span>
+          </button>
+          <button class="cand" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span>
+              <span class="nm">Hack Squat<span class="eq">machine</span></span>
+              <span class="rs" style="display:block">Quad-focused squat on a fixed path. Same training effect, with no balance or rack needed.</span>
+              <span class="badges"><span class="badge new">New: first session finds your weight</span></span>
+            </span>
+          </button>
+          <button class="cand" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span>
+              <span class="nm">Leg Press<span class="eq">machine</span></span>
+              <span class="rs" style="display:block">Quad and glute work with no load on your spine.</span>
+              <span class="badges"><span class="badge new">New: first session finds your weight</span></span>
+            </span>
+          </button>
+          <button class="cand" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span>
+              <span class="nm">Goblet Squat<span class="eq">dumbbell or kettlebell</span></span>
+              <span class="rs" style="display:block">Front-loaded squat that teaches the same upright position.</span>
+              <span class="badges"><span class="badge new">New: first session finds your weight</span></span>
+            </span>
+          </button>
+          <button class="cand" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span>
+              <span class="nm">Zercher Squat<span class="eq">barbell</span></span>
+              <span class="rs" style="display:block">Same squat pattern, with more upper-back and core demand.</span>
+              <span class="badges"><span class="badge new">New: first session finds your weight</span></span>
+            </span>
+          </button>
+          <button class="cand" role="radio" aria-checked="false">
+            <span class="radio"></span>
+            <span>
+              <span class="nm">Double Kettlebell Front Squat<span class="eq">kettlebells</span></span>
+              <span class="rs" style="display:block">No load on your spine and less technique needed. Works in a home gym.</span>
+              <span class="badges"><span class="badge new">New: first session finds your weight</span></span>
+            </span>
+          </button>
+        </div>
+
+        <div class="xs muted2 lh" style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin:4px 2px 12px">
+          <span>1 more hidden: not in your gym or not suited to your level.</span>
+          <button class="linkbtn" style="flex-shrink:0">Show all</button>
+        </div>
+
+        <div class="banner info" style="margin-bottom:0">
+          <svg class="ic s18 infoc"><use href="#i-info"/></svg>
+          <span>Your test is in week 8. You'll test Back Squat instead, and your Front Squat max stays at 100 kg.</span>
+        </div>
+      </div>
+      <div class="sheet-f">
+        <div class="cons">Whole block: Mon and Thu until 3 Jan</div>
+        <button class="btn btn-primary"><svg class="ic s16"><use href="#i-swap"/></svg>Swap to Back Squat</button>
+      </div>
+    </section>
+    <div class="home"></div>
+  </div>
+  <ul class="notes">
+    <li>Main-lift swaps default to <b>Whole block</b>, with <b>Today only</b> as the alternative (Decided). Accessories get Everywhere, Only Mondays or Today only (§4.2).</li>
+    <li>Candidates are the library's list for <code>front-squat</code>, in its order, filtered by level and gym. Belt Squat is hidden because this gym has no belt squat machine.</li>
+    <li>Only the Back Squat has a ratio (0.85, medium confidence), so it gets an amber estimate. The rest are found by "reps left in the tank" in the first session.</li>
+    <li>In Powerlifting, a competition lift would show an amber warning here (warn, don't block). On test day, the scope control becomes "Test Back Squat instead" or "Postpone the test".</li>
+  </ul>
+</figure>
+
+<!-- ============================================================ (d) Today -->
+<figure class="shot" id="d">
+  <figcaption><b><span class="k">(d)</span> Today · Deload, notes, swap</b>Monday after the swap. The morning run is logged, and the lifts are in progress.</figcaption>
+  <div class="phone">
+    <div class="island"></div><div class="status"><span>18:12</span><span class="r">5G <span class="bat"></span></span></div>
+    <div class="app">
+      <div class="scroll">
+        <header class="hdr">
+          <div><div class="row"><svg class="ic" style="color:var(--accent)"><use href="#i-flame"/></svg><h1>Iron Log</h1></div>
+          <p>Hybrid · Intermediate · Week 4 of 8</p></div>
+        </header>
+
+        <div class="pill-row" role="tablist" aria-label="Day">
+          <button class="pill on train" role="tab" aria-selected="true">Mon</button>
+          <button class="pill train" role="tab">Tue</button>
+          <button class="pill" role="tab">Wed</button>
+          <button class="pill train" role="tab">Thu</button>
+          <button class="pill train" role="tab">Fri</button>
+          <button class="pill train" role="tab">Sat</button>
+          <button class="pill" role="tab">Sun</button>
+        </div>
+
+        <div style="margin-bottom:14px">
+          <div class="disp" style="font-size:24px;text-transform:uppercase;font-weight:600">Monday</div>
+          <div class="small accent" style="display:flex;align-items:center;flex-wrap:wrap">Intervals + Lower A · Week 4 of 8 <button class="linkbtn" style="color:var(--muted2);min-height:32px">change week</button></div>
+        </div>
+
+        <div class="banner info" role="note">
+          <svg class="ic s18 infoc"><use href="#i-down"/></svg>
+          <span><b class="infoc">Deload week.</b> Lighter weights and fewer sets so your body can catch up. It should feel easy. That's the point. Back to full training next week.</span>
+        </div>
+
+        <div class="card notes-card" style="padding:12px 44px 12px 14px;position:relative">
+          <div class="lbl" style="margin:0">Warm-up &amp; rehab</div>
+          <button class="iconbtn" aria-label="Edit Monday notes" style="position:absolute;top:2px;right:2px"><svg class="ic s16"><use href="#i-pencil"/></svg></button>
+          <ul style="margin-top:4px">
+            <li>5 min easy bike</li>
+            <li>90/90 hip switches 2 × 8</li>
+            <li>Banded ankle mobilisation 2 × 10 each side</li>
+            <li>Left knee: Spanish squat hold 3 × 45 s</li>
+          </ul>
+        </div>
+
+        <div class="section">
+          <div class="section-head" role="button" aria-expanded="false">
+            <div><div class="t">Run</div><div class="s">Intervals · 1/1 logged</div></div>
+            <div style="display:flex;align-items:center;gap:8px"><svg class="ic s18 good"><use href="#i-check"/></svg><svg class="chev ic"><use href="#i-chevron"/></svg></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head" role="button" aria-expanded="true">
+            <div><div class="t">Strength &amp; Accessories</div><div class="s">0/3 logged this week</div></div>
+            <svg class="chev open ic"><use href="#i-chevron"/></svg>
+          </div>
+          <div class="section-body">
+            <!-- Swapped exercise -->
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                <div>
+                  <div class="disp" style="font-size:17px;font-weight:600">Back Squat <span class="chip info" style="margin-left:4px">Deload</span></div>
+                  <div style="display:flex;align-items:center;flex-wrap:wrap;gap:4px 6px;margin-top:5px">
+                    <span class="chip swap"><svg class="ic" style="width:11px;height:11px"><use href="#i-swap"/></svg>Swapped</span>
+                    <span class="xs muted2">in place of Front Squat</span>
+                  </div>
+                </div>
+                <button class="swapbtn" aria-label="Change swap for Back Squat"><svg class="ic s14"><use href="#i-swap"/></svg>Change</button>
+              </div>
+              <div class="small" style="margin-top:8px;color:var(--text2)">3 × 5 @ 60% · about 70 kg <span class="chip warn" style="margin-left:2px">Estimated max</span></div>
+              <div class="xs lh" style="margin-top:6px;color:var(--warn)">Estimated from your Front Squat. If set 1 feels much easier or harder than the target, change the weight for the other sets. We'll correct your max from what you log.</div>
+              <div class="xs" style="margin-top:6px;color:var(--muted2)">Target: about 4 reps left in the tank. Should feel easy.</div>
+              <div class="xs" style="text-transform:uppercase;letter-spacing:0.04em;color:var(--muted2);margin-top:6px">Week 4/8 · Deload</div>
+
+              <div class="card sub" style="margin-top:10px;margin-bottom:0"><div class="lbl">Last time</div>
+                <div class="xs" style="color:var(--text2)">First time logging Back Squat in Iron Log.</div></div>
+
+              <div class="xs" style="margin-top:10px;color:var(--muted2)">1/3 sets ticked</div>
+              <div style="margin-top:6px">
+                <div class="setrow head"><div></div><div></div><div class="lbl" style="margin:0">Reps</div><div class="lbl" style="margin:0">Weight kg</div></div>
+                <div class="setrow ticked"><label class="tickhit"><span class="tick on"><svg class="ic s14" style="stroke-width:3"><use href="#i-check"/></svg></span></label><div class="setno">1</div>
+                  <input class="inp tab-num" value="5" inputmode="numeric" aria-label="Set 1 reps"/><input class="inp tab-num" value="70" inputmode="decimal" aria-label="Set 1 weight"/></div>
+                <div class="setrow"><label class="tickhit"><span class="tick"></span></label><div class="setno">2</div>
+                  <input class="inp tab-num" value="5" inputmode="numeric" aria-label="Set 2 reps"/><input class="inp tab-num" value="70" inputmode="decimal" aria-label="Set 2 weight"/></div>
+                <div class="setrow"><label class="tickhit"><span class="tick"></span></label><div class="setno">3</div>
+                  <input class="inp tab-num" value="5" inputmode="numeric" aria-label="Set 3 reps"/><input class="inp tab-num" value="70" inputmode="decimal" aria-label="Set 3 weight"/></div>
+              </div>
+              <button class="btn btn-primary" style="margin-top:8px">Log Sets</button>
+            </div>
+
+            <!-- Normal accessory -->
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+                <div>
+                  <div class="disp" style="font-size:17px;font-weight:600">Romanian Deadlift</div>
+                  <div class="xs muted2" style="margin-top:2px">Suggested 2 × 8 · deload: one set fewer</div>
+                  <div class="small" style="margin-top:3px;color:var(--muted2)">Hips back, feel the hamstring stretch</div>
+                </div>
+                <button class="swapbtn" aria-label="Swap Romanian Deadlift"><svg class="ic s14"><use href="#i-swap"/></svg>Swap</button>
+              </div>
+              <div class="card sub" style="margin-top:10px;margin-bottom:0"><div class="lbl">Last time · 1 week ago</div>
+                <div class="xs" style="color:var(--text2)">3 × 8 @ 85kg</div></div>
+              <div style="margin-top:10px">
+                <div class="setrow head"><div></div><div></div><div class="lbl" style="margin:0">Reps</div><div class="lbl" style="margin:0">Weight kg</div></div>
+                <div class="setrow"><label class="tickhit"><span class="tick"></span></label><div class="setno">1</div>
+                  <input class="inp tab-num" value="8" inputmode="numeric" aria-label="Set 1 reps"/><input class="inp tab-num" value="80" inputmode="decimal" aria-label="Set 1 weight"/></div>
+                <div class="setrow"><label class="tickhit"><span class="tick"></span></label><div class="setno">2</div>
+                  <input class="inp tab-num" value="8" inputmode="numeric" aria-label="Set 2 reps"/><input class="inp tab-num" value="80" inputmode="decimal" aria-label="Set 2 weight"/></div>
+              </div>
+              <button class="btn btn-primary" style="margin-top:8px">Log Sets</button>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head" role="button" aria-expanded="false">
+            <div><div class="t">WOD</div><div class="s">None added</div></div>
+            <svg class="chev ic"><use href="#i-chevron"/></svg>
+          </div>
+        </div>
+
+        <div style="margin-top:20px;display:flex;flex-direction:column;align-items:center;gap:6px">
+          <button class="btn-copy"><svg class="ic s14"><use href="#i-copy"/></svg>Copy workout</button>
+          <div class="xs muted2">Copies what you've logged and your notes as plain text.</div>
+        </div>
+      </div>
+
+      <nav class="tabbar" aria-label="Tabs">
+        <button class="on" aria-current="page"><svg class="ic"><use href="#i-calendar"/></svg>Today</button>
+        <button><svg class="ic"><use href="#i-chevron"/></svg>Program</button>
+        <button><svg class="ic"><use href="#i-dumbbell"/></svg>Lifts</button>
+        <button><svg class="ic"><use href="#i-notebook"/></svg>Log</button>
+        <button><svg class="ic"><use href="#i-gear"/></svg>Settings</button>
+      </nav>
+    </div>
+    <div class="home"></div>
+  </div>
+  <ul class="notes">
+    <li><b>Deload banner</b> (blue) with the reason in plain words. Role chips read "Deload" this week (§6.2).</li>
+    <li><b>Day notes</b> sit above the work, since warm-up comes first. Editing happens in place (§5).</li>
+    <li><b>Swapped</b> chip, plus "in place of Front Squat" and <b>Change</b>. The estimated max gets an amber chip and a line on how the first session corrects it. "Last time" uses the Back Squat's own history (§4.5-4.7).</li>
+    <li>The morning run is logged, so its section sits collapsed with a check. The run comes first today, so its section comes first. Tick boxes have a 44 px hit area, and inputs are 16 px so iOS doesn't zoom.</li>
+  </ul>
+</figure>
+
+<!-- ============================================================ (e) Settings -->
+<figure class="shot" id="e">
+  <figcaption><b><span class="k">(e)</span> Settings · Data</b>A new fifth tab. The save-failure banner is shown as it appears on every tab.</figcaption>
+  <div class="phone">
+    <div class="island"></div><div class="status"><span>21:30</span><span class="r">5G <span class="bat"></span></span></div>
+    <div class="app">
+      <div class="scroll">
+        <header class="hdr">
+          <div><div class="row"><svg class="ic" style="color:var(--accent)"><use href="#i-flame"/></svg><h1>Iron Log</h1></div>
+          <p>Hybrid · Intermediate · Week 4 of 8</p></div>
+        </header>
+
+        <div class="banner warn" role="alert" style="flex-direction:column;gap:0">
+          <div style="display:flex;gap:10px">
+            <svg class="ic s18 warnc"><use href="#i-alert"/></svg>
+            <span><b class="warnc">Couldn't save your last change.</b> Your phone may be out of space for Iron Log, or private browsing is on. Download a backup now so nothing is lost.</span>
+          </div>
+          <div class="acts">
+            <button class="btn btn-primary" style="flex:1"><svg class="ic s16"><use href="#i-download"/></svg>Download backup</button>
+            <button class="btn btn-ghost auto">Try again</button>
+          </div>
+        </div>
+
+        <div class="disp" style="font-size:24px;text-transform:uppercase;font-weight:600;margin-top:6px">Settings</div>
+
+        <div class="grp-t">Your plan</div>
+        <div class="list">
+          <div class="li"><div><div class="k">Hybrid · Intermediate</div><div class="sub2">5 days · 8-week blocks</div></div>
+            <button class="linkbtn" style="text-decoration:none;color:var(--accent-text);font-weight:600">Change in Program <svg class="ic s14"><use href="#i-chevron"/></svg></button></div>
+        </div>
+
+        <div class="grp-t">Profile</div>
+        <div class="list">
+          <div class="li"><span class="k">Bodyweight</span><span class="v tab-num">82 kg · updated 3 weeks ago<svg class="ic s16"><use href="#i-chevron"/></svg></span></div>
+          <div class="li"><span class="k">Sex</span><span class="v">Male<svg class="ic s16"><use href="#i-chevron"/></svg></span></div>
+          <div class="li"><span class="k">Training history</span><span class="v">1-3 years<svg class="ic s16"><use href="#i-chevron"/></svg></span></div>
+        </div>
+
+        <div class="grp-t">Goals</div>
+        <div class="list">
+          <div class="li"><div><div class="k">Run goal</div><div class="sub2">Paces come from your current time; this is the target.</div></div>
+            <span class="v tab-num" style="flex-shrink:0">10k in 45:00<svg class="ic s16"><use href="#i-chevron"/></svg></span></div>
+          <div class="li dashed"><div><div class="k">Hyrox race</div><div class="sub2">Shown on the Hyrox program only</div></div>
+            <span class="v tab-num" style="flex-shrink:0">13 Mar 2027 · Open Men<svg class="ic s16"><use href="#i-chevron"/></svg></span></div>
+        </div>
+
+        <div class="grp-t">Your gym</div>
+        <div class="list">
+          <div class="li"><span class="k">Equipment</span><span class="v">Full gym · 31 items<svg class="ic s16"><use href="#i-chevron"/></svg></span></div>
+        </div>
+
+        <div class="grp-t">Data</div>
+        <div class="card" style="padding:14px">
+          <div class="stat"><i style="background:var(--warn)"></i><span class="warnc">Not saved: see the message at the top</span></div>
+          <div style="display:flex;gap:8px;margin-top:12px">
+            <button class="btn btn-ghost" style="flex:1"><svg class="ic s16"><use href="#i-download"/></svg>Download backup</button>
+            <button class="btn btn-ghost" style="flex:1"><svg class="ic s16"><use href="#i-upload"/></svg>Restore from file</button>
+          </div>
+          <div class="xs muted2 lh" style="margin-top:8px">Includes your plan, every log, maxes, notes and settings.</div>
+
+          <div style="display:flex;justify-content:space-between;align-items:baseline;margin-top:16px">
+            <div class="lbl" style="margin:0">Automatic backups</div>
+            <div class="xs muted2">One a day, kept for 7 days.</div>
+          </div>
+          <div style="margin-top:4px">
+            <div class="li" style="padding-left:0;padding-right:0"><div><div class="small">Today 06:12</div><div class="sub2 tab-num">412 sessions · Week 4 of 8</div></div><button class="btn btn-ghost auto"><svg class="ic s14"><use href="#i-refresh"/></svg>Restore</button></div>
+            <div class="li" style="padding-left:0;padding-right:0"><div><div class="small">Yesterday 06:03</div><div class="sub2 tab-num">409 sessions · Week 3 of 8</div></div><button class="btn btn-ghost auto"><svg class="ic s14"><use href="#i-refresh"/></svg>Restore</button></div>
+            <div class="li" style="padding-left:0;padding-right:0"><div><div class="small">Sat 28 Nov 07:40</div><div class="sub2 tab-num">408 sessions · Week 3 of 8</div></div><button class="btn btn-ghost auto"><svg class="ic s14"><use href="#i-refresh"/></svg>Restore</button></div>
+            <div class="li" style="padding-left:0;padding-right:0"><div><div class="small">Fri 27 Nov 06:15</div><div class="sub2 tab-num">405 sessions · Week 3 of 8</div></div><button class="btn btn-ghost auto"><svg class="ic s14"><use href="#i-refresh"/></svg>Restore</button></div>
+            <button class="linkbtn">Show 3 more</button>
+            <div class="li" style="padding-left:0;padding-right:0"><div><div class="small">Before upgrade · 27 Nov</div><div class="sub2 tab-num">404 sessions · Week 3 of 6</div></div><button class="btn btn-ghost auto"><svg class="ic s14"><use href="#i-refresh"/></svg>Restore</button></div>
+          </div>
+        </div>
+
+        <div class="grp-t">Units</div>
+        <div class="list">
+          <div class="li"><div><div class="k">Weight</div><div class="sub2">Iron Log uses kilograms only.</div></div><span class="v">kg</span></div>
+        </div>
+
+        <div class="grp-t">About</div>
+        <div class="list">
+          <div class="li"><div><div class="k">Iron Log 2.0</div><div class="sub2">Made for training with mates.</div></div></div>
+        </div>
+        <p class="xs muted2 lh" style="margin:12px 4px 0">Your data is stored only on this phone. Download a backup before you clear your browser or change phones.</p>
+      </div>
+
+      <nav class="tabbar" aria-label="Tabs">
+        <button><svg class="ic"><use href="#i-calendar"/></svg>Today</button>
+        <button><svg class="ic"><use href="#i-chevron"/></svg>Program</button>
+        <button><svg class="ic"><use href="#i-dumbbell"/></svg>Lifts</button>
+        <button><svg class="ic"><use href="#i-notebook"/></svg>Log</button>
+        <button class="on" aria-current="page"><svg class="ic"><use href="#i-gear"/></svg>Settings</button>
+      </nav>
+    </div>
+    <div class="home"></div>
+  </div>
+  <ul class="notes">
+    <li><b>Settings is a fifth tab</b>, and Account will go at the top later. Plan settings stay in Program; the "Your plan" row links there (§1).</li>
+    <li>The <b>save-failure banner</b> (<code>role="alert"</code>) appears on every tab until a save succeeds. Its main action is a backup download.</li>
+    <li><b>Restore</b> and <b>Restore from file</b> open a summary sheet comparing the file with this phone, labelled "Replace my data", and make a safety backup first (§7.5).</li>
+    <li>Safety backups (before an upgrade, import, restore or repair) are kept apart from the 7 daily ones, so a few imports can't push out daily history.</li>
+  </ul>
+</figure>
+
+</main>
+</body>
+</html>

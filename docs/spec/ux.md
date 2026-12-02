@@ -123,7 +123,7 @@ Phase 3 of `docs/PLAN.md`. Companion mock: [`ux-mock.html`](./ux-mock.html) (ope
 ### Step 5: Which days
 - **Day toggles.** Seven 44 × 44 day toggles (M T W T F S S). The engine's recommended spread for the chosen count is preselected.
 - **Counter.** "Pick {n} · {k} picked". **Next** stays disabled until exactly n are picked. The disabled button's label explains why: "Pick 1 more day" or "Untick 1 day".
-- **Preview.** Below the toggles, a live preview of how the sessions land, for example "Mon Lower A + Intervals · Tue Upper A · Thu Lower B + Tempo · Fri Upper B · Sat Long run".
+- **Preview.** Below the toggles, a live preview of how the sessions land, for example "Mon Intervals + Lower A · Tue Upper A · Thu Tempo + Lower B · Fri Upper B · Sat Long run".
 - **Arrangement.** The engine places sessions on the chosen days, avoiding blocked adjacency (§3).
   - If no valid arrangement exists, show an amber note: "With these days, two heavy leg sessions end up back to back. Try a gap, for example Wed instead of Tue." **Next** stays enabled; the user may accept the warning.
   - If the arrangement only triggers warnings, show the warning text and allow **Next**.
@@ -253,7 +253,7 @@ Phase 3 of `docs/PLAN.md`. Companion mock: [`ux-mock.html`](./ux-mock.html) (ope
 
 **Collapsed row** (min 64 px):
 - The weekday ("MON", Oswald).
-- The session title, for example "Lower A + Intervals".
+- The session title, for example "Intervals + Lower A".
 - Up to two fatigue chips in plain words, chosen by the engine as the most relevant tags:
   - `heavyLower` "Heavy legs"
   - `heavyUpper` "Heavy upper"
@@ -290,8 +290,8 @@ Why not drag:
 1. **Enter move mode.**
    - Tap **Move** on a training day.
    - The source row gets an accent outline and the label "Moving".
-   - The plan summary, the block card and Plan settings dim and become inert.
-   - A sticky bar appears above the tab bar: "Moving {session}. Tap a day to put it there." with a **Cancel** button (44 px).
+   - The plan summary and the block card collapse into one dimmed line ("Hybrid · Block 2 · Week 4 of 8", plus a Deload chip). Plan settings dims. Both become inert. This keeps all seven days on screen at once on a 390 × 844 phone.
+   - The tab bar is replaced by a docked move bar in the same spot: "Moving {session}. Tap a day to put it there." with a **Cancel** button (44 px). Switching tabs mid-move isn't possible, so it can't leave a half-finished move behind.
    - The browser back gesture and the Escape key also cancel.
 2. **Every other row becomes a target button**, the whole row, at least 64 px. Its state comes from evaluating the **whole week after the change**:
    - The evaluation covers both changed days when two days swap.
@@ -327,6 +327,12 @@ checkLayout(layout) -> [{ level: "block" | "warn", ruleId, days: ["Mon","Tue"],
 ```
 
 The UI builds each target's state by calling `checkLayout` on the week as it would be after the move.
+
+**Where the rules come from.** For Hybrid, the rules are R1-R8 in `docs/research/hybrid-running.md` §C3. They depend on the level. For example, at Beginner and Intermediate a hard or threshold run within 2 days of heavy legs is **blocked** (R1), but a long run the day after heavy legs is only **warned** (R6). The mock's move-in-progress screen follows these rules.
+
+**One conflict to settle.** The research's R5 treats two heavy leg days in a row as a warning, but `docs/PLAN.md` gives it as an example of a blocked move (§12 Q8). The UI doesn't care which level wins; it only renders what `checkLayout` returns.
+
+**Same-day order.** A day that holds both a run and a lift lists them in the order they should be done, for example "Intervals + Lower A" when the run comes first. Today shows its sections in that order. The header note says "Run first. Lift 3+ hours later if you can." when the engine marks the gap as needed (R2).
 
 **After a move.**
 - **The standing layout changes.** Moves change the standing weekly layout from this week on. The **Training days** row updates to match, since moving a session onto a rest day changes which weekdays you train.
@@ -549,7 +555,7 @@ It slides up to about 88% of the screen height. The content area scrolls and the
    - Pill height grows to a 36 px visual with a 44 px hit area.
 3. **Day header.**
    - The weekday (Oswald 24).
-   - Then the session title and context: "Lower A + Intervals · Week 4 of 8 · change week".
+   - Then the session title and context: "Intervals + Lower A · Week 4 of 8 · change week".
    - Beginner: "Lower A · Session 12".
    - Rest day: "Rest".
 4. **Plan banners.** At most one is shown, in this priority order:
@@ -598,7 +604,7 @@ Beginner prescriptions show weights, never percentages. The engine supplies the 
 - **Content.** Plain ASCII, as today:
 
   ```
-  Monday Workout - Lower A + Intervals
+  Monday Workout - Intervals + Lower A
   Hybrid - Intermediate - Week 4 of 8 (deload)
 
   Warm-up & rehab:
@@ -606,10 +612,10 @@ Beginner prescriptions show weights, never percentages. The engine supplies the 
   90/90 hip switches 2 x 8
   Left knee: Spanish squat hold 3 x 45s before squatting
 
+  Intervals - 4 x 800m - 5.1 km in 24:40
   Clean - 3 x 2 @ 60kg
   Back Squat (for Front Squat) - 3 x 5 @ 70kg
   Romanian Deadlift - 2 x 8 @ 80kg
-  Intervals - 4 x 800m - 5.1 km in 24:40
 
   Notes:
   Knee fine on squats. Felt fresh.
@@ -683,9 +689,12 @@ The Settings tab, in group order. See mock (e).
 - **Automatic backups.**
   - The helper reads "One a day, kept for 7 days."
   - **Daily backups.** Up to 7 daily rows ("Today 06:12 · 412 sessions · Week 4 of 8"), each with **Restore**. **Restore** runs the same summary-and-confirm sheet as import.
-  - **Safety backups.** These are made before an import, a restore or the upgrade. They are listed under the daily ones with their reason ("Before restore · 28 Nov"), and the last 3 are kept.
+  - **Safety backups.** These are made before an import, a restore, a repair of damaged data, or the upgrade. They are listed under the daily ones with their reason ("Before restore · 28 Nov"), and the last 3 are kept.
+  - **Change needed in the foundation store.** `js/store.js` currently keeps 7 backups **in total** (`BACKUPS_KEPT`), with daily and safety backups in one list. Three imports in a row would then push out three days of daily history. Keep the two pools separate: 7 daily backups plus the last 3 safety backups.
   - The list shows 4 rows, with **Show {n} more**.
   - **Empty:** "No backups yet. The first one is made today."
+- **Repair notice.** If the store repaired damaged values at load (`store.repairs`), the Data group shows an amber line: "Fixed {n} damaged saved values when the app opened. A backup of the originals was saved first." This replaces the current "details in the browser console" wording: users can't open a console on a phone.
+- **Where the card lives now.** The foundation's data card (`js/ui/data-card.js`) sits at the bottom of the Lifts tab for now, and its file comment already anticipates a Settings screen. It moves to Settings > Data, and its native `confirm()` calls become the summary sheet above. "Export backup" and "Import backup" are renamed **Download backup** and **Restore from file**.
 - **Where data lives.** A footnote: "Your data is stored only on this phone. Download a backup before you clear your browser or change phones."
 
 ### 7.6 Units
@@ -887,8 +896,11 @@ Every new or changed string is listed here. Keys are suggestions for a `strings.
 | `rule.example.consecutiveHeavyLower.short` | Two heavy leg days in a row ({a}, {b}). |
 | `rule.example.consecutiveHeavyLower.long` | {s1} and {s2} would be on back-to-back days. Your legs need about 48 hours between heavy sessions to keep making progress. |
 | `rule.example.wrapHeavyLower.short` | Heavy legs on Sunday, then {session} on Monday. |
-| `rule.example.runAfterLegs.short` | {run} would be the day after heavy legs. |
+| `rule.example.hardRunAfterLegs.short` | Hard run the day after heavy legs ({a}, {b}). |
+| `rule.example.hardRunAfterLegs.long` | {run} on {day} would come the day after {session}. Heavy legs slow your running for about 2 days, so the run wouldn't do its job. |
+| `rule.example.runAfterLegs.short` | Long run the day after heavy legs ({a}, {b}). |
 | `rule.example.runAfterLegs.long` | {run} on {day} would come the day after {session}. You can do it, but expect tired legs: run by effort and accept slower splits. |
+| `today.runFirst` | Run first. Lift 3+ hours later if you can. |
 | `rule.example.beforeTest.short` | Heavy legs the day before your {lift} test. |
 | `reset.link` | Reset to recommended layout |
 | `reset.disabled` | Already on the recommended layout |
@@ -1090,7 +1102,8 @@ Every new or changed string is listed here. Keys are suggestions for a `strings.
 | `bak.title` | Automatic backups |
 | `bak.help` | One a day, kept for 7 days. |
 | `bak.row` | {when} · {n} sessions · {position} |
-| `bak.safety` | Before {reason} · {date} (reason: upgrade / import / restore) |
+| `bak.safety` | Before {reason} · {date} (reason: upgrade / import / restore / repair) |
+| `set.data.repaired` | Fixed {n} damaged saved values when the app opened. A backup of the originals was saved first. |
 | `bak.restore` | Restore |
 | `bak.empty` | No backups yet. The first one is made today. |
 | `set.units` | Units |
@@ -1241,3 +1254,4 @@ These are interface needs, not implementations. The engine spec (`docs/spec/engi
 5. **Copy before logging.** Should the button copy the planned session when nothing is logged ("Copy plan", recommended), or stay disabled as now?
 6. **Powerlifting squat.** The app's powerlifting program peaks the front squat; a meet uses the back squat. Which one gets the "competition lift" warning?
 7. **A fifth tab.** Is a Settings tab acceptable to you, or would you rather have a gear icon in the header? This spec recommends the tab (§1).
+8. **Two heavy leg days in a row: block or warn?** `docs/PLAN.md` says "blocked". The Hybrid research (R5) says "warn" and keeps blocking for same-day doubles. The UI supports both; the engine needs one answer.
