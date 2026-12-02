@@ -27,7 +27,8 @@ Each line: the decision, then why. Research docs: SH = strength-hypertrophy.md, 
 | D7 | Deload/taper numbers stay per program (`weekTypes` in each program file), not unified. | SH deload (sets x0.5, RIR +3) and CF deload (x0.6, RIR +3, conditioning x0.6) target different session mixes. |
 | D8 | ONE load table: RTS percentages up to 10 reps-to-failure, Epley tail beyond (§d.1). | SH and LIB use RTS; the old inverse-Epley prescribed ~3% light at 1-2 reps (REVIEW). Epley is fine past 10. |
 | D9 | One fatigue-tag set of 26 tags (§b.1) and one rule set (§b.2). Research tags with no rule attached were dropped. | Three docs had 17+17+8 overlapping tags. |
-| D10 | Two heavy-lower days in a row is BLOCKED for every tier (A01). | PLAN gives exactly this example. CF let advanced/elite only warn; HY warned. Owner wins. |
+| D10 | Two heavy-lower days in a row: block for beginner and intermediate, warn for advanced and elite (A01). Same day (AM/PM) is blocked for every tier. | Owner decision (overrides PLAN's "blocked" example). CF let advanced/elite warn; HY warned. |
+| D10a | Severity principle where research rules disagree: block for beginner/intermediate, warn for advanced/elite, unless the rule is an injury-risk rule (back-to-back high-impact running A07, heavy hinge spacing A02, race-sim lead-in A09, test lead-ins), which blocks for every tier. | Owner decision. |
 | D11 | Heavy hinge spacing: block under 48 h, warn under 72 h (A02). | CF said 48 h, SH said 72 h. 72 h as a hard rule broke 5-day templates. |
 | D12 | HY rule "lower-body strength before key run" (A12) applies to every program. CF "strength before running on the same day" applies only to strength-then-easy work. | HY's evidence is specific (interference); CF's same-day order rule is about session order, not recovery. |
 | D13 | HY R2 "same-day run then lift less than 3 h apart" is dropped. AM/PM bouts are at least 3 h apart by definition; order within a day comes from `sameDayOrder`. | The app has no clock times for bouts. |
@@ -49,6 +50,15 @@ Each line: the decision, then why. Research docs: SH = strength-hypertrophy.md, 
 | D29 | SH `fitRule` (auto-fit volume to targets) is not in v1; templates are pre-fitted. `accessoryRamp` and `specialization` (SH advanced/elite) are in. | Removes a solver; weekly volumes were checked by hand in SH. |
 | D30 | CF 6/7-day templates and Hyrox 2/5/6-day templates were edited so default layouts pass the merged rules (§c.6). | Research layouts broke D10/D12 for some tiers. |
 | D31 | Derived state: training maxes, LP state, block position, VDOT, PRs and skill levels are folds over logs plus explicit user events. Nothing derived is stored as truth. | Deleting a test log then restores the previous state with no restore trail. |
+| D32 | Day notes are per weekday (0-6) on the profile, shared by every program. Moving a session does not move its note. | Owner decision; rehab follows the person. |
+| D33 | At block end the app asks, per program-wide swap, whether to keep it (`blockEndReview`, §h.6). Keep is the default; no answer = keep. | Owner decision. |
+| D34 | `planText(state, date)` returns the planned day as plain text for "Copy plan" when nothing is logged. | Owner decision (copy with nothing logged copies the plan). |
+| D35 | The powerlifting competition-lift warning fires only when the user actively swaps away from back squat, bench press or deadlift (`origin: "user"`). Swaps created by migration (old front-squat PL users) never warn. | Owner decision. |
+| D36 | PL squat default = `back-squat`. Migrated PL users keep `front-squat` through a program-wide swap (`origin: "migration"`). | PLAN default + like-for-like migration. |
+| D37 | A long-run finish segment (HY `tagsWhenFinish`) does not add `thresholdRun` to the long run. It still counts toward HY's weekly `qualityCap`. | With it, every HY 5-7 day template blocks itself (Sunday long run next to Monday intervals) for intermediates. |
+| D38 | Test week = light week plus tests added one at a time in `testWeek.priority` order; a test that would add a block (checked against the X week and the week before it, not cyclic) is skipped and that lift's TM carries on from training logs. CrossFit's three test sessions may slide to later free training days. | Research test placements broke T-rules in 17 of 77 default layouts; this resolves them without new templates. 6 hyrox layouts still skip a test (listed by the validator). |
+| D39 | In X weeks every non-test session is light (all research docs say so): its region tags and `olyHeavy` are removed. In D/T weeks region tags are capped at volume. | Matches SH `X.nonTestSessions`, CF `T` and HY `otherStrength`. |
+| D40 | Staggered programs (`crossfitClass`) run one block clock per lift; the engine offsets lower-body tests so two never fall in the same week (old `avoidTestCollision`). | Old app behaviour, research `syncedTesting: false`. |
 
 ---
 
@@ -67,6 +77,7 @@ interface Profile {
   equipment: string[];                  // LIB equipment ids the user has; [] = everything
   activeProgram: ProgramKey;
   programs: Partial<Record<ProgramKey, ProgramSettings>>;
+  dayNotes: Record<0|1|2|3|4|5|6, string>; // per WEEKDAY, shared by all programs (owner decision), max 1000 chars
 }
 
 interface ProgramSettings {
@@ -81,7 +92,7 @@ interface ProgramSettings {
   hyrox?: { division: HyroxDivision; raceDate: string | null; goalSec: number | null };
   run?: { goal: { distanceM: 5000 | 10000 | 21097.5; timeSec: number } };   // hybrid + hyrox paces
 }
-type HyroxDivision = "open" | "pro" | "doublesOpen" | "doublesPro" | "doublesMixed" | "relay"; // + sex -> load set (loads.json)
+type HyroxDivision = keyof loads.json#hyrox.divisions;   // "menOpen", "womenPro", "doublesMixed", "relayWomen"... -> loadSet
 ```
 
 ### a.2 Program state (per program, `ironlog:programState`)
@@ -94,7 +105,6 @@ interface ProgramState {
   events: TimelineEvent[];              // append-only, sorted by `at`
   swaps: Swap[];
   layoutOverrides: Record<LayoutKey, Layout>;   // LayoutKey = `${tier}:${days}:${templateSet}`
-  dayNotes: Record<string, string>;     // date -> note
 }
 
 type TimelineEvent =
@@ -204,13 +214,13 @@ Pair rules (`rules.json -> pairRules`), thresholds as `b<n` (block when gap < n)
 
 | Id | A (tags) | B (tags) | Dir | beginner | intermediate | advanced | elite | Source / conflict decision |
 |---|---|---|---|---|---|---|---|---|
-| A01 | heavyLower | heavyLower | either | b<2 | b<2 | b<2 | b<2 | SH lowerAdjacent, CF R01 (adv/elite warn), HY R5 (warn). D10. |
+| A01 | heavyLower | heavyLower | either | b<2 | b<2 | b<1 w<2 | b<1 w<2 | SH lowerAdjacent, CF R01 (adv/elite warn), HY R5 (warn). D10 (owner). |
 | A02 | heavyHinge | heavyHinge | either | b<2 w<3 | b<2 w<3 | b<2 w<3 | b<2 w<3 | CF R02 48 h vs SH heavyHingeGap 72 h. D11. |
 | A03 | heavyLower | volumeLower | either | b<2 | b<2 | w<2 | w<2 | SH lowerAdjacent sum ≤ 4 (3+2 = 5), CF R03. |
-| A04 | heavyPush | heavyPush | either | b<2 | w<2 | w<2 | w<2 | SH pushAdjacent, CF R16 (upper) |
-| A05 | heavyPull | heavyPull | either | b<2 | w<2 | w<2 | w<2 | SH pullAdjacent, CF R16 |
+| A04 | heavyPush | heavyPush | either | b<2 | b<2 | w<2 | w<2 | SH pushAdjacent (block), CF R16 (b/w/w/–). D10a. |
+| A05 | heavyPull | heavyPull | either | b<2 | b<2 | w<2 | w<2 | SH pullAdjacent, CF R16. D10a. |
 | A06 | heavyLower, heavyHinge, sledHeavy | olyHeavy | A→B | w<2 | w<2 | w<2 | w<2 | CF R04 |
-| A07 | hardRun | hardRun | either | b<2 | b<2 | b<2 | b<1 w<2 | CF R05 (block all), HY R4 (elite back-to-back allowed). Elite may double. |
+| A07 | hardRun | hardRun | either | b<2 | b<2 | b<2 | b<2 | CF R05 (block all), HY R4 (elite allowed). Injury risk (impact), so block all (D10a). |
 | A08 | hardRun, thresholdRun | hardRun, thresholdRun | either | b<2 | b<2 | b<1 w<2 | w<1 | CF R06/R07 (int warn), HY R4 (int block). Stricter kept for intermediate. Exception: elite, same day, both `subThreshold` → ignored (HY double threshold). |
 | A09 | any hard tag | raceSim | A→B | b<2 | b<2 | b<2 | b<2 | CF R08 |
 | A10 | raceSim | any hard tag | A→B | b<2 | b<2 | b<1 w<2 | b<1 w<2 | CF R09 |
@@ -240,7 +250,7 @@ Day and week rules (`rules.json -> weekRules`):
 
 | Id | Rule | beginner | intermediate | advanced | elite | Source |
 |---|---|---|---|---|---|---|
-| W01 | sessions on one day (recovery-only sessions not counted) | block ≥ 2 | warn ≥ 2, block ≥ 3 | block ≥ 3 | block ≥ 3 | HY R10, CF S1 |
+| W01 | visits on one day (AM = visit 1, PM = visit 2; sessions done back to back share a visit; recovery-only visits not counted) | block ≥ 2 | warn ≥ 2, block ≥ 3 | block ≥ 3 | block ≥ 3 | HY R10, CF S1 |
 | W02 | max consecutive training days (block above) | 3 | 4 | 6 | 7 | CF G1. Overrides in program `ruleParams`: crossfitClass adv 5 / elite 5; hybrid int 5 / adv 7 |
 | W03 | max consecutive hard days (block above) | per program `ruleParams.maxHardStreak` | | | | CF G2 (crossfit, crossfitClass, powerlifting, strength 2/3/3/3; hyrox 1/2/2/2), HY R8 (hybrid 2/2/3/3) |
 | W04 | 3 consecutive days with heavyLower or volumeLower | block | block | warn | warn | SH lowerStreak |
@@ -277,3 +287,480 @@ A check returns `{ ruleId, severity: "block" | "warn", a: sessionKey, b: session
 9. Close under `implies`.
 
 Tags follow the slot's region and role, not the swapped exercise, so a swap never changes validation.
+
+---
+
+## c. Program definition format
+
+One file per program in `program-data/` (`schema: "ironlog.program/1"`), plus `rules.json` (tags, rules) and `loads.json` (load table, paces, Hyrox and CrossFit loads, tier suggestion). The files are generated from the research appendices plus the decisions above; treat them as the source of truth from now on and edit them directly. `validate-program-data.mjs` must stay clean.
+
+### c.1 Top level
+
+| Key | Type | Meaning |
+|---|---|---|
+| `key`, `name`, `blurb`, `researchKey` | string | identity; `researchKey` = name in the research doc |
+| `cycleMode` | `"synced" \| "staggered"` | synced: every lift tests in the same X week. staggered: each lift runs its own block clock (old app behaviour, `crossfitClass`) |
+| `sameDayOrder` | `"runFirst" \| "strengthFirst"` | bout order when two sessions share a day |
+| `layoutTier` | `"tier" \| "minStrengthRun"` | which tier picks templates/limits/rule severity (hybrid = min of the two, D14) |
+| `weekLayouts[tier][L]` | string | week codes for an `L`-week block (L = 4..12) |
+| `weekLayoutsRace[tier][L]` | string | hyrox only, used when a race date is set (ends in `R`) |
+| `weekTypes[W\|D\|T\|X\|R]` | object | numeric modifiers for that week type + `dropTags` (§b.4 step 7) |
+| `schedules` | object | `compWeek` / `simWeek` cadence (build weeks) |
+| `testWeek` | object | `mode` (`heavyBecomesTest` / `firstSessions` / `byEntry`), `priority`, `conditioningTests` |
+| `ruleParams` | object | per-program overrides of `rules.json` week rules (`maxConsecutiveDays`, `maxHardStreak`) |
+| `weeklyCaps` | object | max sessions per week with a tag (validator check) |
+| `lifts[liftKey]` | object | `{ exercise?, regions[], bodyHalf, testTags[], competition?, cue?, neverTrueMax? }`; `exercise` = default LIB id when the block does not name one |
+| `variants[key]` | object | variation slot: `{ exercise, loadFactor, alternatives{id: factor}, parentLift }` |
+| `blocks[key]` | object | progression blocks (§c.3) |
+| `skillBlocks[key]` | object | skill progressions: `{ exercise, stages[], graduate{metric,target,next}, test }` |
+| `conditioning[key]` | object | conditioning/run templates: `{ type, tags[], testTags?, text, tiers{tier: stage[] or params}, rotation?, deload?, taper?, test?, exercises[] }` |
+| `movementMap[slot][tier]` | LIB id | resolves `{mv:slot}` tokens in conditioning text |
+| `tiers[tier]` | object | `{ days{min,max,recommended}, templates{n: templateId}, liftBlocks? or lifts?, skills?, testProtocol?, defaultBlockWeeks }` |
+| `sessions[key]` | object | `{ label, kind, minutes?, parts[], extraTags?, extraTagsByTier?, tiers?, test? }` |
+| `templates[id]` | object | `{ days, tiers?, label?, entries[], testEntries? }` |
+| `templateSets[key]` | object | alternative template families (`classic`, D24): `{ days, templates, cycleMode, rulesMode: "warnOnly", liftBlocks }` |
+
+Program-specific extras kept verbatim from research: `roles`, `doubleProgression`, `autoregulation`, `testProtocols`, `volumeTargets` (powerlifting, strength); `volume`, `racePeaking`, `defaults` (hyrox); `runProgressions`, `emphasis`, `goal`, `runTiers` (hybrid); `wodAwareDowngrade` (crossfitClass); `benchmarks` (crossfit).
+
+### c.2 Parts (slots)
+
+| `kind` | Fields | Exercise id comes from |
+|---|---|---|
+| `lift` | `lift`, `role` (`heavy`/`medium`/`light`/`volume`/`test`), `variant?` | swap > `variants[variant].exercise` > block `exercise` > `lifts[lift].exercise`; skill block when `tiers[t].lifts[lift].skillBlock` |
+| `accessory` | `pattern`, `exercise`, `sets`, `reps` (number or `[lo, hi]`), `unit?` (`m`/`s`/`min`/`cal`), `perSide?`, `stress?` (region load, default 1), `role?` | `exercise` |
+| `skill` | `skill` (`pullSkill`, `pushSkill`, `coreSkill`, `ropeSkill`, `muSkill`) | `skillBlocks[tiers[t].skills[skill]].exercise`; `null` = part skipped at that tier |
+| `conditioning` | `template`, `scale?`, `alternateWeeksWith?` | `conditioning[template].exercises` (first = default for logging) |
+| `run` | `run` (`intervals`, `threshold`, `subThreshold`, `tempoLite`, `keyAlternating`, `longRun`, `easy`, `easyStrides`, `crossTrain`, `timeTrial`) | `exercise` (`run`, or `bike-erg` for crossTrain) |
+| `note` | `text` | none (not loggable; e.g. "Mobility flow 15 min") |
+
+Common optional fields: `id` (unique in session), `tiers[]`, `minTier`, `maxTier` (part skipped outside), `noEstimate`, `bodyweight`, `detail`. A session with no parts left at a tier is dropped from that week (the day becomes rest).
+
+### c.3 Blocks
+
+Block fields used by the engine: `model` (`lp`, `rirLoad`, `percent`, `double`, `addedLoad`), `exercise`, `rir {start,end}`, `phases[] { sets, reps, share, priority?, keep?, rir?, topSet?, backoff?, pctStart?, pctEnd?, loadFactor?, style }`, `volume { sets, reps[start,end], rirStart, rirEnd }`, `taper`, `test`, `testType`, `tierOverrides[tier]` (replaces `rir`, `phases`, `volume`, `test`, `testType`, `progression`), `liftOverrides[lift]` (e.g. `backoffSetsDelta`), `lp { stages[], increment{lift:[first, later]}, startRir, resetFactor, liftOverrides }`, `beginnerModel` (`lp` when beginners use linear progression), `roleTags[role]` (extra fatigue tags), `cutback`, `emphasisScale`, `accessoryRamp`, `specialization`. Blocks with `existing: true` in CF were merged with the old app's block of the same key.
+
+### c.4 Templates
+
+```json
+{ "days": 5, "tiers": ["elite"],
+  "entries": [ { "key": "runEasy~2", "session": "runEasy", "day": 1, "visit": 1,
+                 "variants": [ { "when": "simWeek", "session": "hyxRaceSim" } ] } ],
+  "testEntries": [ { "anchor": "runEasy~2", "sessions": ["testLower"] } ] }
+```
+
+- `day` = default weekday (0 = Mon). `visit` 1 = AM/first, 2 = PM. Entries with the same `day` and `visit` are done back to back (one visit). Entry order inside a day = bout order.
+- `key` = sessionKey (unique in the template; `~n` for repeats). Ids and layouts use `key`.
+- `variants[].when`: `compWeek` (CF advanced/elite; `every` N build weeks), `simWeek` (hyrox; `schedules.simWeek[tier]`), `oddWeek`/`evenWeek` (by build-week number). First matching variant whose session is available at the tier wins.
+- `testEntries` (`byEntry` mode): in the X week, every session on the day where `anchor` currently sits is replaced by `sessions`.
+
+### c.5 Day limits
+
+`tiers[t].days {min, max, recommended}`; `tiers[t].templates[n]` exists for every `n` in `min..max` (validated). `validDayCounts(program, tier)` lists `min..max`; counts outside give `{ n, reason: "tooFew" | "tooMany" }` with the tier that allows them.
+
+### c.6 Template edits vs research (D30)
+
+| Program | Template | Change | Why |
+|---|---|---|---|
+| crossfit | 6 and 7 day | In `compWeek`, Friday `cffPressGym` becomes new session `cffPressSkill` (press + push skill, no metcon) | A09: nothing hard the day before a comp day |
+| crossfit | 5e, 6e | elite PM sessions from `tierAdditions` folded into elite templates | research listed them as additions |
+| crossfit | test week | new sessions `cfTestLower`, `cfTestUpper`, `cfTestEngine` | CF "first three sessions test" |
+| hyrox | 5 day | Mon strength A, **Wed** threshold, Thu strength B, Sat compromised (sim in sim weeks), Sun long | research Tue threshold broke A12 (heavy legs the day before a key run) for intermediates |
+| hybrid | all | `tierVariants.overrideDays` expanded into tier templates (`hy5b`, `hy5a`, `hy5e`...); beginner 3-day `replaceTypes` applied | data format has no override layer |
+| crossfitClass | `classic6` | new: the old CrossFit/Hyrox week (D24) | like-for-like migration |
+
+---
+
+## d. Prescription models
+
+`prescribe(slot, state, history) -> Prescription` (§j). Every model returns `{ exercise, sets: [{ reps, kg | addedKg | pct | rir | text, amrap? }], rir, unit, estimate: bool, model, note? }`. Load rounding: `roundDown(kg, inc)` where `inc` = LIB `increment` for the exercise (fallback `loads.json -> rounding`); prescriptions round down so the target RIR is never undershot. Loads are never below the empty implement (barbell 20 kg) [Guessing].
+
+### d.1 Load table (D8)
+
+`n = reps + RIR`. `pct(n)`: `n <= 1` → 1.0; `1 < n <= 10` → RTS table, linear between half steps; `n > 10` → `0.9853 / (1 + min(n, 20) / 30)`. `e1RM = kg / pct(reps + RIR)`. RPE converts as `RIR = 10 - RPE`. Values beyond reps + RIR = 20 are flat (never prescribed). Full grid (reps 1-15 x RIR 0-5 in 0.5 steps) in `loads.json -> loadTable.grid`.
+
+| reps \ RIR | 0 | 0.5 | 1 | 1.5 | 2 | 2.5 | 3 | 4 | 5 |
+|---|---|---|---|---|---|---|---|---|---|
+| 1 | 100.0 | 97.8 | 95.5 | 93.9 | 92.2 | 90.7 | 89.2 | 86.3 | 83.7 |
+| 2 | 95.5 | 93.9 | 92.2 | 90.7 | 89.2 | 87.8 | 86.3 | 83.7 | 81.1 |
+| 3 | 92.2 | 90.7 | 89.2 | 87.8 | 86.3 | 85.0 | 83.7 | 81.1 | 78.6 |
+| 4 | 89.2 | 87.8 | 86.3 | 85.0 | 83.7 | 82.4 | 81.1 | 78.6 | 76.2 |
+| 5 | 86.3 | 85.0 | 83.7 | 82.4 | 81.1 | 79.9 | 78.6 | 76.2 | 73.9 |
+| 6 | 83.7 | 82.4 | 81.1 | 79.9 | 78.6 | 77.4 | 76.2 | 73.9 | 72.1 |
+| 7 | 81.1 | 79.9 | 78.6 | 77.4 | 76.2 | 75.1 | 73.9 | 72.1 | 70.4 |
+| 8 | 78.6 | 77.4 | 76.2 | 75.1 | 73.9 | 73.0 | 72.1 | 70.4 | 68.7 |
+| 9 | 76.2 | 75.1 | 73.9 | 73.0 | 72.1 | 71.2 | 70.4 | 68.7 | 67.2 |
+| 10 | 73.9 | 73.0 | 72.1 | 71.2 | 70.4 | 69.6 | 68.7 | 67.2 | 65.7 |
+| 11 | 72.1 | 71.2 | 70.4 | 69.6 | 68.7 | 68.0 | 67.2 | 65.7 | 64.3 |
+| 12 | 70.4 | 69.6 | 68.7 | 68.0 | 67.2 | 66.4 | 65.7 | 64.3 | 62.9 |
+
+### d.2 Beginner linear progression (D17, `model: "lp"` or `beginnerModel: "lp"`)
+
+State per `(exercise, role)`; it is a fold over that slot's logs (D31), never stored.
+
+| Input | Rule |
+|---|---|
+| Stages | `block.lp.stages` (e.g. 3x5+ → 4x3+ → 6x2+; deadlift override 2x5 → 3x3 → 5x2); else the beginner phases' `(sets, reps)` in order |
+| Start weight | `roundDown(TM x pct(stageReps + startRir))`, `startRir` default 3 |
+| Increment | `block.lp.increment[lift]` = `[first, later]`; `first` until the first miss, then `later`. CF/HY blocks: `progression.stepKg`, `smallStepKg` |
+| Success | every prescribed set hit its reps (AMRAP set: reps ≥ target) → next weight = weight + increment |
+| Fly | in the first 3 weeks, AMRAP reps ≥ target + 5 or logged RIR ≥ 4 → + 2 x increment [Guessing on +5] |
+| Miss 1 | any set short → repeat the weight |
+| Miss 2 (same weight, consecutive) | next stage; weight = `roundDown(weight x pct(newReps + startRir) / pct(oldReps + startRir))` |
+| Miss 2 on the final stage | next heavy session is an AMRAP retest (a test log, §f.3); then restart stage 1 at `roundDown(resetFactor x newTM x pct(stage1Reps + startRir))`, `resetFactor` 0.9 |
+| Graduate | `tiers.beginner.graduateWhen` (SH); the app suggests intermediate after the second final-stage reset; never automatic |
+
+`nextLoad(exercise, lastLogs)` (UX) = this fold's next weight, `delta`, `outcome: "up" | "same" | "down"`.
+
+### d.3 RIR loading (`model: "rirLoad"`, intermediate+)
+
+Let the block have `nW` build (`W`) weeks; this is build week `j` (0-based). Phase allocation `alloc = allocatePhases(phases, nW)` (§e.2); phase `p` covers build weeks; `k` = index inside the phase, `n_p` its length.
+
+```
+r05(x) = Math.round(x * 2) / 2
+rir_j  = phase.rir ? r05(phase.rir.start + (phase.rir.end - phase.rir.start) * (n_p == 1 ? 0.5 : k / (n_p - 1)))      // D6
+                   : r05(block.rir.start - (block.rir.start - block.rir.end) * (nW == 1 ? 1 : j / (nW - 1)) ** 1.5)
+sets   = Array.isArray(phase.sets) ? phase.sets[min(k, phase.sets.length - 1)] : phase.sets
+kg     = roundDown(TM * pct(reps + rir_j) * (phase.loadFactor ?? 1), inc)
+```
+
+Top set + back-off phases: `top = roundDown(TM x pct(top.reps + topRir))` for one set; back-offs `roundDown(top x (1 - backoff.drop))` for `backoff.sets` (array indexed by `k`) x `backoff.reps`, plus `liftOverrides[lift].backoffSetsDelta`.
+
+Roles (SH, D18):
+
+| Role | Sets | Reps | RIR | Load |
+|---|---|---|---|---|
+| heavy | phase | phase | `rir_j` | as above |
+| medium | `max(2, heavySets - 1)` | phase (back-off) reps | `clamp(rir_j + 2, 3, 4)` | `TM x pct(reps + rir)` |
+| light | 3 | `min(phaseReps, 3)` | `clamp(rir_j + 4, 5, 7)` | `min(TM x pct, 0.75 x TM)` |
+| volume | `block.volume.sets` | `volume.reps[0] → [1]` linear over `nW` | `rirStart → rirEnd` | x variant `loadFactor` when the slot is a variation without its own TM |
+| test | §d.10 | | | |
+
+Week types: `D`: `sets = max(minSets, round(sets x setsFactor))`, reps = last W week's, `rir = min(rir + rirAdd, 12 - reps)`, top set dropped when `dropTopSet`; CF/Hyrox also `pct x pctFactor` for percent blocks; hybrid cutback `sets - 1` (min 2), `rir + 1`. `T`: `sets x setsFactor` (CF second T week `secondTaperWeekSetsFactor`), intensity from `block.taper` (SH: top single at RPE 8, back-offs RIR 3; elite paired taper 0.7 then 0.5 volume). Accessories in D/T: `sets x accessorySetsFactor`, RIR ≥ `accessoryMinRir`.
+
+Autoregulation inside a session (intermediate, SH): after the first work set, if logged RPE differs from target by ≥ 1, adjust remaining sets ±3% per RPE point for lower body, ±2.5% upper, capped at +5% / -7.5%. Missed reps on a heavy set: remaining sets -5%. Two missed heavy sessions in a row on the same lift: that lift's next week is a reactive deload (D rules). Advanced/elite: back-offs recalculated from the logged top set's e1RM.
+
+Hybrid emphasis: sets x `block.emphasisScale[emphasis]`, min 2. Hybrid `hybridTempo`: note only.
+
+### d.4 Percent-based Olympic lifts (`model: "percent"`)
+
+`pct_j = phase.pctStart + (phase.pctEnd - phase.pctStart) x (n_p == 1 ? 1 : k / (n_p - 1))`; `kg = roundDown(TM x pct_j, inc)`. `D`: `pct x pctFactor (0.88)`, `sets x 0.6`. Heavy blocks (`cleanJerkHeavy`, `snatchHeavy`) add `olyHeavy`; technical blocks add `explosive`. TM for Olympic lifts changes only on tests (§f).
+
+### d.5 Double progression (`model: "double"`, every accessory)
+
+Rep range `[lo, hi]` from the part (default SH `[8, 12]`), RIR target `[1, 2]`, isolation last set RIR 0. First session: load from an estimate (§h.3) or "find your weight" (top of range at RIR 2). Advance when every set reaches `hi` at the target RIR → `+ smallest step` (LIB `increment`), reps back to `lo`. Two consecutive sessions with any set below `lo` → `-7.5%` (rounded down). No e1RM, no TM, no PR from accessories (`noE1rm`). Accessory sets in D weeks: `x accessorySetsFactor` (SH 0.5, CF 0.6).
+
+### d.6 Bodyweight and added load (`model: "addedLoad"`, skills)
+
+- Weighted calisthenics (weighted pull-up, dips): TM is stored as **system mass** `bodyweight + added` (LIB `system` ratio). Prescribed `addedKg = roundDown(TM_sys x pct(reps + rir) - bodyweight, inc)`. Below 0 → bodyweight reps, and if the user cannot do the reps, the slot falls back to its skill block (`pullupStrict`). Without bodyweight: RIR-only (bodyweight reps; add 2.5 kg when every set hits reps at RIR ≥ 2) and the max is flagged "needs bodyweight". TM changes on tests only (old `prFromTestOnly`).
+- Skill blocks: `stages[]` are text prescriptions. Stage for build week `j` = `stages[round(j x (S - 1) / (nW - 1))]` (S stages; evenly sampled, first and last always used). D weeks repeat the previous stage at half the sets; X weeks use `test`. Graduation: when a logged test meets `graduate.target` on `graduate.metric`, the next block uses `graduate.next`.
+- Pure bodyweight accessories (`bodyweight: true`): reps progression only; load column hidden.
+
+### d.7 Running: VDOT paces (D15)
+
+```
+v       = metres / minutes
+vo2(v)  = -4.60 + 0.182258 v + 0.000104 v^2
+frac(t) = 0.8 + 0.1894393 e^(-0.012778 t) + 0.2989558 e^(-0.1932605 t)        // t minutes
+vdot(m, sec) = vo2(m / (sec/60)) / frac(sec/60)
+speedAt(vo2) = (-0.182258 + sqrt(0.182258^2 + 4 x 0.000104 x (vo2 + 4.60))) / (2 x 0.000104)   // m/min
+paceAt(vdot, f) = 60000 / speedAt(vdot x f)                                       // s per km
+raceTime(vdot, m) = bisection on sec in [60, 36000], 60 iterations, solving vdot(m, sec) = vdot
+```
+
+| Pace | Formula |
+|---|---|
+| E | range `[paceAt(0.73), paceAt(0.63)]` |
+| M | `raceTime(42195) / 42.195` |
+| H | `raceTime(21097.5) / 21.0975` |
+| T | `paceAt(0.88)` |
+| S | range `[T, H]` (sub-threshold) |
+| I | `paceAt(0.975)` |
+| R | `I - 15` s/km |
+| G | goal time / goal km |
+| HR | Hyrox run pace: `goalSec x 0.52 / 8` per km if a Hyrox goal time is set, else `T x 1.10` [Guessing] |
+
+`paces(goal, recent)`: VDOT source = most recent valid time trial or race log (3-21.0975 km); else the goal's VDOT; output rounded to whole seconds. VDOT outside 20-85 is rejected; below 30 is flagged `estimated`. A new time trial whose VDOT is more than 1.5 below the current one returns `{ confirm: true }` (ask before lowering paces). Race-time conversions (5k/10k/half) are `raceTime(vdot, m)`. Vectors: `engine-vectors.json -> paces`.
+
+### d.8 Hybrid run doses (`runProgressions`, run tier)
+
+`p = nW == 1 ? 1 : j / (nW - 1)` (build-week progress).
+
+| Kind | Dose | Prescription |
+|---|---|---|
+| intervals (I pace) | `doseMin = min(ceiling, start + step x floor(p x (ceiling - start) / step))` | `repMin` from `repMinLadder[tier]` (last entry with threshold ≤ p); `repM = round200(repMin x 60 / I x 1000)`; `reps = max(3, round(doseMin x 60 / (repM / 1000 x I)))`; jog recovery `clamp(repTime x ratio[tier], 60, 180)` s |
+| threshold (T) | same dose rule with `threshold.doseMin[tier]` (int 15→30, adv 20→40, elite 25→45, step 3) | rep ladder `[5, 8, 10]` / `[6, 10, 15]` / `[8, 12, 15]` min |
+| tempoLite (beginner key run) | 6 → 15 min continuous at T | |
+| subThreshold (S) | adv 24 → 40, elite 30 → 50 min | `formats` short/medium/long by p |
+| longRun (E) | week 0 = `start[tier]`; then `next = min(ceiling + goalDelta, floor5(min(prev x 1.10, prev + 10)))` | finish segment from `finish[tier].fromP`, `minMin → maxMin` at `finishPace[goal]` |
+| easy | `runProgressions.easy` | E pace |
+| timeTrial | goal distance x `goal` factor (beginner 5 km) | all-out; result updates VDOT |
+
+D (cutback) weeks: run minutes x `weekTypes.D.runFactor[tier]`, long run x 0.8. X weeks: non-test runs become easy x 0.7, the long run is replaced by the time trial. `keyAlternating`: odd build weeks intervals, even build weeks threshold; beginners tempoLite. A long-run finish segment does not change the session's fatigue tags (D37). Weekly guards (`carryOver`, `spikeGuard`, `qualityCap`) as in `runProgressions.common`.
+
+### d.9 Conditioning templates (CrossFit, Hyrox)
+
+- Stage for build week `j`: `tiers[tier][round(j x (S - 1) / (nW - 1))]` when `tiers[tier]` is an array; an object = fixed params.
+- Rotation: `rotation[(blockNumber - 1 + j) % rotation.length]`.
+- Text tokens: `{name}` from stage/rotation params; `{E} {T} {I} {M} {HR} {G}` paces (§d.7); `{L:key@pct}` = load from `loads.json -> crossfitLoads[key][loadSet]` (or `hyrox.loadSets[set].stations`) x pct, rounded to 5 kg for sleds, 2 kg otherwise; `{mv:slot}` = `movementMap[slot][tier]` (or the user's swap for that slot).
+- `D`: `deload` text if present, else volume params x `conditioningVolumeFactor` (0.6) and tags in `weekTypes.D.dropTags` removed. `T`: `taper` text, x 0.6 then 0.45. `X`: `test` text when the template has one and the part is selected by the test planner (§e.5), else deload version. `R` (race week): `hyxRaceWeek`.
+- `scale` on a part multiplies durations/rounds (e.g. 0.5 for a short zone-2 add-on).
+- Erg and bike results are logged in calories (`unit: "cal"`) per PLAN; `exercises[0]` is the default for logging.
+
+### d.10 Tests (X week)
+
+| Tier / protocol | Prescription | Result |
+|---|---|---|
+| beginner `amrap` | heavy session: 1 set at current LP weight + one increment, as many good reps as possible (log RIR/RPE) | `e1RM = kg / pct(reps + RIR)`; valid 3-10 reps |
+| `e1rmTopSingle` (int+) | singles up to 1 @ RPE 8.5-9 (deadlift 8.5); 2 back-off triples at RIR 3 | `kg / pct(1 + RIR)` |
+| `topTriple` (strength program) | top triple @ RPE 9 | `kg / pct(3 + RIR)` |
+| `true1RM` (opt-in; PL adv/elite default when `L >= 8` and ≥ 12 weeks since the last) | opener 90-92% TM, second 95-97%, third by second's RPE (≤ 8.5: +4-5%, 9: +2-3%, 9.5: +1%) | heaviest made single |
+| `repMax` (hyrox, hybrid beginner) | build to the heaviest clean set of `testReps` (5) stopping with 1 rep left | `kg / pct(reps + 1)` |
+| skill / benchmark / time trial | template `test` text | stored as result; time trial updates VDOT |
+| ohp (`neverTrueMax`) | always `e1rmTopSingle` | |
+
+---
+
+## e. Block planner
+
+### e.1 Week layouts
+
+`weekLayout(program, tier, L, { race })` = `program.weekLayouts[tier][L]` (`weekLayoutsRace` for a hyrox race block). Every layout ends in `X` (race: `R`), validated for L = 4..12. Hybrid layouts are generated: `buildWeekPlan(L - 1, 3) + "X"`:
+
+```js
+function buildWeekPlan(W, M = 3) {           // W weeks before the test, max M build weeks in a row
+  let c = 0;
+  while (W - c > c * M + (M + 1)) c++;        // c = cutback weeks needed
+  const b = W - c, runs = c + 1, base = Math.floor(b / runs), rem = b % runs;
+  const parts = [];
+  for (let i = 0; i < runs; i++) parts.push("W".repeat(base + (i >= runs - rem ? 1 : 0)));  // remainder to later runs
+  return parts.join("D");
+}
+```
+
+Examples (intermediate):
+
+| L | powerlifting / strength | crossfit / crossfitClass / hyrox | hyrox race | hybrid |
+|---|---|---|---|---|
+| 4 | WWWX | WWWX | WWTR | WWWX |
+| 6 | WWWWWX | WWWWWX | WWWWTR | WWDWWX |
+| 8 | WWWDWWWX | WWWDWWWX | WWWDWWTR | WWWDWWWX |
+| 12 | WWWDWWWDWWWX | WWWDWWWDWWWX | WWWDWWWDWWTR | WWWDWWWDWWWX |
+
+All program x tier x {4, 6, 8, 12} plans with phase allocations are in `engine-vectors.json -> blockPlans`.
+
+### e.2 Phase allocation (fixes the old `distributeWeeks` bug, D4/D5)
+
+```js
+function distributeWeeks(shares, total) {          // weeks per phase
+  const n = shares.length, out = new Array(n).fill(0);
+  if (total <= 0 || n === 0) return out;
+  if (total < n) {                                  // keep evenly spaced phases, first and last always
+    if (total === 1) { out[n - 1] = 1; return out; }
+    for (let k = 0; k < total; k++) out[Math.round(k * (n - 1) / (total - 1))] = 1;
+    return out;
+  }
+  const sum = shares.reduce((a, b) => a + b, 0), spare = total - n;
+  const raw = shares.map(s => s / sum * spare);
+  let used = 0;
+  raw.forEach((r, i) => { out[i] = 1 + Math.floor(r); used += Math.floor(r); });
+  const order = raw.map((r, i) => ({ i, f: r - Math.floor(r) })).sort((a, b) => b.f - a.f || b.i - a.i); // ties -> later phase
+  for (let k = 0, left = spare - used; left > 0; k++, left--) out[order[k % n].i]++;
+  return out;
+}
+function selectPhases(phases, nW) {                 // indices kept when nW < phases.length
+  const n = phases.length;
+  if (nW >= n) return phases.map((_, i) => i);
+  if (nW <= 0) return [];
+  if (phases.some(p => p.priority != null)) {       // CF: last phase + lowest priority numbers
+    const rest = phases.map((p, i) => ({ i, pr: p.priority ?? 99 })).filter(x => x.i !== n - 1)
+      .sort((a, b) => a.pr - b.pr || b.i - a.i);
+    return [n - 1, ...rest.slice(0, nW - 1).map(x => x.i)].sort((a, b) => a - b);
+  }
+  return distributeWeeks(phases.map(() => 1), nW).flatMap((c, i) => c ? [i] : []);
+}
+function allocatePhases(phases, nW) {
+  const kept = selectPhases(phases, nW), alloc = new Array(phases.length).fill(0);
+  distributeWeeks(kept.map(i => phases[i].share ?? 1), nW).forEach((c, k) => alloc[kept[k]] = c);
+  return alloc;                                     // last phase is always >= 1
+}
+```
+
+`nW` = number of `W` weeks in the layout. Build weeks map onto phases in order; `D` weeks repeat the previous `W` week's phase (D modifiers); `T` weeks use the last phase with `block.taper`; `X` = tests (§d.10); `R` = race week.
+
+### e.3 `planBlock(profile, program, startDate)`
+
+Returns:
+
+```ts
+{ program, tier, blockWeeks: L, startWeekId, race: boolean,
+  weeks: [{ index, weekId, type: "W"|"D"|"T"|"X"|"R", buildIndex: number|null,     // buildIndex = j for W weeks
+            phase: { [blockKey]: { index, name, k, n } },                          // per block used this tier
+            flags: { odd, even, compWeek, simWeek } }],
+  phases: { [blockKey]: number[] },                                                 // allocatePhases result
+  description: string }                                                             // "6 weeks: 5 build, then test"
+```
+
+`blockShape(level, weeks, raceDate?)` (UX) = `weeks.map(w => ({ week: index + 1, kind: { W: "build", D: "deload", T: "taper", X: "test", R: "race" }[type] }))` plus `description` and `validLengths: [4..12]`.
+
+Flags: `buildIndex` counts W weeks from 1; `odd`/`even` by it; `compWeek` when `buildIndex % every == 0`; `simWeek` when `schedules.simWeek[tier]` is a number and `buildIndex % it == 0` (hyrox beginners: only the X week has a simulation).
+
+### e.4 Hyrox race date
+
+`r` = training weeks from the current block start to the race week, inclusive.
+
+| r | Plan |
+|---|---|
+| no race date or race passed | standard blocks (`weekLayouts`) |
+| 4..12 | this block becomes a race block of length `r` (`weekLayoutsRace[tier][r]`) |
+| > 12 | standard block of length `min(blockWeeks, r - 4)`; re-plan at the next block start |
+| 1..3 (date set late) | remaining weeks become `T...R` (taper then race week) from next Monday |
+
+After the race week the next block starts the Monday after (W from week 1). Changing the race date re-plans from the next Monday; logged weeks never change.
+
+### e.5 Test week planner (`planTestWeek`, D38)
+
+1. Start from the X week with every session light (non-test X version).
+2. Candidates by mode: `heavyBecomesTest` = each lift's first heavy part in the week (plus conditioning parts whose template has a `test` when `conditioningTests`); `firstSessions` = `cfTestLower`, `cfTestUpper`, `cfTestEngine` (2-day: lower+engine, upper) on the first training days, sliding to a later free training day if needed; `byEntry` = template `testEntries`.
+3. Order by `testWeek.priority` (default `day, lift, run, cond`; hyrox `run, lift, cond`), then layout order.
+4. Accept a candidate if, evaluated over the previous week + the X week (linear, not cyclic), it adds no `block` issue (§b.2, T-rules included). Otherwise skip it; the skipped lift keeps its TM.
+5. Staggered programs: run once per lift whose own block is in its X week.
+
+### e.6 Changing the plan mid-block
+
+`previewPlanChange(change)` (UX) returns `{ lines, effectiveOptions, resetsLayout }` computed from these rules. Changes take effect from the next training-week start unless stated; nothing already logged changes.
+
+| Change | Rule |
+|---|---|
+| Block length L → L' | Recompute layout and phase allocation for L'. Week index `i` kept if `i < L' - 1`; if `i >= L' - 1` the current week becomes the X week now. In an X week: applies to the next block. Event `blockLength`. |
+| Tier | From next Monday. Block position kept; layout string and templates for the new tier. TMs kept. Beginner → higher: LP stops, TM continues. Higher → beginner: LP restarts at stage 1 from the TM. `resetsLayout = templateId changes`. |
+| Days per week / weekdays | From next Monday (today if nothing logged this week). New template → saved override for its LayoutKey if one exists, else `defaultLayout`. Block position kept. |
+| Program | Each program keeps its own state. Switching pauses the old one. Returning after ≤ 2 weeks continues; after more, the app offers "continue" or "start a new block" (default new block, TMs kept) [Guessing on 2]. |
+| Run goal (hybrid) | Paces update immediately; doses from next Monday. |
+| Race date (hyrox) | §e.4. |
+| Template set `classic` → `standard` | Only by user choice; layout resets to default; swaps and TMs kept. |
+
+### e.7 Block position (fold)
+
+`positionAt(state, date)`: start from the latest `start`/`setWeek` event before `date`; blocks follow each other.
+
+- A block of length L starting on week id `s` covers weeks `s .. s + L - 1`.
+- **Synced**: when the block's X week ends, the next block starts the next Monday if any test was logged in that X week, or if the user has logged a test early (below). If no test was logged, the X week repeats as "test overdue" for up to 2 more weeks, then the next block starts anyway with an implied `testSkipped` event.
+- **Test logged early**: a test log in a W/D/T week (user chose "test now") makes that week the X week; the next block starts the next Monday.
+- **Staggered**: the same fold per lift, using only that lift's tests.
+- `setWeek` (user says "I'm in week n") wins over everything before it: `start = weekId - n weeks`.
+- Missed weeks do not pause the clock (§k.1).
+
+---
+
+## f. Training-max model (D19, D31)
+
+`trainingMaxes(state, logs, at) -> { [exercise]: { kg, source, estimate, updatedAt, history[] } }` is a fold, in time order, over: seed events (migration, onboarding, `tmSet`), test logs and qualifying training logs of that exercise id. `updateTrainingMax(tm, log, ctx)` is one step of the fold.
+
+| Step | Rule |
+|---|---|
+| Seed | `tmSet` events (user edit, onboarding, migration) set `kg` directly. Estimates (§h.2, §d.11) are seeds with `estimate: true`. |
+| Test | A test log (`isTest`) with a valid result sets TM = test value (§d.10). AMRAP or rep-max with no RIR logged: RIR 0 for AMRAP, 1 for rep max [Guessing]. Tests reset the smoothing window. A test before the latest manual `tmSet` is ignored. |
+| Qualifying set | reps 1-6; RIR (logged, `10 - RPE`, or 0 for an AMRAP set) ≤ 3; log role `heavy`, `medium` or `volume` (not light, not test); not an estimate; LIB `estimateMax` true; block model not `percent` / `addedLoad` (Olympic lifts and weighted calisthenics change on tests only). |
+| Session value | `max over qualifying sets of kg / pct(reps + RIR)`; sets without RIR/RPE never qualify (no Epley from working sets). |
+| Median | after each qualifying session: values from qualifying sessions in the last 21 days, newest 3, need ≥ 2; `m = median` |
+| Raise | if `m > TM`: `TM += min(m - TM, budget)`; budget per training week = `2.5%` of the TM at week start for lower body, `2%` upper (`lifts[].bodyHalf`, else LIB pattern), shared by all raises that week |
+| Fall | if `m < 0.97 x TM`: `TM = max(m, 0.95 x TM)` |
+| Otherwise | unchanged |
+
+TM is kept to 0.1 kg; prescriptions round. Deleting or editing a log re-runs the fold, so a deleted test restores the earlier TM with no restore trail. PRs are derived too: per exercise, a log is a PR when its best e1RM (any role, reps ≤ 10, RIR known or 0 for tests, not an estimate) or its heaviest weight at a rep count beats every earlier log. Old `prs` entries are archived as `legacyPrs` and shown as history only.
+
+### d.11 Tier suggestion and starting maxes (referenced from onboarding)
+
+`suggestLevel(profile, maxes) -> { level, reason }`: ratios `max / bodyweight` for squat (front squat / 0.85), bench, deadlift vs `loads.json -> tierSuggestion[sex]` thresholds [Guessing]; level per lift = number of thresholds passed; result = median level of the lifts given; no maxes = beginner. Hybrid run tier from 10k-equivalent time (`run10kSec`). Reason in words: "Your squat is 1.6 x bodyweight, typical for intermediate". Starting TM without a max: `bodyweight x startingMaxGuess[sex][tier][exercise]`, flagged estimate, then RIR discovery (§h.2).
+
+---
+
+## g. Scheduler
+
+### g.1 Default layout
+
+`defaultLayout(program, tier, days, preferredWeekdays) -> { layout, templateId, blocked, warned, assign }`
+
+1. `template = tiers[tier].templates[days]` (or the template set's).
+2. Template day groups `G0 < G1 < ...` (distinct template `day`s) and chosen weekdays `P0 < P1 < ...` (same count; default = the template's days).
+3. Try each rotation `r`: group `i` → `P[(i + r) % n]`. Score = `(blocks, warns, displacement, r)` lexicographically, where blocks/warns come from `evaluateLayout` over every week shape (W variants, D, T, X), and displacement = sum of cyclic day distances between template day and assigned day.
+4. If the best rotation still has a block and `n ≤ 6`, try every permutation with the same score.
+5. Return the best; when `blocked` is non-empty the UI shows it and offers `suggestWeekdays(program, tier, days, preferred)` = the weekday sets of the same size with no block, ordered by overlap with the user's choice.
+
+`arrange(program, level, weekdays)` (UX) = `defaultLayout`. Layout = 7 arrays (Mon..Sun) of sessionKeys in bout order. For a 2-day program, consecutive weekdays (e.g. Mon+Tue) cannot avoid A01 for beginners: 280 of 1,847 program x tier x weekday choices have no block-free layout (validator output); they are offered alternatives, never silently moved.
+
+### g.2 Saved layouts
+
+`layoutOverrides[`${tier}:${days}:${templateSet}`]` holds the user's arrangement. A saved layout is used when its key matches; otherwise `defaultLayout`. `resetLayout(state)` deletes the override for the current key and returns `defaultLayout(...)` for the current preferred weekdays. Moving sessions updates `preferredWeekdays` to the days in use.
+
+### g.3 Validation of moves
+
+```ts
+validateMove(layout: Layout, from: { day: number } | { key: string }, ctx: { program, tier, templateSet?, rules })
+  -> { from, targets: Array<{
+        day: number,
+        action: "move" | "swap" | "join",       // empty day: move; occupied: swap days (from.day) or join as next visit (from.key)
+        ok: boolean,                             // no block in `blocked`
+        blocked: Issue[],                        // block issues the change ADDS (not present before)
+        warned: Issue[],                         // warn issues the change adds
+        resolved: Issue[],                       // issues present now that the change removes
+        layout: Layout }> }                      // the resulting layout
+type Issue = { ruleId, severity, a?, b?, days: number[], gap?, weekType, message, short, long }
+```
+
+The candidate layout is evaluated over every week shape the block can produce (all W flag variants, D, T, X with the test planner) and the Sunday→Monday wrap. Tags follow slot roles, so a programmed light or volume session never trips a heavy rule (UX "role exemptions"). `checkLayout(layout, { testWeek })` (UX) = `evaluateLayout` issues with `level = severity`, `short` = rule label, `long` = message. In `classic` (warn-only) every block is reported as warn with `downgraded: true`.
+
+`swapDays(layout, a, b)` returns the layout with days `a` and `b` exchanged. Day notes stay on their weekday (D32); the UI may offer to move them.
+
+### g.4 Fatigue chips
+
+`dayFatigueChips(session) -> Tag[]` (max 2), first matches in this order: `testLower, testHinge, testUpper, testEngine, timeTrial, raceSim, heavyHinge, heavyLower, olyHeavy, hardRun, thresholdRun, compromisedRun, glycolytic, sledHeavy, volumeLower, longRun, heavyPush, heavyPull, gymnasticsVolume, aerobicThreshold, aerobicEasy, recovery`. Implied tags are not shown when the tag implying them is shown.
+
+---
+
+## h. Substitutions
+
+### h.1 Scopes and keys (D22)
+
+| Part kind | Swap key | Scopes |
+|---|---|---|
+| lift | lift key (`squat`); variation parts use `variant:${variant}` | program, session, today |
+| accessory | program: `pattern:${pattern}`; session/today: `${sessionKey}:${partId}` | program, session, today |
+| conditioning movement | `mv:${slot}` or Hyrox station id (`sled-push`) | program, today |
+
+Resolution for a part on a date: `today` swap for (date, key) > `session` swap for (sessionKey, key) > `program` swap for key > default. Swaps never change fatigue tags (§b.4). `today` swaps end at the end of that date.
+
+### h.2 `resolveSwap(slot, candidateId, state, history, { origin })`
+
+```ts
+-> { exercise, loadMode: "tm" | "rir" | "bodyweight" | "addedLoad",
+     estimate: { kind: "ownMax" | "ratio" | "bodyweight" | "find", kg?, fromId?, ratio?, confidence?, capped? },
+     warnings: Array<{ severity: "warn" | "note", code, text }> }
+```
+
+1. **ownMax**: the candidate has its own TM (from its logs/tests/seeds) → use it.
+2. **ratio**: LIB `ratios` edge from any exercise with a TM to the candidate (direct `factor`, or `1 / factor` reversed); prefer confidence high > medium > low, then the most recent TM. `useAs: "cap"` → start at 80% of the estimate. `system` ratios convert through bodyweight (needs bodyweight, else skip). Result seeded as `tmSet { estimate: true, source: { fromId, ratio } }`. Example: back squat 140 → front squat `0.85` → 119.0; front squat 100 → back squat 117.6; deadlift 180 → trap-bar deadlift `1.08` → 194.4 (vectors).
+3. **bodyweight**: LIB `bodyweight: true` and no added load → reps only.
+4. **find**: no estimate → RIR discovery: first session prescribes the rep target at RIR 3 with a "find your weight" prompt; the max is provisional until two sessions agree within 5%.
+
+`loadMode`: LIB `loadMode: "rir"` (machines, dumbbells, cables) → RIR/double progression, never %1RM (PLAN). `percent1RM` → TM-based.
+
+Never write a substitute's result into the original exercise's max. Estimates are seeds, not PRs.
+
+`swapCandidates(slot, { level, gym, focus, scope })` (UX): LIB `substitutions[defaultExercise]` then same-pattern exercises; filter by `tierMin/tierMax` and equipment (filtered rows are returned with `hidden: { reason }`); each row carries `estimate` from step 1-4 and `patternDiffers`. Program notices from LIB `programRules` (`warnWhen`, competition lifts).
+
+### h.3 Powerlifting competition-lift warning (D35)
+
+Fires only when `program = powerlifting`, the slot's lift is `squat`, `bench` or `deadlift`, `origin = "user"`, and the candidate is not in LIB `programRules.powerlifting.competitionLifts` or the default's `allowedWithinFamily`. Severity `warn`, never block. Swaps with `origin: "migration"` never warn.
+
+### h.4 Test weeks and swaps
+
+A swapped lift tests the swapped exercise with the normal protocol, against its own TM, and records its own PR. If the swapped exercise has `estimateMax: false` or no ratio, the test becomes "heavy set at RIR 1" and no TM changes. A `today` swap made in a test week applies to that session only; the original lift is then not tested this block (its TM carries on).
+
+### h.5 History
+
+"Last time", PRs, charts and TMs key on the LIB exercise id across programs and slots. A swapped log shows "Back Squat (for Front Squat)".
+
+### h.6 Block-end review (D33)
+
+`blockEndReview(state, date) -> [{ swapId, key, from, to, default: "keep" }]` lists program- and session-scope swaps when the current block's X week ends. Answer with events `{ type: "swapReview", swapId, keep: boolean }`; `keep: false` removes the swap from the next block start. No answer = keep.

@@ -1,0 +1,1182 @@
+{
+ "schema": "ironlog.rules/1",
+ "tiers": [
+  "beginner",
+  "intermediate",
+  "advanced",
+  "elite"
+ ],
+ "tags": {
+  "heavyLower": {
+   "hard": true,
+   "label": "Heavy lower body"
+  },
+  "heavyHinge": {
+   "hard": true,
+   "label": "Heavy hinge"
+  },
+  "volumeLower": {
+   "hard": true,
+   "label": "Lower-body volume"
+  },
+  "heavyPush": {
+   "hard": false,
+   "label": "Heavy pressing"
+  },
+  "heavyPull": {
+   "hard": false,
+   "label": "Heavy pulling"
+  },
+  "olyHeavy": {
+   "hard": true,
+   "label": "Heavy Olympic lifting"
+  },
+  "explosive": {
+   "hard": false,
+   "label": "Jumps, throws, fast pulls"
+  },
+  "sledHeavy": {
+   "hard": true,
+   "label": "Heavy sleds"
+  },
+  "hardRun": {
+   "hard": true,
+   "label": "Hard / interval run"
+  },
+  "thresholdRun": {
+   "hard": true,
+   "label": "Threshold run"
+  },
+  "subThreshold": {
+   "hard": false,
+   "label": "Sub-threshold run"
+  },
+  "compromisedRun": {
+   "hard": true,
+   "label": "Compromised running"
+  },
+  "longRun": {
+   "hard": false,
+   "label": "Long run"
+  },
+  "glycolytic": {
+   "hard": true,
+   "label": "Hard metcon"
+  },
+  "gymnasticsVolume": {
+   "hard": false,
+   "label": "Gymnastics volume"
+  },
+  "gripVolume": {
+   "hard": false,
+   "label": "Grip-heavy"
+  },
+  "hamstringEccentric": {
+   "hard": false,
+   "label": "Hamstring eccentrics"
+  },
+  "aerobicThreshold": {
+   "hard": false,
+   "label": "Steady aerobic"
+  },
+  "aerobicEasy": {
+   "hard": false,
+   "label": "Easy aerobic"
+  },
+  "raceSim": {
+   "hard": true,
+   "label": "Race simulation"
+  },
+  "timeTrial": {
+   "hard": true,
+   "label": "Time trial"
+  },
+  "testLower": {
+   "hard": true,
+   "label": "Lower-body test"
+  },
+  "testHinge": {
+   "hard": true,
+   "label": "Deadlift test"
+  },
+  "testUpper": {
+   "hard": true,
+   "label": "Upper-body test"
+  },
+  "testEngine": {
+   "hard": true,
+   "label": "Engine test"
+  },
+  "recovery": {
+   "hard": false,
+   "label": "Recovery"
+  }
+ },
+ "hardTags": [
+  "heavyLower",
+  "heavyHinge",
+  "volumeLower",
+  "olyHeavy",
+  "sledHeavy",
+  "hardRun",
+  "thresholdRun",
+  "compromisedRun",
+  "glycolytic",
+  "raceSim",
+  "timeTrial",
+  "testLower",
+  "testHinge",
+  "testUpper",
+  "testEngine"
+ ],
+ "lowTags": [
+  "aerobicEasy",
+  "recovery"
+ ],
+ "lowDayExcludes": [
+  "heavyLower",
+  "heavyHinge",
+  "volumeLower",
+  "olyHeavy",
+  "sledHeavy",
+  "hardRun",
+  "thresholdRun",
+  "compromisedRun",
+  "glycolytic",
+  "raceSim",
+  "timeTrial",
+  "testLower",
+  "testHinge",
+  "testUpper",
+  "testEngine",
+  "heavyPush",
+  "heavyPull",
+  "gymnasticsVolume",
+  "sledHeavy"
+ ],
+ "implies": {
+  "compromisedRun": [
+   "hardRun",
+   "glycolytic"
+  ],
+  "raceSim": [
+   "hardRun",
+   "glycolytic",
+   "sledHeavy",
+   "gripVolume"
+  ],
+  "olyHeavy": [
+   "explosive"
+  ],
+  "timeTrial": [
+   "hardRun"
+  ],
+  "testHinge": [
+   "testLower",
+   "heavyHinge"
+  ],
+  "testLower": [
+   "heavyLower"
+  ],
+  "heavyHinge": [
+   "heavyLower"
+  ],
+  "subThreshold": [
+   "thresholdRun"
+  ]
+ },
+ "roleLoad": {
+  "heavy": 3,
+  "test": 3,
+  "medium": 2,
+  "volume": 2,
+  "light": 1
+ },
+ "regionTags": {
+  "lower": {
+   "2": "volumeLower",
+   "3": "heavyLower"
+  },
+  "hinge": {
+   "3": "heavyHinge"
+  },
+  "push": {
+   "3": "heavyPush"
+  },
+  "pull": {
+   "3": "heavyPull"
+  }
+ },
+ "accessoryRegions": {
+  "horizontalPull": "pull",
+  "verticalPull": "pull",
+  "rearDelt": "pull",
+  "elbowFlexion": "pull",
+  "shoulderAccessory": "pull",
+  "elbowExtension": "push",
+  "lateralDelt": "push",
+  "chestIsolation": "push",
+  "kneeFlexion": "lower",
+  "kneeExtension": "lower",
+  "kneeDominantUnilateral": "lower",
+  "singleLeg": "lower",
+  "hipExtension": "lower",
+  "calf": "lower",
+  "hamstringHinge": "lower",
+  "lunge.loaded": "lower",
+  "legs.unilateral": "lower",
+  "coreAntiExtension": null,
+  "coreFlexion": null,
+  "carry": null,
+  "trunkAntiExtension": null,
+  "trunkAntiRotation": null,
+  "rotationalPower": null,
+  "lowerPower": null
+ },
+ "accessoryRegionPrefixes": {
+  "squat": "lower",
+  "hinge": "lower",
+  "lunge": "lower",
+  "legs": "lower",
+  "press": "push",
+  "pull": "pull"
+ },
+ "weekTypeCaps": {
+  "note": "In D, T, R and non-test X sessions: heavyLower -> volumeLower; heavyHinge, heavyPush, heavyPull removed; then program weekTypes[type].dropTags removed."
+ },
+ "researchTagMap": {
+  "heavyLower": [
+   "heavyLower"
+  ],
+  "heavyHinge": [
+   "heavyHinge"
+  ],
+  "heavyUpper": [],
+  "olyHeavy": [
+   "olyHeavy"
+  ],
+  "olyLight": [
+   "explosive"
+  ],
+  "sledHeavy": [
+   "sledHeavy"
+  ],
+  "highImpactRun": [
+   "hardRun"
+  ],
+  "thresholdRun": [
+   "thresholdRun"
+  ],
+  "compromisedRun": [
+   "compromisedRun"
+  ],
+  "glycolytic": [
+   "glycolytic"
+  ],
+  "gymnasticsVolume": [
+   "gymnasticsVolume"
+  ],
+  "gripHeavy": [
+   "gripVolume"
+  ],
+  "gripVolume": [
+   "gripVolume"
+  ],
+  "aerobicThreshold": [
+   "aerobicThreshold"
+  ],
+  "aerobicEasy": [
+   "aerobicEasy"
+  ],
+  "raceSim": [
+   "raceSim"
+  ],
+  "recovery": [
+   "recovery"
+  ],
+  "longAerobic": [
+   "longRun"
+  ],
+  "keyRunHard": [
+   "hardRun"
+  ],
+  "keyRunThreshold": [
+   "thresholdRun"
+  ],
+  "subThreshold": [
+   "subThreshold"
+  ],
+  "longRun": [
+   "longRun"
+  ],
+  "easyRun": [
+   "aerobicEasy"
+  ],
+  "aerobicLowImpact": [
+   "aerobicEasy"
+  ],
+  "explosive": [
+   "explosive"
+  ],
+  "explosiveLight": [],
+  "strides": [],
+  "volumeLower": [
+   "volumeLower"
+  ],
+  "volumeUpper": [],
+  "lightLower": [],
+  "timeTrial": [
+   "timeTrial"
+  ],
+  "testLowerMax": [
+   "testLower"
+  ],
+  "testUpperMax": [
+   "testUpper"
+  ]
+ },
+ "gapText": {
+  "0": "on the same day",
+  "1": "on back-to-back days",
+  "2": "with one day between"
+ },
+ "pairRules": [
+  {
+   "id": "A01",
+   "a": [
+    "heavyLower"
+   ],
+   "b": [
+    "heavyLower"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 1,
+     "warn": 2
+    },
+    "elite": {
+     "block": 1,
+     "warn": 2
+    }
+   },
+   "message": "Two heavy lower-body sessions {gapText}",
+   "from": "SH lowerAdjacent, CF R01, HY R5; owner decision"
+  },
+  {
+   "id": "A02",
+   "a": [
+    "heavyHinge"
+   ],
+   "b": [
+    "heavyHinge"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2,
+     "warn": 3
+    },
+    "intermediate": {
+     "block": 2,
+     "warn": 3
+    },
+    "advanced": {
+     "block": 2,
+     "warn": 3
+    },
+    "elite": {
+     "block": 2,
+     "warn": 3
+    }
+   },
+   "message": "Heavy deadlifts need 48 h (72 h ideal); these are {gapText}",
+   "from": "CF R02, SH heavyHingeGap"
+  },
+  {
+   "id": "A03",
+   "a": [
+    "heavyLower"
+   ],
+   "b": [
+    "volumeLower"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "warn": 2
+    },
+    "elite": {
+     "warn": 2
+    }
+   },
+   "message": "Heavy legs next to a leg volume day {gapText}",
+   "from": "SH lowerAdjacent, CF R03"
+  },
+  {
+   "id": "A04",
+   "a": [
+    "heavyPush"
+   ],
+   "b": [
+    "heavyPush"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "warn": 2
+    },
+    "elite": {
+     "warn": 2
+    }
+   },
+   "message": "Two heavy pressing sessions {gapText}",
+   "from": "SH pushAdjacent, CF R16"
+  },
+  {
+   "id": "A05",
+   "a": [
+    "heavyPull"
+   ],
+   "b": [
+    "heavyPull"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "warn": 2
+    },
+    "elite": {
+     "warn": 2
+    }
+   },
+   "message": "Two heavy pulling sessions {gapText}",
+   "from": "SH pullAdjacent, CF R16"
+  },
+  {
+   "id": "A06",
+   "a": [
+    "heavyLower",
+    "heavyHinge",
+    "sledHeavy"
+   ],
+   "b": [
+    "olyHeavy"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "warn": 2
+    },
+    "intermediate": {
+     "warn": 2
+    },
+    "advanced": {
+     "warn": 2
+    },
+    "elite": {
+     "warn": 2
+    }
+   },
+   "message": "Heavy Olympic lifting the day after heavy legs or sleds",
+   "from": "CF R04"
+  },
+  {
+   "id": "A07",
+   "a": [
+    "hardRun"
+   ],
+   "b": [
+    "hardRun"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 2
+    },
+    "elite": {
+     "block": 2
+    }
+   },
+   "message": "Two hard runs {gapText}",
+   "from": "CF R05, HY R4"
+  },
+  {
+   "id": "A08",
+   "a": [
+    "hardRun",
+    "thresholdRun"
+   ],
+   "b": [
+    "hardRun",
+    "thresholdRun"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 1,
+     "warn": 2
+    },
+    "elite": {
+     "warn": 1
+    }
+   },
+   "exceptions": [
+    {
+     "tiers": [
+      "elite"
+     ],
+     "sameDay": true,
+     "bothTags": [
+      "subThreshold"
+     ]
+    }
+   ],
+   "message": "Two quality runs {gapText}",
+   "from": "CF R06/R07, HY R4"
+  },
+  {
+   "id": "A09",
+   "a": [
+    "@hard"
+   ],
+   "b": [
+    "raceSim"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 2
+    },
+    "elite": {
+     "block": 2
+    }
+   },
+   "message": "Nothing hard the day before a race simulation",
+   "from": "CF R08"
+  },
+  {
+   "id": "A10",
+   "a": [
+    "raceSim"
+   ],
+   "b": [
+    "@hard"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 1,
+     "warn": 2
+    },
+    "elite": {
+     "block": 1,
+     "warn": 2
+    }
+   },
+   "message": "Hard session the day after a race simulation",
+   "from": "CF R09"
+  },
+  {
+   "id": "A11",
+   "a": [
+    "raceSim"
+   ],
+   "b": [
+    "@notLow"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 1
+    },
+    "intermediate": {
+     "block": 1
+    },
+    "advanced": {
+     "block": 1
+    },
+    "elite": {
+     "block": 1
+    }
+   },
+   "sameDayOnly": true,
+   "message": "A race simulation day has nothing else but easy work",
+   "from": "CF S-rules"
+  },
+  {
+   "id": "A12",
+   "a": [
+    "heavyLower",
+    "volumeLower",
+    "testLower"
+   ],
+   "b": [
+    "hardRun",
+    "thresholdRun",
+    "timeTrial"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 1,
+     "warn": 2
+    },
+    "elite": {
+     "block": 1,
+     "warn": 2
+    }
+   },
+   "message": "Heavy legs before a key run {gapText}",
+   "from": "HY R1"
+  },
+  {
+   "id": "A14",
+   "a": [
+    "heavyLower",
+    "volumeLower"
+   ],
+   "b": [
+    "longRun"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 1,
+     "warn": 2
+    },
+    "intermediate": {
+     "block": 1,
+     "warn": 2
+    },
+    "advanced": {
+     "block": 1,
+     "warn": 2
+    },
+    "elite": {
+     "block": 1,
+     "warn": 2
+    }
+   },
+   "message": "Heavy legs before the long run {gapText}",
+   "from": "HY R6"
+  },
+  {
+   "id": "A15",
+   "a": [
+    "hardRun",
+    "timeTrial"
+   ],
+   "b": [
+    "explosive"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 1,
+     "warn": 2
+    },
+    "intermediate": {
+     "block": 1,
+     "warn": 2
+    },
+    "advanced": {
+     "block": 1,
+     "warn": 2
+    },
+    "elite": {
+     "block": 1,
+     "warn": 2
+    }
+   },
+   "message": "Jumps or fast lifts after a hard run {gapText}",
+   "from": "HY R3"
+  },
+  {
+   "id": "A16",
+   "a": [
+    "thresholdRun",
+    "longRun"
+   ],
+   "b": [
+    "explosive"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 1
+    },
+    "intermediate": {
+     "block": 1
+    },
+    "advanced": {
+     "block": 1
+    },
+    "elite": {
+     "block": 1
+    }
+   },
+   "message": "Jumps or fast lifts after a threshold or long run on the same day",
+   "from": "HY R3b"
+  },
+  {
+   "id": "A17",
+   "a": [
+    "gymnasticsVolume"
+   ],
+   "b": [
+    "gymnasticsVolume"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "warn": 2
+    },
+    "advanced": null,
+    "elite": null
+   },
+   "message": "Two gymnastics volume days {gapText}",
+   "from": "CF R12"
+  },
+  {
+   "id": "A18",
+   "a": [
+    "sledHeavy"
+   ],
+   "b": [
+    "sledHeavy"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "warn": 2
+    },
+    "intermediate": {
+     "warn": 2
+    },
+    "advanced": {
+     "warn": 2
+    },
+    "elite": null
+   },
+   "message": "Two heavy sled days {gapText}",
+   "from": "CF R13"
+  },
+  {
+   "id": "A19",
+   "a": [
+    "sledHeavy"
+   ],
+   "b": [
+    "heavyLower"
+   ],
+   "dir": "either",
+   "minGap": 1,
+   "sev": {
+    "beginner": {
+     "warn": 2
+    },
+    "intermediate": null,
+    "advanced": null,
+    "elite": null
+   },
+   "message": "Heavy sleds the day next to heavy legs",
+   "from": "CF R14"
+  },
+  {
+   "id": "A20",
+   "a": [
+    "gripVolume"
+   ],
+   "b": [
+    "gripVolume"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "warn": 2
+    },
+    "intermediate": {
+     "warn": 2
+    },
+    "advanced": null,
+    "elite": null
+   },
+   "message": "Two grip-heavy days {gapText}",
+   "from": "CF R15"
+  },
+  {
+   "id": "A21",
+   "a": [
+    "hamstringEccentric"
+   ],
+   "b": [
+    "hardRun",
+    "testHinge"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "warn": 2
+    },
+    "intermediate": {
+     "warn": 2
+    },
+    "advanced": {
+     "warn": 2
+    },
+    "elite": {
+     "warn": 2
+    }
+   },
+   "message": "Hamstring eccentrics the day before a hard run or deadlift test",
+   "from": "LIB, HY R1 note"
+  },
+  {
+   "id": "A22",
+   "a": [
+    "glycolytic"
+   ],
+   "b": [
+    "glycolytic"
+   ],
+   "dir": "either",
+   "sameDayOnly": true,
+   "sev": {
+    "beginner": {
+     "block": 1
+    },
+    "intermediate": {
+     "block": 1
+    },
+    "advanced": {
+     "block": 1
+    },
+    "elite": null
+   },
+   "message": "Two hard metcons on the same day",
+   "from": "CF S-rules"
+  }
+ ],
+ "testRules": [
+  {
+   "id": "T01",
+   "a": [
+    "heavyLower",
+    "heavyHinge",
+    "volumeLower",
+    "sledHeavy",
+    "olyHeavy"
+   ],
+   "b": [
+    "testLower"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 2
+    },
+    "elite": {
+     "block": 2
+    }
+   },
+   "message": "Leg work within 48 h before a lower-body test",
+   "from": "SH testLeadIn, CF R10"
+  },
+  {
+   "id": "T02",
+   "a": [
+    "heavyHinge"
+   ],
+   "b": [
+    "testHinge"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 3
+    },
+    "intermediate": {
+     "block": 3
+    },
+    "advanced": {
+     "block": 3
+    },
+    "elite": {
+     "block": 3
+    }
+   },
+   "message": "Heavy deadlifts within 72 h before a deadlift test",
+   "from": "SH testLeadIn"
+  },
+  {
+   "id": "T03",
+   "a": [
+    "heavyPush",
+    "heavyPull",
+    "gymnasticsVolume"
+   ],
+   "b": [
+    "testUpper"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 2
+    },
+    "elite": {
+     "block": 2
+    }
+   },
+   "message": "Heavy upper work within 48 h before an upper test",
+   "from": "CF R10"
+  },
+  {
+   "id": "T04",
+   "a": [
+    "glycolytic",
+    "hardRun",
+    "thresholdRun",
+    "compromisedRun"
+   ],
+   "b": [
+    "testEngine",
+    "timeTrial"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "block": 2
+    },
+    "advanced": {
+     "block": 2
+    },
+    "elite": {
+     "block": 2
+    }
+   },
+   "message": "Hard conditioning within 48 h before an engine test or time trial",
+   "from": "CF R10, HY R7"
+  },
+  {
+   "id": "T05",
+   "a": [
+    "testLower"
+   ],
+   "b": [
+    "timeTrial"
+   ],
+   "dir": "either",
+   "sev": {
+    "beginner": {
+     "block": 2,
+     "warn": 3
+    },
+    "intermediate": {
+     "block": 2,
+     "warn": 3
+    },
+    "advanced": {
+     "block": 2,
+     "warn": 3
+    },
+    "elite": {
+     "block": 2,
+     "warn": 3
+    }
+   },
+   "message": "Lower-body test too close to the time trial",
+   "from": "HY R7/R7b"
+  },
+  {
+   "id": "T06",
+   "a": [
+    "testUpper"
+   ],
+   "b": [
+    "timeTrial"
+   ],
+   "dir": "aToB",
+   "sev": {
+    "beginner": {
+     "block": 1
+    },
+    "intermediate": {
+     "block": 1
+    },
+    "advanced": {
+     "block": 1
+    },
+    "elite": {
+     "block": 1
+    }
+   },
+   "message": "Upper test on the time-trial day",
+   "from": "HY R7c"
+  }
+ ],
+ "weekRules": {
+  "W01": {
+   "label": "Visits per day",
+   "count": "visits",
+   "ignoreTags": [
+    "recovery"
+   ],
+   "sev": {
+    "beginner": {
+     "block": 2
+    },
+    "intermediate": {
+     "warn": 2,
+     "block": 3
+    },
+    "advanced": {
+     "block": 3
+    },
+    "elite": {
+     "block": 3
+    }
+   },
+   "message": "{n} sessions on {day}"
+  },
+  "W02": {
+   "label": "Consecutive training days",
+   "param": "maxConsecutiveDays",
+   "default": {
+    "beginner": 3,
+    "intermediate": 4,
+    "advanced": 6,
+    "elite": 7
+   },
+   "severity": "block",
+   "message": "{n} training days in a row"
+  },
+  "W03": {
+   "label": "Consecutive hard days",
+   "param": "maxHardStreak",
+   "default": {
+    "beginner": 2,
+    "intermediate": 3,
+    "advanced": 3,
+    "elite": 3
+   },
+   "severity": "block",
+   "message": "{n} hard days in a row"
+  },
+  "W04": {
+   "label": "Lower-body streak",
+   "tags": [
+    "heavyLower",
+    "volumeLower"
+   ],
+   "max": 2,
+   "sev": {
+    "beginner": "block",
+    "intermediate": "block",
+    "advanced": "warn",
+    "elite": "warn"
+   },
+   "message": "Three leg days in a row"
+  },
+  "W05": {
+   "label": "Metcon streak",
+   "tags": [
+    "glycolytic"
+   ],
+   "max": {
+    "beginner": 1,
+    "intermediate": 2,
+    "advanced": 3,
+    "elite": 3
+   },
+   "sev": {
+    "beginner": "block",
+    "intermediate": "block",
+    "advanced": "warn",
+    "elite": "warn"
+   },
+   "message": "{n} metcon days in a row"
+  },
+  "W06": {
+   "label": "Low day in a 7-day week",
+   "severity": "block",
+   "message": "Training every day needs one easy or recovery day"
+  },
+  "W07": {
+   "label": "Weekly caps",
+   "validatorOnly": true
+  }
+ }
+}

@@ -1,0 +1,3551 @@
+{
+ "schema": "ironlog.program/1",
+ "key": "hybrid",
+ "name": "Hybrid",
+ "blurb": "Strength and running in one plan, with VDOT paces and a run goal.",
+ "researchKey": "hybrid",
+ "cycleMode": "synced",
+ "sameDayOrder": "runFirst",
+ "layoutTier": "minStrengthRun",
+ "weekLayouts": {
+  "beginner": {
+   "4": "WWWX",
+   "5": "WWWWX",
+   "6": "WWDWWX",
+   "7": "WWDWWWX",
+   "8": "WWWDWWWX",
+   "9": "WWWDWWWWX",
+   "10": "WWDWWDWWWX",
+   "11": "WWDWWWDWWWX",
+   "12": "WWWDWWWDWWWX"
+  },
+  "intermediate": {
+   "4": "WWWX",
+   "5": "WWWWX",
+   "6": "WWDWWX",
+   "7": "WWDWWWX",
+   "8": "WWWDWWWX",
+   "9": "WWWDWWWWX",
+   "10": "WWDWWDWWWX",
+   "11": "WWDWWWDWWWX",
+   "12": "WWWDWWWDWWWX"
+  },
+  "advanced": {
+   "4": "WWWX",
+   "5": "WWWWX",
+   "6": "WWDWWX",
+   "7": "WWDWWWX",
+   "8": "WWWDWWWX",
+   "9": "WWWDWWWWX",
+   "10": "WWDWWDWWWX",
+   "11": "WWDWWWDWWWX",
+   "12": "WWWDWWWDWWWX"
+  },
+  "elite": {
+   "4": "WWWX",
+   "5": "WWWWX",
+   "6": "WWDWWX",
+   "7": "WWDWWWX",
+   "8": "WWWDWWWX",
+   "9": "WWWDWWWWX",
+   "10": "WWDWWDWWWX",
+   "11": "WWDWWWDWWWX",
+   "12": "WWWDWWWDWWWX"
+  }
+ },
+ "weekTypes": {
+  "W": {
+   "label": "Build"
+  },
+  "D": {
+   "label": "Cutback",
+   "setsDelta": -1,
+   "rirDelta": 1,
+   "runFactor": {
+    "beginner": 0.75,
+    "intermediate": 0.75,
+    "advanced": 0.7,
+    "elite": 0.7
+   },
+   "longRunFactor": 0.8,
+   "dropTags": []
+  },
+  "X": {
+   "label": "Test",
+   "dropTags": [
+    "hardRun",
+    "thresholdRun",
+    "subThreshold",
+    "longRun"
+   ],
+   "runsBecome": "easy",
+   "easyFactor": 0.7,
+   "otherStrength": "non-test lifting light (RIR >= 6), as the app does now",
+   "otherRuns": "easy runs x 0.7; one sharpener 2-3 days before the TT; no long run (the TT replaces it); no threshold session within 2 days of the TT"
+  }
+ },
+ "testWeek": {
+  "mode": "byEntry",
+  "note": "lower maxes >= 3 days before the TT or >= 3 days after it (R7, R7b); upper maxes on any other day",
+  "beginner": "5 km TT and 5RM tests"
+ },
+ "ruleParams": {
+  "maxConsecutiveDays": {
+   "beginner": 3,
+   "intermediate": 6,
+   "advanced": 7,
+   "elite": 7
+  },
+  "maxHardStreak": {
+   "beginner": 2,
+   "intermediate": 2,
+   "advanced": 3,
+   "elite": 3
+  }
+ },
+ "weeklyCaps": {},
+ "emphasis": {
+  "balanced": {
+   "strengthSetsScale": 1,
+   "runDoseScale": 1
+  },
+  "strength": {
+   "strengthSetsScale": 1,
+   "runDoseScale": 0.8,
+   "note": "run at maintenance: keep one quality session + long run"
+  },
+  "run": {
+   "strengthSetsScale": 0.6,
+   "runDoseScale": 1,
+   "minSetsPerLift": 2,
+   "note": "keep load (RIR), cut sets: strength is maintained with 1-2 heavy exposures a week"
+  }
+ },
+ "goal": {
+  "editable": true,
+  "distances": {
+   "5k": {
+    "meters": 5000,
+    "longRunCeilingDeltaMin": -10,
+    "qualityBias": [
+     "I",
+     "R",
+     "T"
+    ],
+    "weeklyVolumeFactor": 0.85
+   },
+   "10k": {
+    "meters": 10000,
+    "longRunCeilingDeltaMin": 0,
+    "qualityBias": [
+     "I",
+     "T"
+    ],
+    "weeklyVolumeFactor": 1
+   },
+   "half": {
+    "meters": 21097.5,
+    "longRunCeilingDeltaMin": 30,
+    "qualityBias": [
+     "T",
+     "H",
+     "M"
+    ],
+    "weeklyVolumeFactor": 1.2,
+    "minTier": "intermediate",
+    "minRunsPerWeek": 3
+   }
+  },
+  "validation": {
+   "goalVdotMaxAboveCurrent": {
+    "beginner": 6,
+    "intermediate": 4,
+    "advanced": 3,
+    "elite": 2
+   },
+   "onExceed": "warn, do not block",
+   "trainFrom": "current VDOT (paces), never goal VDOT; goal only sets G pace and TT pacing advice"
+  },
+  "default": {
+   "distance": "10k",
+   "timeSec": 2700
+  }
+ },
+ "runTiers": {
+  "beginner": {
+   "label": "Beginner",
+   "entryHint": {
+    "trainingAgeMonths": [
+     0,
+     12
+    ],
+    "tenKSlowerThanSec": 3300,
+    "orCannotRun": "30 min continuously"
+   },
+   "progression": {
+    "strength": "linear: add load when every working set ends at or above target RIR; fixed RIR band, no intensity wave",
+    "run": "linear time: long and easy runs grow by minutes; one quality session (tempoLite) until block 2, then intervals unlock",
+    "weekPlan": {
+     "maxConsecutiveBuild": 3
+    }
+   },
+   "strength": {
+    "sessionsPerWeek": [
+     2,
+     3
+    ],
+    "patternFrequencyPerWeek": 2,
+    "rir": {
+     "start": 3,
+     "end": 2
+    },
+    "test": {
+     "testType": "repMax",
+     "testReps": 5
+    },
+    "olympicLifts": false,
+    "powerSlot": "lowerPower (jumps, med-ball)"
+   },
+   "run": {
+    "runsPerWeek": [
+     3,
+     3
+    ],
+    "qualitySessionsPerWeek": 1,
+    "tid": "pyramidal",
+    "maxQualityShareOfRunTime": 0.15,
+    "doubles": false,
+    "subThresholdMode": false
+   },
+   "cutback": {
+    "runDoseFactor": 0.75,
+    "longRunFactor": 0.8,
+    "strengthSetsDelta": -1,
+    "strengthRirDelta": 1
+   },
+   "timeTrialKm": 5,
+   "strengthTestStyle": "rep max (5RM) -> estimated 1RM"
+  },
+  "intermediate": {
+   "label": "Intermediate",
+   "entryHint": {
+    "trainingAgeMonths": [
+     12,
+     36
+    ],
+    "tenKSec": [
+     2580,
+     3300
+    ]
+   },
+   "progression": {
+    "strength": "block periodisation: RIR curve per lift (app's existing rir.start -> rir.end), heavy + volume roles",
+    "run": "3:1 waves; dose (minutes at pace) rises each build week; rep length ladders up across the block; long run gets a threshold finish in the last 40% of build weeks",
+    "weekPlan": {
+     "maxConsecutiveBuild": 3
+    }
+   },
+   "strength": {
+    "sessionsPerWeek": [
+     3,
+     4
+    ],
+    "patternFrequencyPerWeek": 2,
+    "rir": {
+     "start": 3.5,
+     "end": 1
+    },
+    "test": {
+     "testType": "1rm"
+    },
+    "olympicLifts": true
+   },
+   "run": {
+    "runsPerWeek": [
+     3,
+     4
+    ],
+    "qualitySessionsPerWeek": 2,
+    "tid": "pyramidal",
+    "maxQualityShareOfRunTime": 0.3,
+    "doubles": "optIn",
+    "subThresholdMode": false
+   },
+   "cutback": {
+    "runDoseFactor": 0.75,
+    "longRunFactor": 0.8,
+    "strengthSetsDelta": -1,
+    "strengthRirDelta": 1
+   },
+   "timeTrialKm": "goal distance (5 or 10); 10 for a half goal",
+   "strengthTestStyle": "build to a heavy single (current app behaviour)"
+  },
+  "advanced": {
+   "label": "Advanced",
+   "entryHint": {
+    "trainingAgeMonths": [
+     36,
+     null
+    ],
+    "tenKSec": [
+     2280,
+     2700
+    ]
+   },
+   "progression": {
+    "strength": "daily undulating (heavy / speed / volume in the week) + block emphasis (strength | balanced | run) that scales strength sets",
+    "run": "3:1 waves; two quality sessions or sub-threshold mode (2-3 sub-T sessions, no VO2max work); doubles allowed",
+    "weekPlan": {
+     "maxConsecutiveBuild": 3
+    }
+   },
+   "strength": {
+    "sessionsPerWeek": [
+     3,
+     5
+    ],
+    "patternFrequencyPerWeek": 2,
+    "rir": {
+     "start": 3,
+     "end": 0.5
+    },
+    "test": {
+     "testType": "1rm"
+    },
+    "olympicLifts": true
+   },
+   "run": {
+    "runsPerWeek": [
+     4,
+     5
+    ],
+    "qualitySessionsPerWeek": 2,
+    "tid": "pyramidal early block -> polarized late block",
+    "maxQualityShareOfRunTime": 0.25,
+    "doubles": true,
+    "subThresholdMode": "optional"
+   },
+   "cutback": {
+    "runDoseFactor": 0.7,
+    "longRunFactor": 0.8,
+    "strengthSetsDelta": -1,
+    "strengthRirDelta": 1
+   },
+   "timeTrialKm": "goal distance (5 or 10); 10 for a half goal",
+   "strengthTestStyle": "1RM"
+  },
+  "elite": {
+   "label": "Elite / Pro",
+   "entryHint": {
+    "trainingAgeMonths": [
+     60,
+     null
+    ],
+    "tenKFasterThanSec": 2280,
+    "orCompetes": "HYROX pro / elite hybrid"
+   },
+   "progression": {
+    "strength": "emphasis blocks: strength-emphasis blocks develop, run-emphasis blocks maintain (2 heavy exposures, low volume, high intensity)",
+    "run": "high volume with doubles; pyramidal -> polarized across the block; double-threshold days allowed; extra aerobic work on the bike",
+    "weekPlan": {
+     "maxConsecutiveBuild": 3
+    }
+   },
+   "strength": {
+    "sessionsPerWeek": [
+     3,
+     5
+    ],
+    "patternFrequencyPerWeek": 2,
+    "rir": {
+     "start": 2.5,
+     "end": 0.5
+    },
+    "test": {
+     "testType": "1rm"
+    },
+    "olympicLifts": true
+   },
+   "run": {
+    "runsPerWeek": [
+     5,
+     9
+    ],
+    "qualitySessionsPerWeek": [
+     2,
+     3
+    ],
+    "tid": "pyramidal early block -> polarized late block",
+    "maxQualityShareOfRunTime": 0.2,
+    "doubles": true,
+    "subThresholdMode": "optional"
+   },
+   "cutback": {
+    "runDoseFactor": 0.7,
+    "longRunFactor": 0.8,
+    "strengthSetsDelta": -1,
+    "strengthRirDelta": 1
+   },
+   "timeTrialKm": "race result preferred; else goal distance TT (10 for a half goal)",
+   "strengthTestStyle": "1RM; in run-emphasis blocks test on a different week from the TT"
+  }
+ },
+ "runProgressions": {
+  "common": {
+   "warmupMin": 10,
+   "cooldownMin": 10,
+   "rounding": {
+    "repDistanceM": 200,
+    "longRunMin": 5
+   },
+   "progress": "p = buildIndex / (buildWeeks - 1); doses step once per build week from start toward ceiling; rep-length ladders are picked by p so every block length reaches its peak form",
+   "carryOver": "if the previous block ended <= 28 days ago: dose start = max(tier start, round(0.85 x previous block's last build dose)); long run start = max(tier start, floor5(0.85 x previous long-run peak)). Otherwise tier start.",
+   "firstBlockBaseline": "ask 'longest run in the last 30 days (min)'; longRun.start = min(tier start, floor5(1.10 x answer)); if the answer is < 20 min, beginner tier with run-walk",
+   "spikeGuard": "no single prescribed run longer than 1.10 x the longest run logged in the previous 30 days (when logs exist)",
+   "weeklyGuard": "warn if planned weekly run minutes > 1.15 x the previous build week; clamp to <= 1.30 x the week two back",
+   "qualityCap": "if (minutes at T, I, R, S + long-run finish) / weekly run minutes > tiers[tier].run.maxQualityShareOfRunTime, trim the long-run finish first, then the threshold dose, then intervals",
+   "finishPlacement": "a long-run finish is prescribed only if the next calendar day has no keyRunHard or keyRunThreshold session; otherwise its minutes are dropped (beginner, intermediate) or added to that week's threshold or sub-threshold dose up to its ceiling (advanced, elite)",
+   "cutback": "dose = previous build dose x tiers[tier].cutback.runDoseFactor; long run x longRunFactor; rep length = previous build week's",
+   "goalScaling": "after computing a week, multiply easy-run and long-run minutes by goal.distances[goal].weeklyVolumeFactor ^ 0.5 (long-run ceiling uses longRunCeilingDeltaMin instead)"
+  },
+  "longRun": {
+   "pace": "E",
+   "start": {
+    "beginner": 30,
+    "intermediate": 50,
+    "advanced": 60,
+    "elite": 75
+   },
+   "ceiling": {
+    "beginner": 60,
+    "intermediate": 80,
+    "advanced": 95,
+    "elite": 110
+   },
+   "growth": "next = min(ceiling + goalDelta, floor5(min(prev x 1.10, prev + 10)))",
+   "finish": {
+    "beginner": null,
+    "intermediate": {
+     "fromP": 0.6,
+     "minMin": 10,
+     "maxMin": 15
+    },
+    "advanced": {
+     "fromP": 0.5,
+     "minMin": 10,
+     "maxMin": 20
+    },
+    "elite": {
+     "fromP": 0.4,
+     "minMin": 15,
+     "maxMin": 30
+    }
+   },
+   "finishPace": {
+    "5k": "T",
+    "10k": "T",
+    "half": "H"
+   },
+   "finishInterpolation": "linear from minMin to maxMin across the build weeks that qualify (p >= fromP)"
+  },
+  "intervals": {
+   "pace": "I",
+   "unlock": {
+    "beginner": "block 2 onward, after one completed block and a logged time trial"
+   },
+   "doseMin": {
+    "beginner": {
+     "start": 8,
+     "step": 2,
+     "ceiling": 12
+    },
+    "intermediate": {
+     "start": 14,
+     "step": 2,
+     "ceiling": 24
+    },
+    "advanced": {
+     "start": 16,
+     "step": 2,
+     "ceiling": 28
+    },
+    "elite": {
+     "start": 18,
+     "step": 2,
+     "ceiling": 32
+    }
+   },
+   "repMinLadder": {
+    "beginner": [
+     [
+      0,
+      2
+     ],
+     [
+      0.5,
+      3
+     ]
+    ],
+    "intermediate": [
+     [
+      0,
+      3
+     ],
+     [
+      0.34,
+      4
+     ],
+     [
+      0.67,
+      5
+     ]
+    ],
+    "advanced": [
+     [
+      0,
+      3
+     ],
+     [
+      0.34,
+      4
+     ],
+     [
+      0.67,
+      5
+     ]
+    ],
+    "elite": [
+     [
+      0,
+      3
+     ],
+     [
+      0.34,
+      4
+     ],
+     [
+      0.67,
+      5
+     ]
+    ]
+   },
+   "repDistance": "repM = round200(repMin x 60 / I x 1000); reps = max(3, round(doseMin x 60 / (repM / 1000 x I)))",
+   "recovery": {
+    "type": "jog",
+    "ratioToRepTime": {
+     "beginner": 1,
+     "intermediate": 0.6,
+     "advanced": 0.5,
+     "elite": 0.5
+    },
+    "minSec": 60,
+    "maxSec": 180
+   },
+   "absoluteCapKm": 10,
+   "goalBias": {
+    "5k": "from p >= 0.6, every other interval session becomes R reps: 8-12 x 400 m @ R with equal-time jog",
+    "half": "intervals every other build week; the other week runs a second threshold session"
+   },
+   "taper": "Sharpener: 10 min easy, 4-6 x 400 m @ I with full recovery, 10 min easy"
+  },
+  "threshold": {
+   "pace": "T",
+   "doseMin": {
+    "intermediate": {
+     "start": 15,
+     "step": 3,
+     "ceiling": 30
+    },
+    "advanced": {
+     "start": 20,
+     "step": 3,
+     "ceiling": 40
+    },
+    "elite": {
+     "start": 25,
+     "step": 3,
+     "ceiling": 45
+    }
+   },
+   "repMinLadder": {
+    "intermediate": [
+     [
+      0,
+      5
+     ],
+     [
+      0.34,
+      8
+     ],
+     [
+      0.67,
+      10
+     ]
+    ],
+    "advanced": [
+     [
+      0,
+      6
+     ],
+     [
+      0.34,
+      10
+     ],
+     [
+      0.67,
+      15
+     ]
+    ],
+    "elite": [
+     [
+      0,
+      8
+     ],
+     [
+      0.34,
+      12
+     ],
+     [
+      0.67,
+      15
+     ]
+    ]
+   },
+   "reps": "max(1, round(doseMin / repMin)); render as one continuous tempo when p >= 0.67 and doseMin <= 20",
+   "recovery": {
+    "type": "jog",
+    "secPerMinWork": 12
+   },
+   "taper": "Short tempo: 10 min easy, 10 min @ T, 10 min easy"
+  },
+  "tempoLite": {
+   "pace": "T effort: comfortably hard, a few words at a time",
+   "tiers": [
+    "beginner"
+   ],
+   "doseMin": {
+    "beginner": {
+     "start": 6,
+     "step": 2,
+     "ceiling": 15
+    }
+   },
+   "repMinLadder": {
+    "beginner": [
+     [
+      0,
+      1
+     ],
+     [
+      0.34,
+      2
+     ],
+     [
+      0.67,
+      3
+     ]
+    ]
+   },
+   "recovery": {
+    "type": "walk or jog",
+    "ratioToRepTime": 1
+   },
+   "taper": "20 min easy with 4 strides"
+  },
+  "subThreshold": {
+   "pace": "S: between T and H; start at H and never run faster than T",
+   "tiers": [
+    "advanced",
+    "elite"
+   ],
+   "enabledBy": "user toggle 'sub-threshold mode'; replaces runIntervals and runThreshold sessions with runSubThreshold",
+   "doseMin": {
+    "advanced": {
+     "start": 24,
+     "step": 3,
+     "ceiling": 40
+    },
+    "elite": {
+     "start": 30,
+     "step": 3,
+     "ceiling": 50
+    }
+   },
+   "formats": [
+    {
+     "name": "short",
+     "repMin": 3,
+     "restSec": 60,
+     "paceHint": "T to T + 5 s/km"
+    },
+    {
+     "name": "medium",
+     "repMin": 6,
+     "restSec": 60,
+     "paceHint": "midway between T and H"
+    },
+    {
+     "name": "long",
+     "repMin": 10,
+     "restSec": 90,
+     "paceHint": "H"
+    }
+   ],
+   "rotation": "the k-th sub-threshold session of the week uses formats[k % 3]",
+   "weeklyCapShareOfRunTime": 0.25
+  },
+  "easy": {
+   "pace": "E",
+   "doseMin": {
+    "beginner": {
+     "start": 20,
+     "step": 5,
+     "ceiling": 35
+    },
+    "intermediate": {
+     "start": 30,
+     "step": 5,
+     "ceiling": 45
+    },
+    "advanced": {
+     "start": 35,
+     "step": 5,
+     "ceiling": 60
+    },
+    "elite": {
+     "start": 40,
+     "step": 5,
+     "ceiling": 70
+    }
+   },
+   "strides": {
+    "count": [
+     4,
+     6
+    ],
+    "sec": 20,
+    "effort": "fast and relaxed (about R)",
+    "recovery": "full walk back"
+   },
+   "doubleRunMin": {
+    "elite": [
+     25,
+     40
+    ]
+   }
+  },
+  "timeTrial": {
+   "distanceKm": "tiers[tier].timeTrialKm",
+   "warmup": "15 min easy + 4 strides (advanced/elite add 2 x 1 min @ T)",
+   "pacing": "first km at the CURRENT equivalent pace for that distance (raceTime(vdot, m) / km); hold or speed up from halfway. Goal pace is shown for reference only.",
+   "acceptDistanceKm": [
+    3,
+    21.0975
+   ],
+   "outsideRange": "log as a normal run; do not change paces",
+   "conditions": "track or a flat measured route; record heat/wind/hills in notes",
+   "onResult": "newVdot = vdotFromRace(m, sec). If newVdot < currentVdot - 1.5, ask whether conditions or health were unusual before lowering paces."
+  },
+  "weeklyKmReference": {
+   "note": "derived, not an input: km = sum(minutes / pace). For checking the generator and showing the user.",
+   "10k": {
+    "beginner": [
+     12,
+     25
+    ],
+    "intermediate": [
+     25,
+     42
+    ],
+    "advanced": [
+     35,
+     60
+    ],
+    "elite": [
+     50,
+     90
+    ]
+   },
+   "5k": "x 0.85",
+   "half": "x 1.2"
+  }
+ },
+ "lifts": {
+  "squat": {
+   "exercise": "front-squat",
+   "regions": [
+    "lower"
+   ],
+   "bodyHalf": "lower",
+   "testTags": [
+    "testLower"
+   ]
+  },
+  "hinge": {
+   "exercise": "deadlift",
+   "regions": [
+    "lower",
+    "hinge"
+   ],
+   "bodyHalf": "lower",
+   "testTags": [
+    "testHinge"
+   ]
+  },
+  "olympicPull": {
+   "exercise": "clean",
+   "regions": [],
+   "bodyHalf": "lower",
+   "testTags": [
+    "testLower"
+   ],
+   "minTier": "intermediate"
+  },
+  "horizontalPush": {
+   "exercise": "bench-press",
+   "regions": [
+    "push"
+   ],
+   "bodyHalf": "upper",
+   "testTags": [
+    "testUpper"
+   ]
+  },
+  "verticalPull": {
+   "exercise": "weighted-pull-up",
+   "regions": [
+    "pull"
+   ],
+   "bodyHalf": "upper",
+   "testTags": [
+    "testUpper"
+   ]
+  },
+  "verticalPush": {
+   "exercise": "strict-press",
+   "regions": [
+    "push"
+   ],
+   "bodyHalf": "upper",
+   "testTags": [
+    "testUpper"
+   ]
+  }
+ },
+ "blocks": {
+  "hybridSquat": {
+   "key": "hybridSquat",
+   "label": "Hybrid Squat Strength",
+   "type": "barbell",
+   "pattern": "squat",
+   "lift": "frontSquat",
+   "name": "Front Squat",
+   "testType": "1rm",
+   "rir": {
+    "start": 3.5,
+    "end": 1
+   },
+   "volume": {
+    "sets": 3,
+    "reps": [
+     8,
+     6
+    ],
+    "rirStart": 3,
+    "rirEnd": 2,
+    "style": "Controlled 2 s lowering - no slow eccentrics in run weeks"
+   },
+   "phases": [
+    {
+     "sets": 4,
+     "reps": 6,
+     "share": 2,
+     "style": "Smooth reps, upright torso"
+    },
+    {
+     "sets": 4,
+     "reps": 4,
+     "share": 2,
+     "style": "Drive hard out of the bottom"
+    },
+    {
+     "sets": 3,
+     "reps": 3,
+     "share": 1,
+     "keep": true,
+     "style": "Triples - end the set if the elbows drop"
+    }
+   ],
+   "test": {
+    "sets": 1,
+    "reps": 1,
+    "pct": 0.95,
+    "style": "Build to a max single"
+   },
+   "cutback": {
+    "setsDelta": -1,
+    "rirDelta": 1
+   },
+   "emphasisScale": {
+    "strength": 1,
+    "balanced": 1,
+    "run": 0.6
+   },
+   "hybridTempo": true,
+   "tierOverrides": {
+    "beginner": {
+     "testType": "repMax",
+     "testReps": 5,
+     "rir": {
+      "start": 3,
+      "end": 2
+     },
+     "phases": [
+      {
+       "sets": 3,
+       "reps": 8,
+       "share": 1,
+       "style": "Own the bottom position"
+      },
+      {
+       "sets": 3,
+       "reps": 6,
+       "share": 1,
+       "style": "Same depth every rep"
+      },
+      {
+       "sets": 3,
+       "reps": 5,
+       "share": 1,
+       "keep": true,
+       "style": "Add load when all sets feel like 2 left"
+      }
+     ],
+     "test": {
+      "sets": 1,
+      "reps": 5,
+      "pct": 0.85,
+      "style": "Heaviest clean set of 5 - stop with 1 rep left"
+     }
+    },
+    "advanced": {
+     "rir": {
+      "start": 3,
+      "end": 0.5
+     },
+     "phases": [
+      {
+       "sets": 4,
+       "reps": 5,
+       "share": 2,
+       "style": "Fast out of the hole"
+      },
+      {
+       "sets": 5,
+       "reps": 3,
+       "share": 2,
+       "style": "Heavy triples"
+      },
+      {
+       "sets": 4,
+       "reps": 2,
+       "share": 1,
+       "keep": true,
+       "style": "Doubles at the top of the block"
+      }
+     ]
+    },
+    "elite": {
+     "rir": {
+      "start": 2.5,
+      "end": 0.5
+     },
+     "phases": [
+      {
+       "sets": 4,
+       "reps": 4,
+       "share": 1,
+       "style": "Crisp fours"
+      },
+      {
+       "sets": 5,
+       "reps": 3,
+       "share": 2,
+       "style": "Heavy triples, full rest"
+      },
+      {
+       "sets": 4,
+       "reps": 2,
+       "share": 1,
+       "style": "Doubles"
+      },
+      {
+       "sets": 3,
+       "reps": 1,
+       "share": 1,
+       "keep": true,
+       "style": "Singles at RIR 1"
+      }
+     ]
+    }
+   },
+   "exercise": "front-squat",
+   "model": "rirLoad",
+   "roleTags": {}
+  },
+  "hybridHinge": {
+   "key": "hybridHinge",
+   "label": "Hybrid Hinge Strength",
+   "type": "barbell",
+   "pattern": "hinge",
+   "lift": "deadlift",
+   "name": "Deadlift",
+   "testType": "1rm",
+   "rir": {
+    "start": 4,
+    "end": 1
+   },
+   "phases": [
+    {
+     "sets": 4,
+     "reps": 5,
+     "share": 2,
+     "style": "Dead stop each rep"
+    },
+    {
+     "sets": 5,
+     "reps": 3,
+     "share": 2,
+     "style": "Triples, reset between reps"
+    },
+    {
+     "sets": 3,
+     "reps": 2,
+     "share": 1,
+     "keep": true,
+     "style": "Doubles - full brace"
+    }
+   ],
+   "test": {
+    "sets": 1,
+    "reps": 1,
+    "pct": 0.95,
+    "style": "Build to a max single"
+   },
+   "cutback": {
+    "setsDelta": -1,
+    "rirDelta": 1
+   },
+   "emphasisScale": {
+    "strength": 1,
+    "balanced": 0.85,
+    "run": 0.6
+   },
+   "hybridTempo": true,
+   "tierOverrides": {
+    "beginner": {
+     "testType": "repMax",
+     "testReps": 5,
+     "rir": {
+      "start": 3,
+      "end": 2
+     },
+     "phases": [
+      {
+       "sets": 3,
+       "reps": 8,
+       "share": 1,
+       "style": "Hips back, flat back"
+      },
+      {
+       "sets": 3,
+       "reps": 6,
+       "share": 1,
+       "style": "Same setup every rep"
+      },
+      {
+       "sets": 3,
+       "reps": 5,
+       "share": 1,
+       "keep": true,
+       "style": "Add load when all sets feel like 2 left"
+      }
+     ],
+     "test": {
+      "sets": 1,
+      "reps": 5,
+      "pct": 0.85,
+      "style": "Heaviest clean set of 5 - stop with 1 rep left"
+     }
+    },
+    "advanced": {
+     "rir": {
+      "start": 3.5,
+      "end": 0.5
+     },
+     "phases": [
+      {
+       "sets": 4,
+       "reps": 4,
+       "share": 2,
+       "style": "Dead stop"
+      },
+      {
+       "sets": 5,
+       "reps": 2,
+       "share": 2,
+       "style": "Cluster doubles, 20 s between reps"
+      },
+      {
+       "sets": 3,
+       "reps": 1,
+       "share": 1,
+       "keep": true,
+       "style": "Singles"
+      }
+     ]
+    },
+    "elite": {
+     "rir": {
+      "start": 3,
+      "end": 0.5
+     },
+     "phases": [
+      {
+       "sets": 4,
+       "reps": 3,
+       "share": 2,
+       "style": "Heavy triples"
+      },
+      {
+       "sets": 5,
+       "reps": 2,
+       "share": 2,
+       "style": "Doubles"
+      },
+      {
+       "sets": 3,
+       "reps": 1,
+       "share": 1,
+       "keep": true,
+       "style": "Singles"
+      }
+     ]
+    }
+   },
+   "exercise": "deadlift",
+   "model": "rirLoad",
+   "roleTags": {}
+  },
+  "hybridOlympicPull": {
+   "key": "hybridOlympicPull",
+   "label": "Power: Technique to Heavy Singles",
+   "type": "barbell",
+   "pattern": "olympicPull",
+   "lift": "clean",
+   "name": "Clean",
+   "testType": "1rm",
+   "phases": [
+    {
+     "sets": 5,
+     "reps": 3,
+     "pctStart": 0.7,
+     "pctEnd": 0.75,
+     "share": 2,
+     "style": "Fast elbows, solid front rack"
+    },
+    {
+     "sets": 6,
+     "reps": 2,
+     "pctStart": 0.78,
+     "pctEnd": 0.82,
+     "share": 2,
+     "style": "Doubles - finish the pull"
+    },
+    {
+     "sets": 5,
+     "reps": 1,
+     "pctStart": 0.88,
+     "pctEnd": 0.9,
+     "share": 1,
+     "keep": true,
+     "style": "Singles - only what you catch cleanly"
+    }
+   ],
+   "test": {
+    "sets": 1,
+    "reps": 1,
+    "pct": 0.95,
+    "style": "Work up in singles to a max clean"
+   },
+   "cutback": {
+    "setsDelta": -1,
+    "pctDelta": -0.05
+   },
+   "emphasisScale": {
+    "strength": 1,
+    "balanced": 1,
+    "run": 0.8
+   },
+   "tierOverrides": {
+    "beginner": {
+     "pattern": "lowerPower",
+     "type": "skill",
+     "note": "no Olympic lifts: box jumps 3 x 5 + med-ball scoop toss 3 x 5 per side; no test"
+    },
+    "elite": {
+     "phases": [
+      {
+       "sets": 5,
+       "reps": 2,
+       "pctStart": 0.75,
+       "pctEnd": 0.8,
+       "share": 2,
+       "style": "Doubles, crisp"
+      },
+      {
+       "sets": 6,
+       "reps": 1,
+       "pctStart": 0.85,
+       "pctEnd": 0.88,
+       "share": 2,
+       "style": "Singles"
+      },
+      {
+       "sets": 4,
+       "reps": 1,
+       "pctStart": 0.9,
+       "pctEnd": 0.93,
+       "share": 1,
+       "keep": true,
+       "style": "Heavy singles"
+      }
+     ]
+    }
+   },
+   "exercise": "clean",
+   "model": "percent",
+   "roleTags": {
+    "heavy": [
+     "explosive"
+    ],
+    "medium": [
+     "explosive"
+    ],
+    "test": [
+     "explosive"
+    ]
+   }
+  },
+  "benchPaused": {
+   "key": "benchPaused",
+   "label": "Paused Strength to Overload",
+   "type": "barbell",
+   "lift": "bench",
+   "name": "Bench Press",
+   "testType": "1rm",
+   "rir": {
+    "start": 4,
+    "end": 0.5
+   },
+   "volume": {
+    "sets": 3,
+    "reps": [
+     10,
+     8
+    ],
+    "rirStart": 3,
+    "rirEnd": 1,
+    "loadFactor": 0.95,
+    "style": "Hypertrophy sets - 3s lowering, touch and press"
+   },
+   "phases": [
+    {
+     "sets": 4,
+     "reps": 6,
+     "loadFactor": 0.95,
+     "share": 2,
+     "style": "1s pause on the chest every rep"
+    },
+    {
+     "sets": 5,
+     "reps": 4,
+     "loadFactor": 0.93,
+     "share": 1,
+     "style": "2s pause on the chest, stay tight"
+    },
+    {
+     "sets": 4,
+     "reps": 4,
+     "share": 1,
+     "style": "Touch-and-go, use the overload"
+    },
+    {
+     "sets": 3,
+     "reps": 2,
+     "share": 1,
+     "style": "Touch-and-go doubles, sharp lockout"
+    }
+   ],
+   "test": {
+    "sets": 1,
+    "reps": 1,
+    "pct": 0.95,
+    "style": "Build to a max single"
+   },
+   "exercise": "bench-press",
+   "model": "rirLoad",
+   "cutback": {
+    "setsDelta": -1,
+    "rirDelta": 1
+   },
+   "emphasisScale": {
+    "strength": 1,
+    "balanced": 1,
+    "run": 0.75
+   }
+  },
+  "weightedPullup": {
+   "key": "weightedPullup",
+   "label": "Weighted Progression",
+   "type": "barbell",
+   "lift": "weightedPullup",
+   "name": "Weighted Pull-up",
+   "testType": "1rm",
+   "loadMode": "progression",
+   "prFromTestOnly": true,
+   "volume": {
+    "sets": 3,
+    "reps": [
+     10,
+     8
+    ],
+    "rirStart": 2,
+    "rirEnd": 1,
+    "style": "Bodyweight for clean reps - add load once every set hits the reps"
+   },
+   "phases": [
+    {
+     "sets": 4,
+     "reps": 6,
+     "pctStart": 0,
+     "share": 2,
+     "style": "Dead hang to chin over bar, every rep clean"
+    },
+    {
+     "sets": 4,
+     "reps": 4,
+     "pctStart": 0,
+     "share": 2,
+     "style": "Strict, no kip"
+    },
+    {
+     "sets": 3,
+     "reps": 3,
+     "pctStart": 0,
+     "share": 1,
+     "style": "Triples, full range"
+    }
+   ],
+   "test": {
+    "sets": 1,
+    "reps": 1,
+    "pct": 0,
+    "style": "Max added weight for one strict rep"
+   },
+   "exercise": "weighted-pull-up",
+   "model": "addedLoad",
+   "cutback": {
+    "setsDelta": -1,
+    "rirDelta": 1
+   },
+   "emphasisScale": {
+    "strength": 1,
+    "balanced": 1,
+    "run": 0.75
+   }
+  },
+  "strictPressVolume": {
+   "key": "strictPressVolume",
+   "label": "Volume Accumulation",
+   "type": "barbell",
+   "lift": "ohp",
+   "name": "Strict Press",
+   "testType": "1rm",
+   "rir": {
+    "start": 6.5,
+    "end": 0.5
+   },
+   "phases": [
+    {
+     "sets": 5,
+     "reps": 8,
+     "share": 1,
+     "style": "Strict - no leg drive, no layback"
+    },
+    {
+     "sets": 5,
+     "reps": [
+      6,
+      5
+     ],
+     "share": 2,
+     "style": "Strict, brace hard, full lockout"
+    },
+    {
+     "sets": 4,
+     "reps": 4,
+     "share": 1,
+     "style": "Strict, reset each rep at the shoulder"
+    },
+    {
+     "sets": 3,
+     "reps": 2,
+     "share": 1,
+     "style": "Doubles - strict, full lockout"
+    }
+   ],
+   "test": {
+    "sets": 1,
+    "reps": 1,
+    "pct": 0.95,
+    "style": "Build to a max single"
+   },
+   "exercise": "strict-press",
+   "model": "rirLoad",
+   "cutback": {
+    "setsDelta": -1,
+    "rirDelta": 1
+   },
+   "emphasisScale": {
+    "strength": 1,
+    "balanced": 1,
+    "run": 0.75
+   }
+  }
+ },
+ "tiers": {
+  "beginner": {
+   "days": {
+    "min": 3,
+    "max": 5,
+    "recommended": 3
+   },
+   "templates": {
+    "3": "hy3b",
+    "4": "hy4b",
+    "5": "hy5b"
+   },
+   "liftBlocks": {
+    "squat": "hybridSquat",
+    "hinge": "hybridHinge",
+    "olympicPull": "hybridOlympicPull",
+    "horizontalPush": "benchPaused",
+    "verticalPull": "weightedPullup",
+    "verticalPush": "strictPressVolume"
+   },
+   "strength": {
+    "label": "Beginner",
+    "entryHint": {
+     "trainingAgeMonths": [
+      0,
+      12
+     ],
+     "tenKSlowerThanSec": 3300,
+     "orCannotRun": "30 min continuously"
+    },
+    "progression": {
+     "strength": "linear: add load when every working set ends at or above target RIR; fixed RIR band, no intensity wave",
+     "run": "linear time: long and easy runs grow by minutes; one quality session (tempoLite) until block 2, then intervals unlock",
+     "weekPlan": {
+      "maxConsecutiveBuild": 3
+     }
+    },
+    "strength": {
+     "sessionsPerWeek": [
+      2,
+      3
+     ],
+     "patternFrequencyPerWeek": 2,
+     "rir": {
+      "start": 3,
+      "end": 2
+     },
+     "test": {
+      "testType": "repMax",
+      "testReps": 5
+     },
+     "olympicLifts": false,
+     "powerSlot": "lowerPower (jumps, med-ball)"
+    },
+    "run": {
+     "runsPerWeek": [
+      3,
+      3
+     ],
+     "qualitySessionsPerWeek": 1,
+     "tid": "pyramidal",
+     "maxQualityShareOfRunTime": 0.15,
+     "doubles": false,
+     "subThresholdMode": false
+    },
+    "cutback": {
+     "runDoseFactor": 0.75,
+     "longRunFactor": 0.8,
+     "strengthSetsDelta": -1,
+     "strengthRirDelta": 1
+    },
+    "timeTrialKm": 5,
+    "strengthTestStyle": "rep max (5RM) -> estimated 1RM"
+   }
+  },
+  "intermediate": {
+   "days": {
+    "min": 3,
+    "max": 6,
+    "recommended": 4
+   },
+   "templates": {
+    "3": "hy3",
+    "4": "hy4",
+    "5": "hy5",
+    "6": "hy6"
+   },
+   "liftBlocks": {
+    "squat": "hybridSquat",
+    "hinge": "hybridHinge",
+    "olympicPull": "hybridOlympicPull",
+    "horizontalPush": "benchPaused",
+    "verticalPull": "weightedPullup",
+    "verticalPush": "strictPressVolume"
+   },
+   "strength": {
+    "label": "Intermediate",
+    "entryHint": {
+     "trainingAgeMonths": [
+      12,
+      36
+     ],
+     "tenKSec": [
+      2580,
+      3300
+     ]
+    },
+    "progression": {
+     "strength": "block periodisation: RIR curve per lift (app's existing rir.start -> rir.end), heavy + volume roles",
+     "run": "3:1 waves; dose (minutes at pace) rises each build week; rep length ladders up across the block; long run gets a threshold finish in the last 40% of build weeks",
+     "weekPlan": {
+      "maxConsecutiveBuild": 3
+     }
+    },
+    "strength": {
+     "sessionsPerWeek": [
+      3,
+      4
+     ],
+     "patternFrequencyPerWeek": 2,
+     "rir": {
+      "start": 3.5,
+      "end": 1
+     },
+     "test": {
+      "testType": "1rm"
+     },
+     "olympicLifts": true
+    },
+    "run": {
+     "runsPerWeek": [
+      3,
+      4
+     ],
+     "qualitySessionsPerWeek": 2,
+     "tid": "pyramidal",
+     "maxQualityShareOfRunTime": 0.3,
+     "doubles": "optIn",
+     "subThresholdMode": false
+    },
+    "cutback": {
+     "runDoseFactor": 0.75,
+     "longRunFactor": 0.8,
+     "strengthSetsDelta": -1,
+     "strengthRirDelta": 1
+    },
+    "timeTrialKm": "goal distance (5 or 10); 10 for a half goal",
+    "strengthTestStyle": "build to a heavy single (current app behaviour)"
+   }
+  },
+  "advanced": {
+   "days": {
+    "min": 4,
+    "max": 7,
+    "recommended": 5
+   },
+   "templates": {
+    "4": "hy4a",
+    "5": "hy5a",
+    "6": "hy6a",
+    "7": "hy7"
+   },
+   "liftBlocks": {
+    "squat": "hybridSquat",
+    "hinge": "hybridHinge",
+    "olympicPull": "hybridOlympicPull",
+    "horizontalPush": "benchPaused",
+    "verticalPull": "weightedPullup",
+    "verticalPush": "strictPressVolume"
+   },
+   "strength": {
+    "label": "Advanced",
+    "entryHint": {
+     "trainingAgeMonths": [
+      36,
+      null
+     ],
+     "tenKSec": [
+      2280,
+      2700
+     ]
+    },
+    "progression": {
+     "strength": "daily undulating (heavy / speed / volume in the week) + block emphasis (strength | balanced | run) that scales strength sets",
+     "run": "3:1 waves; two quality sessions or sub-threshold mode (2-3 sub-T sessions, no VO2max work); doubles allowed",
+     "weekPlan": {
+      "maxConsecutiveBuild": 3
+     }
+    },
+    "strength": {
+     "sessionsPerWeek": [
+      3,
+      5
+     ],
+     "patternFrequencyPerWeek": 2,
+     "rir": {
+      "start": 3,
+      "end": 0.5
+     },
+     "test": {
+      "testType": "1rm"
+     },
+     "olympicLifts": true
+    },
+    "run": {
+     "runsPerWeek": [
+      4,
+      5
+     ],
+     "qualitySessionsPerWeek": 2,
+     "tid": "pyramidal early block -> polarized late block",
+     "maxQualityShareOfRunTime": 0.25,
+     "doubles": true,
+     "subThresholdMode": "optional"
+    },
+    "cutback": {
+     "runDoseFactor": 0.7,
+     "longRunFactor": 0.8,
+     "strengthSetsDelta": -1,
+     "strengthRirDelta": 1
+    },
+    "timeTrialKm": "goal distance (5 or 10); 10 for a half goal",
+    "strengthTestStyle": "1RM"
+   }
+  },
+  "elite": {
+   "days": {
+    "min": 5,
+    "max": 7,
+    "recommended": 6
+   },
+   "templates": {
+    "5": "hy5e",
+    "6": "hy6e",
+    "7": "hy7e"
+   },
+   "liftBlocks": {
+    "squat": "hybridSquat",
+    "hinge": "hybridHinge",
+    "olympicPull": "hybridOlympicPull",
+    "horizontalPush": "benchPaused",
+    "verticalPull": "weightedPullup",
+    "verticalPush": "strictPressVolume"
+   },
+   "strength": {
+    "label": "Elite / Pro",
+    "entryHint": {
+     "trainingAgeMonths": [
+      60,
+      null
+     ],
+     "tenKFasterThanSec": 2280,
+     "orCompetes": "HYROX pro / elite hybrid"
+    },
+    "progression": {
+     "strength": "emphasis blocks: strength-emphasis blocks develop, run-emphasis blocks maintain (2 heavy exposures, low volume, high intensity)",
+     "run": "high volume with doubles; pyramidal -> polarized across the block; double-threshold days allowed; extra aerobic work on the bike",
+     "weekPlan": {
+      "maxConsecutiveBuild": 3
+     }
+    },
+    "strength": {
+     "sessionsPerWeek": [
+      3,
+      5
+     ],
+     "patternFrequencyPerWeek": 2,
+     "rir": {
+      "start": 2.5,
+      "end": 0.5
+     },
+     "test": {
+      "testType": "1rm"
+     },
+     "olympicLifts": true
+    },
+    "run": {
+     "runsPerWeek": [
+      5,
+      9
+     ],
+     "qualitySessionsPerWeek": [
+      2,
+      3
+     ],
+     "tid": "pyramidal early block -> polarized late block",
+     "maxQualityShareOfRunTime": 0.2,
+     "doubles": true,
+     "subThresholdMode": "optional"
+    },
+    "cutback": {
+     "runDoseFactor": 0.7,
+     "longRunFactor": 0.8,
+     "strengthSetsDelta": -1,
+     "strengthRirDelta": 1
+    },
+    "timeTrialKm": "race result preferred; else goal distance TT (10 for a half goal)",
+    "strengthTestStyle": "1RM; in run-emphasis blocks test on a different week from the TT"
+   }
+  }
+ },
+ "sessions": {
+  "fullBodyA": {
+   "label": "Full Body A",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "lowerPower",
+     "exercise": "box-jump",
+     "sets": 3,
+     "reps": 3
+    },
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "squat",
+     "role": "heavy"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "hinge",
+     "role": "medium"
+    },
+    {
+     "id": "lift3",
+     "kind": "lift",
+     "lift": "horizontalPush",
+     "role": "heavy"
+    },
+    {
+     "id": "lift4",
+     "kind": "lift",
+     "lift": "verticalPull",
+     "role": "heavy"
+    }
+   ]
+  },
+  "fullBodyB": {
+   "label": "Full Body B",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "hinge",
+     "role": "heavy"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "verticalPush",
+     "role": "medium"
+    },
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "horizontalPull",
+     "exercise": "seated-cable-row",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ],
+     "stress": 2
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "singleLeg",
+     "exercise": "bulgarian-split-squat",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "carry",
+     "exercise": "farmers-carry",
+     "sets": 3,
+     "reps": [
+      30,
+      40
+     ],
+     "unit": "m"
+    }
+   ]
+  },
+  "lowerFull": {
+   "label": "Lower Full",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "olympicPull",
+     "role": "heavy",
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "lowerPower",
+     "exercise": "box-jump",
+     "sets": 4,
+     "reps": 3,
+     "maxTier": "beginner"
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "lowerPower",
+     "exercise": "med-ball-scoop-toss",
+     "sets": 3,
+     "reps": 3,
+     "maxTier": "beginner"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "squat",
+     "role": "heavy"
+    },
+    {
+     "id": "lift3",
+     "kind": "lift",
+     "lift": "hinge",
+     "role": "medium"
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "singleLeg",
+     "exercise": "bulgarian-split-squat",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "trunkAntiRotation",
+     "exercise": "pallof-press",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    }
+   ],
+   "extraTags": [
+    "explosive"
+   ]
+  },
+  "lowerA": {
+   "label": "Lower A",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "squat",
+     "role": "heavy"
+    },
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "singleLeg",
+     "exercise": "bulgarian-split-squat",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "hamstringHinge",
+     "exercise": "romanian-deadlift",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "trunkAntiExtension",
+     "exercise": "ab-wheel-rollout",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    }
+   ]
+  },
+  "lowerB": {
+   "label": "Lower B",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "olympicPull",
+     "role": "medium",
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "lowerPower",
+     "exercise": "box-jump",
+     "sets": 4,
+     "reps": 3,
+     "maxTier": "beginner"
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "lowerPower",
+     "exercise": "med-ball-scoop-toss",
+     "sets": 3,
+     "reps": 3,
+     "maxTier": "beginner"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "hinge",
+     "role": "heavy"
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "singleLeg",
+     "exercise": "bulgarian-split-squat",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "carry",
+     "exercise": "farmers-carry",
+     "sets": 3,
+     "reps": [
+      30,
+      40
+     ],
+     "unit": "m"
+    }
+   ],
+   "extraTags": [
+    "explosive"
+   ]
+  },
+  "lowerBVolume": {
+   "label": "Lower B Volume",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "hinge",
+     "role": "heavy"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "squat",
+     "role": "volume"
+    },
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "carry",
+     "exercise": "farmers-carry",
+     "sets": 3,
+     "reps": [
+      30,
+      40
+     ],
+     "unit": "m"
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "calf",
+     "exercise": "standing-calf-raise",
+     "sets": 3,
+     "reps": [
+      10,
+      15
+     ]
+    }
+   ]
+  },
+  "lowerLight": {
+   "label": "Lower Light",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "singleLeg",
+     "exercise": "bulgarian-split-squat",
+     "sets": 2,
+     "reps": [
+      8,
+      12
+     ],
+     "role": "light"
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "hamstringHinge",
+     "exercise": "romanian-deadlift",
+     "sets": 2,
+     "reps": [
+      8,
+      12
+     ],
+     "role": "light"
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "calf",
+     "exercise": "standing-calf-raise",
+     "sets": 3,
+     "reps": [
+      10,
+      15
+     ]
+    }
+   ]
+  },
+  "upperA": {
+   "label": "Upper A",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "horizontalPush",
+     "role": "heavy"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "verticalPull",
+     "role": "heavy"
+    },
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "horizontalPull",
+     "exercise": "chest-supported-db-row",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "rotationalPower",
+     "exercise": "med-ball-rotational-throw",
+     "sets": 3,
+     "reps": 5
+    }
+   ]
+  },
+  "upperB": {
+   "label": "Upper B",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "horizontalPush",
+     "role": "volume"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "verticalPull",
+     "role": "volume"
+    },
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "shoulderAccessory",
+     "exercise": "face-pull",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "trunkAntiRotation",
+     "exercise": "pallof-press",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    }
+   ]
+  },
+  "powerUpperB": {
+   "label": "Power Upper B",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "olympicPull",
+     "role": "heavy",
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "lowerPower",
+     "exercise": "box-jump",
+     "sets": 4,
+     "reps": 3,
+     "maxTier": "beginner"
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "lowerPower",
+     "exercise": "med-ball-scoop-toss",
+     "sets": 3,
+     "reps": 3,
+     "maxTier": "beginner"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "horizontalPush",
+     "role": "volume"
+    },
+    {
+     "id": "lift3",
+     "kind": "lift",
+     "lift": "verticalPull",
+     "role": "volume"
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "rotationalPower",
+     "exercise": "med-ball-rotational-throw",
+     "sets": 3,
+     "reps": 5
+    }
+   ],
+   "extraTags": [
+    "explosive"
+   ]
+  },
+  "trunkMobility": {
+   "label": "Trunk Mobility",
+   "kind": "strength",
+   "parts": [
+    {
+     "id": "acc1",
+     "kind": "accessory",
+     "pattern": "trunkAntiExtension",
+     "exercise": "ab-wheel-rollout",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc2",
+     "kind": "accessory",
+     "pattern": "trunkAntiRotation",
+     "exercise": "pallof-press",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "calf",
+     "exercise": "standing-calf-raise",
+     "sets": 3,
+     "reps": [
+      10,
+      15
+     ]
+    }
+   ],
+   "extraTags": [
+    "recovery"
+   ]
+  },
+  "runIntervals": {
+   "label": "Run Intervals",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "intervals",
+     "exercise": "run"
+    }
+   ]
+  },
+  "runThreshold": {
+   "label": "Run Threshold",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "threshold",
+     "exercise": "run"
+    }
+   ]
+  },
+  "runSubThreshold": {
+   "label": "Run Sub Threshold",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "subThreshold",
+     "exercise": "run"
+    }
+   ]
+  },
+  "runTempoLite": {
+   "label": "Run Tempo Lite",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "tempoLite",
+     "exercise": "run"
+    }
+   ]
+  },
+  "runKeyAlternating": {
+   "label": "Run Key Alternating",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "keyAlternating",
+     "exercise": "run"
+    }
+   ]
+  },
+  "runLong": {
+   "label": "Run Long",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "longRun",
+     "exercise": "run"
+    }
+   ]
+  },
+  "runEasy": {
+   "label": "Run Easy",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "easy",
+     "exercise": "run"
+    }
+   ]
+  },
+  "runEasyStrides": {
+   "label": "Run Easy Strides",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "easyStrides",
+     "exercise": "run"
+    }
+   ]
+  },
+  "crossTrainAerobic": {
+   "label": "Cross Train Aerobic",
+   "kind": "conditioning",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "crossTrain",
+     "exercise": "bike-erg"
+    }
+   ],
+   "extraTags": [
+    "aerobicEasy"
+   ]
+  },
+  "timeTrial": {
+   "label": "Time Trial",
+   "kind": "run",
+   "parts": [
+    {
+     "id": "run1",
+     "kind": "run",
+     "run": "timeTrial",
+     "exercise": "run"
+    }
+   ]
+  },
+  "testLower": {
+   "label": "Test Lower",
+   "kind": "test",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "olympicPull",
+     "role": "test",
+     "minTier": "intermediate"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "squat",
+     "role": "test"
+    },
+    {
+     "id": "lift3",
+     "kind": "lift",
+     "lift": "hinge",
+     "role": "test"
+    }
+   ],
+   "extraTags": [
+    "testLower"
+   ],
+   "test": true
+  },
+  "testUpper": {
+   "label": "Test Upper",
+   "kind": "test",
+   "parts": [
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "horizontalPush",
+     "role": "test"
+    },
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "verticalPull",
+     "role": "test"
+    }
+   ],
+   "extraTags": [
+    "testUpper"
+   ],
+   "test": true
+  }
+ },
+ "templates": {
+  "hy3": {
+   "days": 3,
+   "tiers": [
+    "beginner",
+    "intermediate"
+   ],
+   "entries": [
+    {
+     "session": "fullBodyA",
+     "day": 0,
+     "visit": 1,
+     "key": "fullBodyA"
+    },
+    {
+     "session": "runEasy",
+     "day": 0,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "runKeyAlternating",
+     "day": 2,
+     "visit": 1,
+     "key": "runKeyAlternating"
+    },
+    {
+     "session": "upperB",
+     "day": 2,
+     "visit": 1,
+     "key": "upperB"
+    },
+    {
+     "session": "lowerLight",
+     "day": 2,
+     "visit": 1,
+     "key": "lowerLight"
+    },
+    {
+     "session": "runLong",
+     "day": 5,
+     "visit": 1,
+     "key": "runLong"
+    },
+    {
+     "session": "trunkMobility",
+     "day": 5,
+     "visit": 1,
+     "key": "trunkMobility"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "fullBodyA",
+     "sessions": [
+      "testLower",
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy3b": {
+   "days": 3,
+   "tiers": [
+    "beginner"
+   ],
+   "entries": [
+    {
+     "session": "fullBodyA",
+     "day": 0,
+     "visit": 1,
+     "key": "fullBodyA"
+    },
+    {
+     "session": "runEasy",
+     "day": 0,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "runTempoLite",
+     "day": 2,
+     "visit": 1,
+     "key": "runTempoLite"
+    },
+    {
+     "session": "upperB",
+     "day": 2,
+     "visit": 1,
+     "key": "upperB"
+    },
+    {
+     "session": "lowerLight",
+     "day": 2,
+     "visit": 1,
+     "key": "lowerLight"
+    },
+    {
+     "session": "runLong",
+     "day": 5,
+     "visit": 1,
+     "key": "runLong"
+    },
+    {
+     "session": "trunkMobility",
+     "day": 5,
+     "visit": 1,
+     "key": "trunkMobility"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "fullBodyA",
+     "sessions": [
+      "testLower",
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy4": {
+   "days": 4,
+   "tiers": [
+    "beginner",
+    "intermediate",
+    "advanced"
+   ],
+   "entries": [
+    {
+     "session": "lowerFull",
+     "day": 0,
+     "visit": 1,
+     "key": "lowerFull"
+    },
+    {
+     "session": "runIntervals",
+     "day": 2,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "upperA",
+     "day": 2,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "runThreshold",
+     "day": 4,
+     "visit": 1,
+     "key": "runThreshold"
+    },
+    {
+     "session": "upperB",
+     "day": 4,
+     "visit": 1,
+     "key": "upperB"
+    },
+    {
+     "session": "lowerLight",
+     "day": 4,
+     "visit": 1,
+     "key": "lowerLight"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "lowerFull",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runIntervals",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy4b": {
+   "days": 4,
+   "tiers": [
+    "beginner"
+   ],
+   "entries": [
+    {
+     "session": "fullBodyA",
+     "day": 0,
+     "visit": 1,
+     "key": "fullBodyA"
+    },
+    {
+     "session": "runTempoLite",
+     "day": 2,
+     "visit": 1,
+     "key": "runTempoLite"
+    },
+    {
+     "session": "upperA",
+     "day": 2,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "fullBodyB",
+     "day": 4,
+     "visit": 1,
+     "key": "fullBodyB"
+    },
+    {
+     "session": "runEasy",
+     "day": 4,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "fullBodyA",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runTempoLite",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy4a": {
+   "days": 4,
+   "tiers": [
+    "advanced"
+   ],
+   "entries": [
+    {
+     "session": "runEasyStrides",
+     "day": 0,
+     "visit": 1,
+     "key": "runEasyStrides"
+    },
+    {
+     "session": "lowerFull",
+     "day": 0,
+     "visit": 2,
+     "key": "lowerFull"
+    },
+    {
+     "session": "runIntervals",
+     "day": 2,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "upperA",
+     "day": 2,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "runThreshold",
+     "day": 4,
+     "visit": 1,
+     "key": "runThreshold"
+    },
+    {
+     "session": "upperB",
+     "day": 4,
+     "visit": 1,
+     "key": "upperB"
+    },
+    {
+     "session": "lowerLight",
+     "day": 4,
+     "visit": 1,
+     "key": "lowerLight"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "runEasyStrides",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runIntervals",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy5": {
+   "days": 5,
+   "tiers": [
+    "beginner",
+    "intermediate",
+    "advanced",
+    "elite"
+   ],
+   "entries": [
+    {
+     "session": "runIntervals",
+     "day": 0,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "upperA",
+     "day": 0,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "lowerA",
+     "day": 1,
+     "visit": 1,
+     "key": "lowerA"
+    },
+    {
+     "session": "runThreshold",
+     "day": 3,
+     "visit": 1,
+     "key": "runThreshold"
+    },
+    {
+     "session": "upperB",
+     "day": 3,
+     "visit": 1,
+     "key": "upperB"
+    },
+    {
+     "session": "lowerB",
+     "day": 4,
+     "visit": 1,
+     "key": "lowerB"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "lowerA",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runThreshold",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy5b": {
+   "days": 5,
+   "tiers": [
+    "beginner"
+   ],
+   "entries": [
+    {
+     "session": "runEasyStrides",
+     "day": 0,
+     "visit": 1,
+     "key": "runEasyStrides"
+    },
+    {
+     "session": "fullBodyA",
+     "day": 1,
+     "visit": 1,
+     "key": "fullBodyA"
+    },
+    {
+     "session": "runTempoLite",
+     "day": 3,
+     "visit": 1,
+     "key": "runTempoLite"
+    },
+    {
+     "session": "fullBodyB",
+     "day": 4,
+     "visit": 1,
+     "key": "fullBodyB"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "fullBodyA",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runTempoLite",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy5a": {
+   "days": 5,
+   "tiers": [
+    "advanced"
+   ],
+   "entries": [
+    {
+     "session": "runIntervals",
+     "day": 0,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "upperA",
+     "day": 0,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "runEasy",
+     "day": 1,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "lowerA",
+     "day": 1,
+     "visit": 2,
+     "key": "lowerA"
+    },
+    {
+     "session": "runThreshold",
+     "day": 3,
+     "visit": 1,
+     "key": "runThreshold"
+    },
+    {
+     "session": "upperB",
+     "day": 3,
+     "visit": 1,
+     "key": "upperB"
+    },
+    {
+     "session": "lowerB",
+     "day": 4,
+     "visit": 1,
+     "key": "lowerB"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "runEasy",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runThreshold",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy5e": {
+   "days": 5,
+   "tiers": [
+    "elite"
+   ],
+   "entries": [
+    {
+     "session": "runIntervals",
+     "day": 0,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "upperA",
+     "day": 0,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "runEasy",
+     "day": 0,
+     "visit": 2,
+     "key": "runEasy"
+    },
+    {
+     "session": "runEasy",
+     "day": 1,
+     "visit": 1,
+     "key": "runEasy~2"
+    },
+    {
+     "session": "lowerA",
+     "day": 1,
+     "visit": 2,
+     "key": "lowerA"
+    },
+    {
+     "session": "runSubThreshold",
+     "day": 3,
+     "visit": 1,
+     "key": "runSubThreshold"
+    },
+    {
+     "session": "runSubThreshold",
+     "day": 3,
+     "visit": 2,
+     "key": "runSubThreshold~2"
+    },
+    {
+     "session": "upperB",
+     "day": 3,
+     "visit": 2,
+     "key": "upperB"
+    },
+    {
+     "session": "runEasy",
+     "day": 4,
+     "visit": 1,
+     "key": "runEasy~3"
+    },
+    {
+     "session": "lowerB",
+     "day": 4,
+     "visit": 2,
+     "key": "lowerB"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "runEasy~2",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runSubThreshold",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy6": {
+   "days": 6,
+   "tiers": [
+    "intermediate",
+    "advanced",
+    "elite"
+   ],
+   "entries": [
+    {
+     "session": "runIntervals",
+     "day": 0,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "upperA",
+     "day": 0,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "lowerA",
+     "day": 1,
+     "visit": 1,
+     "key": "lowerA"
+    },
+    {
+     "session": "powerUpperB",
+     "day": 2,
+     "visit": 1,
+     "key": "powerUpperB"
+    },
+    {
+     "session": "runEasy",
+     "day": 2,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "runThreshold",
+     "day": 3,
+     "visit": 1,
+     "key": "runThreshold"
+    },
+    {
+     "session": "trunkMobility",
+     "day": 3,
+     "visit": 1,
+     "key": "trunkMobility"
+    },
+    {
+     "session": "lowerBVolume",
+     "day": 4,
+     "visit": 1,
+     "key": "lowerBVolume"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "powerUpperB",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runThreshold",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy6a": {
+   "days": 6,
+   "tiers": [
+    "advanced"
+   ],
+   "entries": [
+    {
+     "session": "runIntervals",
+     "day": 0,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "upperA",
+     "day": 0,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "runEasy",
+     "day": 1,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "lowerA",
+     "day": 1,
+     "visit": 2,
+     "key": "lowerA"
+    },
+    {
+     "session": "powerUpperB",
+     "day": 2,
+     "visit": 1,
+     "key": "powerUpperB"
+    },
+    {
+     "session": "runEasy",
+     "day": 2,
+     "visit": 1,
+     "key": "runEasy~2"
+    },
+    {
+     "session": "runThreshold",
+     "day": 3,
+     "visit": 1,
+     "key": "runThreshold"
+    },
+    {
+     "session": "trunkMobility",
+     "day": 3,
+     "visit": 1,
+     "key": "trunkMobility"
+    },
+    {
+     "session": "lowerBVolume",
+     "day": 4,
+     "visit": 1,
+     "key": "lowerBVolume"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "powerUpperB",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runThreshold",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy6e": {
+   "days": 6,
+   "tiers": [
+    "elite"
+   ],
+   "entries": [
+    {
+     "session": "runIntervals",
+     "day": 0,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "upperA",
+     "day": 0,
+     "visit": 1,
+     "key": "upperA"
+    },
+    {
+     "session": "runEasy",
+     "day": 1,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "lowerA",
+     "day": 1,
+     "visit": 2,
+     "key": "lowerA"
+    },
+    {
+     "session": "powerUpperB",
+     "day": 2,
+     "visit": 1,
+     "key": "powerUpperB"
+    },
+    {
+     "session": "runEasy",
+     "day": 2,
+     "visit": 1,
+     "key": "runEasy~2"
+    },
+    {
+     "session": "runSubThreshold",
+     "day": 3,
+     "visit": 1,
+     "key": "runSubThreshold"
+    },
+    {
+     "session": "runSubThreshold",
+     "day": 3,
+     "visit": 2,
+     "key": "runSubThreshold~2"
+    },
+    {
+     "session": "trunkMobility",
+     "day": 3,
+     "visit": 2,
+     "key": "trunkMobility"
+    },
+    {
+     "session": "runEasy",
+     "day": 4,
+     "visit": 1,
+     "key": "runEasy~3"
+    },
+    {
+     "session": "lowerBVolume",
+     "day": 4,
+     "visit": 2,
+     "key": "lowerBVolume"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "powerUpperB",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runSubThreshold",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy7": {
+   "days": 7,
+   "tiers": [
+    "advanced",
+    "elite"
+   ],
+   "entries": [
+    {
+     "session": "runIntervals",
+     "day": 0,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "lowerA",
+     "day": 0,
+     "visit": 2,
+     "key": "lowerA"
+    },
+    {
+     "session": "runEasy",
+     "day": 1,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "upperA",
+     "day": 1,
+     "visit": 2,
+     "key": "upperA"
+    },
+    {
+     "session": "runEasyStrides",
+     "day": 2,
+     "visit": 1,
+     "key": "runEasyStrides"
+    },
+    {
+     "session": "powerUpperB",
+     "day": 2,
+     "visit": 2,
+     "key": "powerUpperB"
+    },
+    {
+     "session": "runThreshold",
+     "day": 3,
+     "visit": 1,
+     "key": "runThreshold"
+    },
+    {
+     "session": "trunkMobility",
+     "day": 3,
+     "visit": 2,
+     "key": "trunkMobility"
+    },
+    {
+     "session": "runEasy",
+     "day": 4,
+     "visit": 1,
+     "key": "runEasy~2"
+    },
+    {
+     "session": "lowerBVolume",
+     "day": 4,
+     "visit": 2,
+     "key": "lowerBVolume"
+    },
+    {
+     "session": "crossTrainAerobic",
+     "day": 5,
+     "visit": 1,
+     "key": "crossTrainAerobic"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "runEasyStrides",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runThreshold",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  },
+  "hy7e": {
+   "days": 7,
+   "tiers": [
+    "elite"
+   ],
+   "entries": [
+    {
+     "session": "runIntervals",
+     "day": 0,
+     "visit": 1,
+     "key": "runIntervals"
+    },
+    {
+     "session": "lowerA",
+     "day": 0,
+     "visit": 2,
+     "key": "lowerA"
+    },
+    {
+     "session": "runEasy",
+     "day": 1,
+     "visit": 1,
+     "key": "runEasy"
+    },
+    {
+     "session": "upperA",
+     "day": 1,
+     "visit": 2,
+     "key": "upperA"
+    },
+    {
+     "session": "runEasyStrides",
+     "day": 2,
+     "visit": 1,
+     "key": "runEasyStrides"
+    },
+    {
+     "session": "powerUpperB",
+     "day": 2,
+     "visit": 2,
+     "key": "powerUpperB"
+    },
+    {
+     "session": "runSubThreshold",
+     "day": 3,
+     "visit": 1,
+     "key": "runSubThreshold"
+    },
+    {
+     "session": "runSubThreshold",
+     "day": 3,
+     "visit": 2,
+     "key": "runSubThreshold~2"
+    },
+    {
+     "session": "trunkMobility",
+     "day": 3,
+     "visit": 2,
+     "key": "trunkMobility"
+    },
+    {
+     "session": "runEasy",
+     "day": 4,
+     "visit": 1,
+     "key": "runEasy~2"
+    },
+    {
+     "session": "lowerBVolume",
+     "day": 4,
+     "visit": 2,
+     "key": "lowerBVolume"
+    },
+    {
+     "session": "runEasy",
+     "day": 5,
+     "visit": 1,
+     "key": "runEasy~3"
+    },
+    {
+     "session": "runLong",
+     "day": 6,
+     "visit": 1,
+     "key": "runLong"
+    }
+   ],
+   "testEntries": [
+    {
+     "anchor": "runEasyStrides",
+     "sessions": [
+      "testLower"
+     ]
+    },
+    {
+     "anchor": "runSubThreshold",
+     "sessions": [
+      "testUpper"
+     ]
+    },
+    {
+     "anchor": "runLong",
+     "sessions": [
+      "timeTrial"
+     ]
+    }
+   ]
+  }
+ }
+}
