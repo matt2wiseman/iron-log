@@ -423,7 +423,7 @@ const STEPS = {
         const { profile, state } = buildPlan(d, { withGymSwaps: false });
         const gs = profile.equipment ? equipmentSwaps(state, profile, [], expandEquipment(profile.equipment), { from: G.weekIdAt(todayKey()), level: d.level }) : [];
         const named = gs.filter(s => s.to).map(s => `${G.exerciseName(LIB(), s.from)} → ${G.exerciseName(LIB(), s.to)}`);
-        if(named.length) swapsNote = `<div class="swap-notice info" role="note">${esc(ts("onb.gym.swaps", { n: named.length, list: named.join(", ") }))}</div>`;
+        if(named.length) swapsNote = `<div class="swap-notice info" role="note">${esc(ts(named.length === 1 ? "onb.gym.swaps.one" : "onb.gym.swaps", { n: named.length, list: named.join(", ") }))}</div>`;
       }catch{ swapsNote = ""; }
       return { title: ts("onb.gym.title"), sub: ts("onb.gym.foot"),
         html: GYM_PRESET_ORDER.map((p, i) => optCard({ on: d.preset === p, pick: `preset:${p}`, name: names[i], who: ts(`onb.gym.preset.${p}.who`) })).join("")

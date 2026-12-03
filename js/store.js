@@ -292,7 +292,7 @@ function repairSettings(v, note){
 //   bodyweightKg   number 30-250 or null      bodyweightAt  ISO date of the last edit
 //   sex            "female" | "male" | null   (null = not given or "prefer not to say")
 //   trainingHistory "lt1" | "1to3" | "3plus" | "compete" | null
-//   equipment      string[] of library gear/equipment ids, or null = not chosen (treat as a full gym)
+//   equipment      string[] of gym checklist ids (js/gen/equipment.js), or null = not chosen (treat as a full gym)
 //   gymPreset      "full" | "box" | "home" | "minimal" | null (the preset the list started from)
 //   runGoal        { distanceM: 5000 | 10000 | 21097.5, timeSec } or null (= the program's default goal)
 // Unknown fields are kept as they are, so a newer engine can add its own.

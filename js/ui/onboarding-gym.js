@@ -1,62 +1,28 @@
-// The gym checklist as the engine sees it (ux §2 step 7, §7.4).
-//
-// The checklist (gear.js) names what people recognise ("Barbell and plates",
-// "Leg press"); the exercise library also uses ids nobody ticks: a wall, a
-// step, plates, a farmers handle. engineEquipment() fills those in so the
-// engine's hasEquipment() check matches what the person actually has.
+// The gym checklist as the engine sees it (ux §2 step 7, §7.4). The mapping
+// from checklist ids to the exercise library's ids lives in the engine
+// (js/gen/equipment.js); this module adds the words and the gym-change swaps.
 // A full gym is null: every exercise passes.
 
 import * as G from "../gen/index.js";
-import { GYM_PRESET_ITEMS } from "./gear.js";
 
-// Always available: the room itself and things in any home.
-const ALWAYS = ["bodyweight", "wall", "step", "household-load", "hill", "sliders", "jump-rope"];
-// Ticking one item implies these library ids.
-const IMPLIES = {
-  barbell: ["plate", "bumper-plates", "ez-bar"],
-  dumbbell: ["farmers-handles"], kettlebell: ["farmers-handles"],
-  band: ["anchor"], sled: ["turf", "harness", "rope"],
-  ghd: ["back-extension-bench"], bench: ["preacher-bench"],
-  rower: ["erg"], "ski-erg": ["erg"], "bike-erg": ["erg"], "air-bike": ["erg"],
-  "leg-press": ["machine"], "hack-squat": ["machine"], "belt-squat": ["machine"], "leg-curl": ["machine"],
-  "leg-extension": ["machine"], "calf-raise-machine": ["machine"], "hip-thrust-machine": ["machine"], "smith-machine": ["machine"],
-  "medicine-ball": ["wall-target"],
-};
-
-// Is this list the whole checklist (a full gym)?
-export function isFullGym(list){
-  if(!Array.isArray(list)) return true;
-  const have = new Set(list);
-  return GYM_PRESET_ITEMS.full.every(id => have.has(id));
-}
-
-// Checklist ids -> the ids the engine filters on (null = full gym).
-export function expandEquipment(list){
-  if(!Array.isArray(list) || isFullGym(list)) return null;
-  const out = new Set([...ALWAYS, ...list]);
-  for(const id of list) for(const x of IMPLIES[id] || []) out.add(x);
-  return [...out];
-}
+export const isFullGym = G.isFullGym;
+export const expandEquipment = G.expandEquipment;
 
 // The engine equipment for a profile.
-export const engineEquipment = profile => expandEquipment(profile && profile.equipment);
+export const engineEquipment = profile => G.expandEquipment(profile && profile.equipment);
 
 // Gear an exercise needs that the list lacks, as words: "Needs: leg press".
 const GEAR_WORDS = { "leg-press": "leg press machine", "hack-squat": "hack squat machine", "belt-squat": "belt squat machine",
   "leg-curl": "leg curl machine", "leg-extension": "leg extension machine", "smith-machine": "Smith machine", "ghd": "GHD",
   "pull-up-bar": "pull-up bar", "ski-erg": "SkiErg", "bike-erg": "bike erg", "trap-bar": "trap bar", "dumbbell": "dumbbells",
-  "kettlebell": "kettlebells", "erg": "an erg", "machine": "a machine", "cable": "a cable station" };
+  "kettlebell": "kettlebells", "erg": "an erg", "machine": "a machine", "cable": "a cable station",
+  "rower": "rower", "air-bike": "air bike", "treadmill": "treadmill", "sled": "sled", "turf": "space to push a sled",
+  "rope": "a rope", "harness": "a sled harness", "medicine-ball": "med ball", "wall-target": "a wall-ball target",
+  "farmers-handles": "farmers handles", "spin-bike": "spin bike", "pool": "a pool", "anchor": "a band anchor",
+  "jump-rope": "jump rope", "band": "bands", "sandbag": "sandbag", "barbell": "barbell", "plate": "a plate" };
 export const gearWord = id => GEAR_WORDS[id] || String(id).replace(/-/g, " ");
 
-export function missingGear(ex, equipment){
-  if(!ex || equipment == null) return [];
-  const have = new Set(equipment);
-  const out = [];
-  const eq = (ex.equipment || []).filter(x => x !== "bodyweight");
-  if(eq.length && !(ex.equipment || []).includes("bodyweight") && !eq.some(x => have.has(x))) out.push(eq[0]);
-  for(const g of ex.gear || []) if(!have.has(g)) out.push(g);
-  return out.map(gearWord);
-}
+export const missingGear = (ex, equipment) => G.missingEquipment(ex, equipment).map(gearWord);
 
 // Planned lifts and accessories the equipment rules out, each with the first
 // candidate that fits: [{ part, session, date, from, to }]. Used to offer

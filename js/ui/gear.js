@@ -1,8 +1,9 @@
 // The gym checklist and its four presets (docs/spec/ux.md §2 step 7, §7.4).
-// Item ids are the exercise library's `equipment` and `gear` ids
-// (docs/research/exercise-library.json -> vocabulary), so the coming engine
-// can filter exercises against profile.equipment directly. An item may stand
-// for more than one id ("med ball and wall target").
+// Item ids are the engine's checklist ids (js/gen/equipment.js
+// GEAR_CHECKLIST), which map each item to the exercise library ids it stands
+// for ("Med ball and wall target" -> medicine-ball, wall-target).
+
+import { GEAR_CHECKLIST } from "../gen/equipment.js";
 
 export const GEAR_GROUPS = [
   { title: "Free weights", items: [
@@ -21,17 +22,16 @@ export const GEAR_GROUPS = [
     { id: "rower", label: "Rower" }, { id: "ski-erg", label: "SkiErg" }, { id: "bike-erg", label: "Bike erg" },
     { id: "air-bike", label: "Air bike" }, { id: "treadmill", label: "Treadmill" }, { id: "sled", label: "Sled" } ] },
   { title: "Other", items: [
-    { id: "medicine-ball", also: ["wall-target"], label: "Med ball and wall target" }, { id: "sandbag", label: "Sandbag" },
+    { id: "medicine-ball", label: "Med ball and wall target" }, { id: "sandbag", label: "Sandbag" },
     { id: "band", label: "Bands" }, { id: "jump-rope", label: "Jump rope" } ] },
 ];
 
 export const GEAR_ITEMS = GEAR_GROUPS.flatMap(g => g.items);
-const idsOf = item => [item.id, ...(item.also || [])];
-const ids = list => GEAR_ITEMS.filter(i => list.includes(i.id)).flatMap(idsOf);
+const ids = list => GEAR_ITEMS.filter(i => list.includes(i.id)).map(i => i.id);
 
 // Preset contents are a starting point; the user adjusts the list after.
 export const GYM_PRESET_ITEMS = {
-  full: GEAR_ITEMS.flatMap(idsOf),
+  full: GEAR_ITEMS.map(i => i.id),
   box: ids(["barbell", "rack", "bench", "dumbbell", "kettlebell", "pull-up-bar", "rings", "box", "ghd",
             "rower", "ski-erg", "bike-erg", "air-bike", "sled", "medicine-ball", "sandbag", "band", "jump-rope"]),
   home: ids(["barbell", "rack", "bench", "dumbbell", "pull-up-bar", "band"]),
@@ -49,6 +49,11 @@ export function toggleItem(equipment, itemId, on){
   const item = GEAR_ITEMS.find(i => i.id === itemId);
   if(!item) return equipment;
   const set = new Set(equipment);
-  idsOf(item).forEach(id => on ? set.add(id) : set.delete(id));
+  if(on) set.add(item.id);
+  else{
+    set.delete(item.id);
+    // Lists saved before the engine mapping also hold library ids ("wall-target").
+    for(const id of GEAR_CHECKLIST[item.id] || []) if(!(id in GEAR_CHECKLIST)) set.delete(id);
+  }
   return [...set];
 }

@@ -471,7 +471,7 @@ function saveGym(){
   if(!list.length){ commit(); return; }
   const lib = G.defaultData().library;
   const names = list.map(x => `${G.exerciseName(lib, x.from)} → ${G.exerciseName(lib, x.to)}`);
-  openSheet({ title: ts("swap.gym.title"), body: `<p class="small lh" style="margin:0">${esc(ts("swap.gym.preview", { n: list.length, list: names.join(", ") }))}</p>`,
+  openSheet({ title: ts("swap.gym.title"), body: `<p class="small lh" style="margin:0">${esc(ts(list.length === 1 ? "swap.gym.preview.one" : "swap.gym.preview", { n: list.length, list: names.join(", ") }))}</p>`,
     actions: [{ label: t("common.cancel"), kind: "ghost" }, { label: ts("swap.gym.confirm"), kind: "primary", onClick: commit }] });
 }
 

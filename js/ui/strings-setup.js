@@ -93,6 +93,7 @@ export const STRINGS_SETUP = {
   "onb.gym.foot": "We'll only plan exercises you can do here. Change this any time in Settings.",
   "onb.gym.hyrox": "No sled or SkiErg? We'll use stand-ins and mark them.",
   "onb.gym.swaps": "With this gym, {n} exercises in your plan change: {list}.",
+  "onb.gym.swaps.one": "With this gym, 1 exercise in your plan changes: {list}.",
   "onb.max.title": "Your current maxes",
   "onb.max.explain": "A max is the most you can lift once with good form. Don't guess high: a max that's too high makes every session too heavy.",
   "onb.max.skipAll": "I don't know my maxes",
@@ -255,6 +256,7 @@ export const STRINGS_SETUP = {
   "swap.done.postpone": "{original} test postponed.",
   "swap.postpone.optional": "Optional: pick something to do today instead.",
   "swap.gym.preview": "{n} exercises change: {list}",
+  "swap.gym.preview.one": "1 exercise changes: {list}",
   "swap.gym.confirm": "Save and swap",
   "swap.gym.title": "Save your gym?",
 
