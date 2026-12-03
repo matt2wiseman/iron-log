@@ -3,7 +3,7 @@
 // the upstream replies follow the Messages API response shape.
 import test from "node:test";
 import assert from "node:assert/strict";
-import handler, { originAllowed, cleanParsed, buildRequest, MAX_RAW_CHARS, MAX_TOKENS, MODEL, API_URL, API_VERSION, WOD_SCHEMA, SYSTEM_PROMPT } from "../api/parse-wod.js";
+import handler, { originAllowed, cleanParsed, buildRequest, MAX_RAW_CHARS, MAX_TOKENS, MODEL, API_URL, API_VERSION, WOD_SCHEMA, SYSTEM_PROMPT, UPSTREAM_TIMEOUT_MS } from "../api/parse-wod.js";
 
 function mockRes(){
   const r = { statusCode: 0, body: undefined };
@@ -78,6 +78,37 @@ test("upstream errors are logged, not returned", async () => {
   const thrown = await call(post({ rawText: "21-15-9" }), async () => { throw new Error("socket hang up"); });
   assert.equal(thrown.res.statusCode, 500);
   assert.ok(!JSON.stringify(thrown.res.body).includes("socket"));
+});
+
+test("a slow upstream is cut off at 20s with a friendly 504", async (t) => {
+  assert.equal(UPSTREAM_TIMEOUT_MS, 20_000);
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  // Like real fetch: settles only when the signal aborts.
+  const hang = signal => new Promise((_, reject) =>
+    signal.addEventListener("abort", () => reject(new DOMException("This operation was aborted", "AbortError"))));
+  const cases = {
+    "no response": async (u, init) => hang(init.signal),
+    "body never finishes": async (u, init) => ({ ok: true, status: 200, json: () => hang(init.signal) }),
+  };
+  for(const [label, slow] of Object.entries(cases)){
+    let signal;
+    const pending = call(post({ rawText: "fran" }), (u, init) => { signal = init.signal; return slow(u, init); });
+    await new Promise(r => setImmediate(r));
+    t.mock.timers.tick(UPSTREAM_TIMEOUT_MS - 1);
+    assert.equal(signal.aborted, false, `${label}: still waiting just before the limit`);
+    t.mock.timers.tick(1);
+    const { res, logged } = await pending;
+    assert.equal(res.statusCode, 504, label);
+    assert.deepEqual(Object.keys(res.body), ["error"]);
+    assert.match(res.body.error, /took too long/);
+    assert.ok(logged.some(l => l.includes("timed out")), `${label}: logged`);
+  }
+  // A quick reply clears the timer, so nothing is aborted afterwards.
+  let signal;
+  const { res } = await call(post({ rawText: "row" }), async (u, init) => { signal = init.signal; return modelSays(ROW)(); });
+  assert.equal(res.statusCode, 200);
+  t.mock.timers.tick(UPSTREAM_TIMEOUT_MS * 2);
+  assert.equal(signal.aborted, false);
 });
 
 test("the request asks for schema-constrained output from the small model", async () => {

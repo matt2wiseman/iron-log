@@ -14,6 +14,9 @@ export const MODEL = "claude-haiku-5-5";
 // 450). Thinking is off, so this caps the JSON alone; a paste too long to fit
 // gets a friendly 422 rather than a cut-off workout.
 export const MAX_TOKENS = 800;
+// A parse normally takes a few seconds. Past this, give up and say so rather
+// than leave the button spinning until the platform kills the function.
+export const UPSTREAM_TIMEOUT_MS = 20_000;
 
 // Only the app itself may call this. Browsers send Origin (or at least
 // Referer) with every POST; its host must be the host serving this request,
@@ -167,6 +170,10 @@ export default async function handler(req, res) {
     return res.status(400).json({ error: "No workout text provided." });
   }
 
+  // The abort covers reading the body too, so the timer runs until the
+  // reply is fully in.
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), UPSTREAM_TIMEOUT_MS);
   let data;
   try {
     const upstream = await fetch(API_URL, {
@@ -177,6 +184,7 @@ export default async function handler(req, res) {
         "anthropic-version": API_VERSION,
       },
       body: JSON.stringify(buildRequest(rawText)),
+      signal: controller.signal,
     });
 
     if (!upstream.ok) {
@@ -187,8 +195,14 @@ export default async function handler(req, res) {
     }
     data = await upstream.json();
   } catch (err) {
+    if (controller.signal.aborted) {
+      console.error(`parse-wod: upstream timed out after ${UPSTREAM_TIMEOUT_MS}ms`);
+      return res.status(504).json({ error: "The WOD reader took too long to answer. Try again in a moment." });
+    }
     console.error("parse-wod: request failed", err);
     return res.status(500).json({ error: "Couldn't read that workout right now." });
+  } finally {
+    clearTimeout(timer);
   }
 
   // A declined or cut-off reply may not match the schema, so check why the
