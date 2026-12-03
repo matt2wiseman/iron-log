@@ -13,6 +13,7 @@ import { openSheet, closeSheet } from "./sheet.js";
 import { tp } from "./strings-program.js";
 import * as M from "./program-model.js";
 import { pushUndo, undoSnack, rerender } from "./day-editor.js";
+import { openSettingsRow } from "./settings.js";
 
 const MIN_BLOCK = 4, MAX_BLOCK = 12;
 const tierName = t => M.TIER_LABEL[t] || t;
@@ -74,7 +75,8 @@ export function renderBlock(ctx){
   const race = ctx.s.raceDate;
   if(race && race >= todayKey()){
     const weeks = G.weeksBetween(thisWeekId(), G.weekIdAt(race));
-    h += `<p class="small prog-status">${esc(weeks > 0 ? tp("prog.race", { n: weeks, date: M.fmtDateKey(race) }) : tp("prog.race.week", { date: M.fmtDateKey(race) }))}</p>`;
+    h += `<p class="small prog-status">${esc(weeks > 0 ? tp("prog.race", { n: weeks, date: M.fmtDateKey(race) }) : tp("prog.race.week", { date: M.fmtDateKey(race) }))}
+      <button class="linkbtn link-accent prog-race-edit" aria-label="${esc(tp("prog.race.edit"))}">${esc(tp("common.edit"))}</button></p>`;
   }
   h += `<button class="linkbtn link-accent prog-changeweek">${esc(tp("prog.block.changeWeek"))}</button>`;
   return h + `</div>`;
@@ -413,6 +415,8 @@ export function attachPlan(ctx){
   const q = s => document.querySelector(s);
   const go = q(".prog-changeplan");
   if(go) go.onclick = () => { const el = q("#prog-plan"); if(el) el.scrollIntoView({ behavior: "smooth", block: "start" }); const f = q("#prog-plan .prog-row"); if(f) f.focus({ preventScroll: true }); };
+  const re = q(".prog-race-edit");
+  if(re) re.onclick = () => openSettingsRow("raceDate");
   const cw = q(".prog-changeweek");
   if(cw) cw.onclick = () => openChangeWeek(ctx);
   const yes = q(".prog-offer-yes");

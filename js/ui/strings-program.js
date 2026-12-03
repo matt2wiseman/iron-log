@@ -184,6 +184,7 @@ export const PROGRAM_STRINGS = {
   "plan.change.undone": "Undone.",
   "prog.race": "Race in {n} weeks ({date}).",
   "prog.race.week": "Race week: {date}.",
+  "prog.race.edit": "Edit race date",
   "prog.day.swap": "Swap",
   "prog.day.swapped": "Swapped",
   "move.notesMoved": "Notes moved too.",
