@@ -2,11 +2,11 @@
 // UI modules read STATE and change it through apply()/persist*().
 
 import { store } from "./store.js";
-import { DEFAULT_ONE_RMS, DEFAULT_PROGRAM_KEY, DEFAULT_BLOCK_WEEKS, PROGRAMS, getProgram, clampBlockWeeks } from "./engine/data.js";
+import { DEFAULT_ONE_RMS, DEFAULT_PROGRAM_KEY, DEFAULT_BLOCK_WEEKS, PROGRAMS, DAY_ORDER, getProgram, clampBlockWeeks } from "./engine/data.js";
 import { todayName, weekBoundary, localDateKey } from "./engine/dates.js";
 import { cyclePosition, seedProgramSlots, realignSlotsAfterTests } from "./engine/cycle.js";
 import { buildDaySessions, dayAccessories, dayConditioning } from "./engine/sessions.js";
-import { runPaces } from "./engine/paces.js";
+import { runPaces, tenKEquivalent } from "./engine/paces.js";
 import { migrateLegacy, correctInflatedSingles } from "./engine/migrations.js";
 
 export const STATE = {
@@ -30,6 +30,11 @@ export const STATE = {
   logSubTab: "history",
   wod: {},               // { day: { parsing, error, draft, editing, raw, result } } - WOD editor state per day
   drafts: {},            // { cardId: { rows, result, km, time, notes } } - typed but not yet logged
+  profile: {},           // bodyweight, sex, training history, equipment, run goal (see store.js)
+  dayNotes: {},          // { Monday: "warm-up and rehab text", ... } - shared by every program
+  notesEditing: null,    // "Monday@today" / "Monday@program" - the day-notes editor that's open
+  notesShowAll: {},      // { Monday: true } - long notes expanded on Today
+  settingsOpen: null,    // the Settings row being edited ("bodyweight", "sex", "runGoal", "gym"...)
 };
 
 // ---------- Render hooks (set by main.js) ----------
@@ -48,7 +53,43 @@ export function cyclePos(prog, slot){ return cyclePosition(prog, slot, slotsFor(
 export function daySessions(day){ const p = activeProgram(); return buildDaySessions(p, day, slotsFor(p.key), blockWeekCount(), now()); }
 export function dayAccs(day){ const p = activeProgram(); return dayAccessories(p, day, slotsFor(p.key), blockWeekCount(), now()); }
 export function dayCond(day){ return dayConditioning(activeProgram(), day); }
-export function paces(){ return runPaces(STATE.run10k, activeProgram().goal10k); }
+export function paces(){ return runPaces(STATE.run10k, goal10kSec()); }
+
+// Run goal: the profile's goal, else the program's default (a 10k).
+export const RUN_GOAL_DEFAULT_SEC = 45*60;
+export function runGoal(){
+  const g = STATE.profile && STATE.profile.runGoal;
+  if(g) return { distanceM: g.distanceM, timeSec: g.timeSec, isDefault: false };
+  return { distanceM: 10000, timeSec: activeProgram().goal10k || RUN_GOAL_DEFAULT_SEC, isDefault: true };
+}
+// The goal as a 10k time, which is what the current pace code works from.
+export function goal10kSec(){
+  const g = runGoal();
+  return Math.round(tenKEquivalent(g.distanceM / 1000, g.timeSec));
+}
+
+// Where a stored data set (this phone's, a backup's or a file's) sits, for
+// summaries: "Hybrid Athlete · Week 3 of 6". Programs whose lifts each run
+// their own block just give the program name. Never throws.
+export function planPositionOf(data, at = now()){
+  try{
+    const settings = (data && data.settings) || {};
+    const prog = getProgram(settings.programKey);
+    if(!prog.syncedTesting) return prog.name;
+    const slots = (data.slotState && data.slotState[prog.key]) || {};
+    const pos = cyclePosition(prog, null, slots, clampBlockWeeks(settings.blockWeeks), at);
+    return `${prog.name} · Week ${pos.weekInBlock} of ${pos.totalWeeks}`;
+  }catch{ return "-"; }
+}
+
+// Training days a week in a program's layout.
+export function trainingDayCount(prog = activeProgram()){
+  return DAY_ORDER.filter(d => isTrainingDay(prog, d)).length;
+}
+export function isTrainingDay(prog, day){
+  const c = prog.days[day];
+  return !!(c && ((c.sessions || []).length || (c.accessories || []).length || c.conditioning));
+}
 
 // The data a logbook operation works on, and its context.
 export function book(){
@@ -71,6 +112,17 @@ export function persistJournal(next){ STATE.journal = next; saveKey("journal", n
 export function persistPrs(next){ STATE.prs = next; saveKey("prs", next); }
 export function persistDayWods(next){ STATE.dayWods = next; saveKey("dayWods", next); }
 export function persistSlotState(next){ STATE.slotState = next; saveKey("slotState", next); }
+export function persistProfile(next){ STATE.profile = next; saveKey("profile", next); }
+export function persistDayNotes(next){ STATE.dayNotes = next; saveKey("dayNotes", next); }
+// Set one weekday's note; an empty note is removed rather than stored.
+export function setDayNote(day, text){
+  const next = { ...STATE.dayNotes };
+  const t = String(text || "");
+  if(t.trim()) next[day] = t; else delete next[day];
+  if((STATE.dayNotes[day] || "") === (next[day] || "")) return false;
+  persistDayNotes(next);
+  return true;
+}
 
 // Apply a logbook patch: update state and persist each changed key.
 export function apply(patch){
@@ -127,7 +179,7 @@ export async function loadState(){
 export function reloadFromStore(){ initFromData(store.snapshot().data); }
 
 export function initFromData(data){
-  const { oneRMs: rms, logs: l, journal: j, prs: p, slotState: storedSlotState, dayWods, setTicks: storedTicks, settings } = data;
+  const { oneRMs: rms, logs: l, journal: j, prs: p, slotState: storedSlotState, dayWods, setTicks: storedTicks, settings, profile, dayNotes } = data;
   STATE.oneRMs = { ...DEFAULT_ONE_RMS, ...rms };
   // Carry the live app's per-day block state and old exercise ids across to
   // the per-program layout, so nothing already in progress gets reset.
@@ -144,6 +196,9 @@ export function initFromData(data){
   STATE.programKey = (settings && PROGRAMS[settings.programKey]) ? settings.programKey : DEFAULT_PROGRAM_KEY;
   STATE.blockWeeks = (settings && settings.blockWeeks) ? settings.blockWeeks : DEFAULT_BLOCK_WEEKS;
   STATE.run10k = (settings && settings.run10k) ? settings.run10k : null;
+  STATE.profile = profile || {};
+  STATE.dayNotes = dayNotes || {};
+  STATE.notesEditing = null;
 
   // Drop any WOD saved before the current training week began.
   const boundary = weekBoundary(now());
