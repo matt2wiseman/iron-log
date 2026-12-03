@@ -41,13 +41,21 @@ export function renderUpgradeIntro(root, { onCheck, onLater }){
   root.querySelector("#upg-later").onclick = onLater;
 }
 
-// Carried-over maxes that are still the old defaults, with no logs behind them.
+// Carried-over maxes that are still the old defaults, with no logs behind
+// them, plus the ones the upgrade already left out for that reason
+// (meta.report.maxesDropped): those start as "Don't know".
+const V1_KEYS = { squat: "back-squat", bench: "bench-press", deadlift: "deadlift", ohp: "strict-press" };
+export function droppedDefaults(){
+  const tms = maxes();
+  return ((STATE.meta && STATE.meta.report && STATE.meta.report.maxesDropped) || [])
+    .filter(x => x.reason === "untouched default" && V1_KEYS[x.key] && !tms[V1_KEYS[x.key]]).map(x => V1_KEYS[x.key]);
+}
 export function defaultMaxes(){
   const tms = maxes();
-  const out = [];
+  const out = [...droppedDefaults()];
   for(const [id, kg] of Object.entries(OLD_DEFAULTS)){
     const m = tms[id];
-    if(!m || m.kg !== kg || m.source !== "migration") continue;
+    if(!m || m.kg !== kg || m.source !== "migration" || out.includes(id)) continue;
     if(STATE.logs.some(l => l.exercise === id)) continue;
     out.push(id);
   }
@@ -128,6 +136,7 @@ export const UPGRADE_STEPS = {
   defaults: {
     view: d => {
       const ids = defaultMaxes();
+      for(const id of droppedDefaults()) if(!d.defaults[id]) d.defaults[id] = { unknown: true };
       return { title: ts("upg.defaults.title"), sub: ts("upg.defaults"),
         html: ids.map(id => {
           const m = d.defaults[id] || {};
@@ -193,7 +202,8 @@ export function finishCheck(d){
       persistProgramStates(next);
     } else if(m.kg != null){
       const p = parseDecimal(m.kg);
-      if(p.valid && p.value > 0 && p.value !== OLD_DEFAULTS[id]) setMax(id, p.value);
+      const kept = maxes()[id];
+      if(p.valid && p.value > 0 && !(kept && kept.kg === p.value)) setMax(id, p.value);
     }
   }
   const meta = { ...STATE.meta, setupPending: false, setupAt: at };
