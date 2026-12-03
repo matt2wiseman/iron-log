@@ -327,7 +327,11 @@ export function reloadFromStore(){ initFromData(store.snapshot().data); }
 export function initFromData(data){
   invalidate();
   STATE.profile = data.profile;
-  STATE.programStates = data.programStates;
+  // Swap keys from before "Everywhere" meant one exercise (pattern:... ->
+  // ex:...). Only the program states change; logs are never touched.
+  const states = G.upgradeProgramStateSwaps(data.programStates);
+  STATE.programStates = states;
+  if(states !== data.programStates) store.set("programStates", states);
   STATE.logs = data.logs;
   STATE.journal = data.journal;
   STATE.dayNotes = data.dayNotes || {};

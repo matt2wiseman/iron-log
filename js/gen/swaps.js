@@ -6,12 +6,53 @@ import { dateKeyOf } from "./dates.js";
 const CONF = { high: 3, medium: 2, low: 1 };
 export const CAP_FACTOR = 0.8;
 
-// Swap key of a part (§h.1).
+// Swap key of a part (§h.1). An accessory's program-wide ("Everywhere") key
+// is its exercise, `ex:${id}`: the swap changes that exercise wherever it
+// appears in the program, not every accessory with the same movement pattern.
 export function swapKey(part, scope = "program", sessionKey = null) {
   if (part.kind === "lift") return part.variant ? `variant:${part.variant}` : part.lift;
-  if (part.kind === "accessory") return scope === "program" ? `pattern:${part.pattern}` : `${sessionKey}:${part.id}`;
+  if (part.kind === "accessory") return scope === "program" ? (part.exercise ? `ex:${part.exercise}` : `pattern:${part.pattern}`) : `${sessionKey}:${part.id}`;
   if (part.kind === "conditioning") return part.station || `mv:${part.slot ?? part.id}`;
   return `${sessionKey}:${part.id}`;
+}
+
+// Accessory exercises of a program by its (program-data) pattern.
+function accessoriesByPattern(program) {
+  const out = {};
+  for (const s of Object.values(program?.sessions || {}))
+    for (const p of s.parts || []) if (p.kind === "accessory" && p.exercise) (out[p.pattern] ??= []).includes(p.exercise) || out[p.pattern].push(p.exercise);
+  return out;
+}
+
+// Migration: program-scope accessory swaps stored under the old
+// `pattern:${pattern}` key become `ex:${exercise}` swaps. A swap that records
+// the exercise it replaced (`from`) keeps to that exercise; one without (the
+// v1 upgrade's) becomes one swap per exercise with that pattern, so it still
+// covers what it covered. Returns the same array when nothing changed.
+export function upgradeSwapKeys(swaps, programKey, { data } = {}) {
+  if (!Array.isArray(swaps) || !swaps.some((s) => typeof s?.key === "string" && s.key.startsWith("pattern:"))) return swaps;
+  const byPattern = accessoriesByPattern(dataOf(data).programs[programKey]);
+  const out = [];
+  for (const s of swaps) {
+    if (typeof s?.key !== "string" || !s.key.startsWith("pattern:")) { out.push(s); continue; }
+    const exercises = s.from ? [s.from] : byPattern[s.key.slice("pattern:".length)] || [];
+    if (!exercises.length) { out.push(s); continue; }
+    exercises.forEach((ex, i) => out.push({ ...s, id: i ? `${s.id}-${i + 1}` : s.id, key: `ex:${ex}`, ...(s.from ? {} : { from: ex }) }));
+  }
+  return out;
+}
+
+// upgradeSwapKeys over every program state: { [program]: state }. Returns the
+// same object when nothing changed.
+export function upgradeProgramStateSwaps(programStates, { data } = {}) {
+  let out = programStates;
+  for (const [k, st] of Object.entries(programStates || {})) {
+    const swaps = upgradeSwapKeys(st?.swaps, k, { data });
+    if (swaps === st?.swaps) continue;
+    if (out === programStates) out = { ...programStates };
+    out[k] = { ...st, swaps };
+  }
+  return out;
 }
 
 // The swap in force for a key: today > session > program (§h.1).

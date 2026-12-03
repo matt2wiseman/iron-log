@@ -11,7 +11,7 @@ export { defaultLayout, arrange, suggestWeekdays, evaluateLayout, checkLayout, v
 export { positionAt, settingsAt, dayLayoutFor } from "./position.js";
 export { paces, vdotFrom, raceTime, latestTimeTrial, fillPaceTokens } from "./paces.js";
 export { trainingMaxes, updateTrainingMax, trainingMaxFold, personalRecords } from "./tm.js";
-export { resolveSwap, resolveSwapEstimate, swapCandidates, blockEndReview, activeSwaps, findSwap, swapKey, hasEquipment } from "./swaps.js";
+export { resolveSwap, resolveSwapEstimate, swapCandidates, blockEndReview, activeSwaps, findSwap, swapKey, hasEquipment, upgradeSwapKeys, upgradeProgramStateSwaps } from "./swaps.js";
 export { prescribeLift, prescribeAccessory, prescribeConditioning, prescribeRun, prescribeSkill, nextLoad, liftText } from "./prescribe.js";
 export { sessionsForDate, planText, unitOptions, testWeekPlan, tmCtxFor, WEEK_LABEL } from "./sessions.js";
 export { defaultProfile, defaultProgramSettings, newProgramState, suggestLevel, startingMax, estimateEvent, templateOffer, dismissOffer,

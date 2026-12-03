@@ -21,6 +21,9 @@ function amended(expected) {
   delete e.profile.programs.hybrid.run;
   e.profile.equipment = null;                                  // A3
   delete e.archive.note;
+  // "Everywhere" accessory swaps are keyed by exercise, not pattern (fix-up pass).
+  for (const st of Object.values(e.programStates)) for (const sw of st.swaps || [])
+    if (sw.key === "pattern:verticalPull") Object.assign(sw, { key: "ex:lat-pulldown", from: "lat-pulldown" });
   return e;
 }
 

@@ -6,6 +6,7 @@ import { defaultLayout } from "./scheduler.js";
 import { weekIdAt, addDays, localDateKey, weeksBetween, weekdayOf, isDateKey } from "./dates.js";
 import { vdotFrom } from "./paces.js";
 import { TIERS, tierIndex, round1, clone } from "./util.js";
+import { upgradeSwapKeys } from "./swaps.js";
 
 export const ARCHIVE_KEY = "ironlog:archive:v1";
 const PROGRAM_MAP = { crossfit: "crossfitClass", powerlifting: "powerlifting", athlete: "hybrid" };
@@ -132,7 +133,7 @@ export function migrate(old, { now, data } = {}) {
     }
     if (key === "powerlifting") {
       swaps.push({ id: "mig-squat", scope: "program", key: "squat", exercise: "front-squat", at, origin: "migration" });
-      swaps.push({ id: "mig-vpull", scope: "program", key: "pattern:verticalPull", exercise: "weighted-pull-up", at, origin: "migration" });
+      swaps.push(...upgradeSwapKeys([{ id: "mig-vpull", scope: "program", key: "pattern:verticalPull", exercise: "weighted-pull-up", at, origin: "migration" }], key, { data }));
     }
     programStates[key] = { program: key, events, swaps, layoutOverrides: s.templateSet === "classic" ? {} : { [`${s.tier}:${s.daysPerWeek}:${s.templateSet}`]: lay } };
   }

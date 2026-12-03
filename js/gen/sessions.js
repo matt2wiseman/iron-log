@@ -6,7 +6,7 @@ import * as A from "./adjacency.js";
 import { positionAt, settingsAt, dayLayoutFor } from "./position.js";
 import { trainingMaxes } from "./tm.js";
 import { paces as pacesFor, latestTimeTrial } from "./paces.js";
-import { activeSwaps, findSwap, swapKey } from "./swaps.js";
+import { activeSwaps, findSwap, swapKey, upgradeSwapKeys } from "./swaps.js";
 import { prescribeLift, prescribeAccessory, prescribeSkill, prescribeConditioning, prescribeRun, liftBlockFor } from "./prescribe.js";
 import { planDateKey, weekIdAt, weekdayOf, dateKeyOf } from "./dates.js";
 import { WEEKDAY_NAMES, memo } from "./util.js";
@@ -139,7 +139,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   const hyroxGoalSec = profile.programs?.hyrox?.hyrox?.goalSec ?? null;
   const paces = runGoal || tt ? pacesFor(runGoal || tt, tt, { hyroxGoalSec }) : null;
   // A "postpone the test" entry (ux §4.4) is not an exercise swap.
-  const swapsIn = swaps || activeSwaps(state);
+  const swapsIn = upgradeSwapKeys(swaps || activeSwaps(state), programKey, { data });
   const allSwaps = swapsIn.filter((sw) => sw.testMode !== "postpone");
   const postponeSwaps = swapsIn.filter((sw) => sw.testMode === "postpone");
   const loadSet = s.loadSet || (profile.sex === "female" ? "women" : "men");
