@@ -90,7 +90,7 @@ export function position(at = todayKey()){
 
 // Training maxes { exercise: { kg, source, at, estimate, ... } } for the active program.
 export function maxes(at = todayKey()){
-  return cached(`tm|${at}`, () => G.trainingMaxes(activeState(), STATE.logs, at, { ctxFor: G.tmCtxFor(activeProgram()) }));
+  return cached(`tm|${at}`, () => G.trainingMaxes(activeState(), STATE.logs, at, { ctxFor: G.tmCtxFor(activeProgram()), bodyweightKg: STATE.profile.bodyweightKg ?? null }));
 }
 
 // Training paces from the latest time trial, else the goal. null when neither works.

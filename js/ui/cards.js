@@ -18,6 +18,7 @@ export { cardFor };
 import { GOOD, esc, fmtDate, iconSpan, numInput } from "./html.js";
 import { roleChip, estimateChip, cardRole, rirLine, lpCue, cueLine } from "./prescription.js";
 import { t } from "./strings.js";
+import { ts } from "./strings-setup.js";
 
 export const CARDS = new Map();
 const register = card => { CARDS.set(card.key, card); };
@@ -120,6 +121,15 @@ function estimateLines(rx){
   }
   if(rx.estimated) return `<div class="xsmall muted" style="margin-top:4px">${esc(t("card.estimatedMax.line"))}</div>`;
   return '';
+}
+
+// Weighted calisthenics maxes are bodyweight + added kg (js/gen trainingMaxes).
+// Lifts shows the split, or asks for a bodyweight when there's none.
+export function addedLoadLine(m){
+  if(!m) return '';
+  if(m.basis === "systemKg" && m.addedKg != null)
+    return `<div class="xsmall muted added-load-line" style="margin-top:2px">${esc(ts("lifts.addedLoad", { bw: m.bodyweightKg, added: m.addedKg }))}</div>`;
+  return `<div class="xsmall muted needs-bw" style="margin-top:2px">${esc(t("lifts.needsBodyweight"))}</div>`;
 }
 
 // ---------- Lift (barbell and weighted work with a training max) ----------

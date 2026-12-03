@@ -92,11 +92,27 @@ export function trainingMaxFold(exercise, seeds, logs, ctx = {}) {
   return { tm: tm?.kg == null ? null : round1(tm.kg), estimate, source, updatedAt, trail };
 }
 
-// trainingMaxes(state, logs, at) -> { [exercise]: { kg, source, estimate, updatedAt, history } } (§f).
+// Weighted calisthenics (§d.6): the max is system mass, bodyweight + added.
+// Migration seeds the old weighted pull-up max as added kg (`basis: "addedKg"`,
+// §i row 10) and logs record the added kg, so both convert once a bodyweight
+// is known. Without one the max stays in added kg and is flagged.
+export const isAddedLoad = (lib) => !!(lib?.bodyweight && lib?.addedLoad);
+function toSystemMass(seeds, logs, bw) {
+  const addBw = (w) => round1((Number(w) || 0) + bw);
+  return {
+    seeds: seeds.map((e) => (e.basis === "addedKg" ? { ...e, kg: addBw(e.kg), basis: "systemKg" } : e)),
+    logs: logs.map((l) => (Array.isArray(l.setDetails) ? { ...l, setDetails: l.setDetails.map((s) => ({ ...s, weight: addBw(s.addedKg ?? s.weight) })) } : l)),
+  };
+}
+
+// trainingMaxes(state, logs, at, { bodyweightKg }) -> { [exercise]: { kg, source, estimate, updatedAt, history } } (§f).
 // ctxFor(exercise) may supply { half, testsOnly, estimateMax } (prescribe knows the block model).
-export function trainingMaxes(state, logs = [], at = null, { data, ctxFor } = {}) {
+// Added-load exercises also carry { basis: "systemKg", bodyweightKg, addedKg } with a
+// bodyweight, else { basis: "addedKg", needsBodyweight: true }.
+export function trainingMaxes(state, logs = [], at = null, { data, ctxFor, bodyweightKg = null } = {}) {
   const D = dataOf(data);
   const cut = at ? dateKeyOf(at) : null;
+  const bw = bodyweightKg > 0 ? bodyweightKg : null;
   const seedsBy = {};
   for (const e of state?.events || []) {
     if (e.type !== "tmSet" || !e.exercise) continue;
@@ -116,9 +132,12 @@ export function trainingMaxes(state, logs = [], at = null, { data, ctxFor } = {}
   for (const ex of new Set([...Object.keys(seedsBy), ...Object.keys(logsBy)])) {
     const lib = D.library.byId[ex];
     const ctx = { half: bodyHalfOf(ex, { data }), estimateMax: lib?.estimateMax !== false, ...(ctxFor?.(ex) || {}) };
-    const r = trainingMaxFold(ex, seedsBy[ex] || [], logsBy[ex] || [], ctx);
+    const added = isAddedLoad(lib);
+    const src = added && bw ? toSystemMass(seedsBy[ex] || [], logsBy[ex] || [], bw) : { seeds: seedsBy[ex] || [], logs: logsBy[ex] || [] };
+    const r = trainingMaxFold(ex, src.seeds, src.logs, ctx);
     if (r.tm == null) continue;
     out[ex] = { kg: r.tm, source: r.source, estimate: r.estimate, updatedAt: r.updatedAt, history: r.trail };
+    if (added) Object.assign(out[ex], bw ? { basis: "systemKg", bodyweightKg: bw, addedKg: round1(r.tm - bw) } : { basis: "addedKg", needsBodyweight: true });
   }
   return out;
 }

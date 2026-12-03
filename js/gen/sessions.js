@@ -133,7 +133,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   const tagged = A.tagWeek(program, D.rules, D.library, tier, days.map((d) => d.map((x) => ({ ...x, testParts: x.testParts ?? tests.get(x.key)?.parts }))), pos.staggered ? "W" : pos.weekType, flags, templateSet ? { templateSet } : {});
 
   // Inputs for prescriptions.
-  const tms = trainingMaxes(state, logs, dateKey, { data, ctxFor: tmCtxFor(program) });
+  const tms = trainingMaxes(state, logs, dateKey, { data, ctxFor: tmCtxFor(program), bodyweightKg: profile.bodyweightKg ?? null });
   const tt = latestTimeTrial(logs, dateKey);
   const runGoal = profile.runGoal || null;
   const hyroxGoalSec = profile.programs?.hyrox?.hyrox?.goalSec ?? null;
