@@ -33,7 +33,7 @@ Each line: the decision, then why. Research docs: SH = strength-hypertrophy.md, 
 | D12 | HY rule "lower-body strength before key run" (A12) applies to every program. CF "strength before running on the same day" applies only to strength-then-easy work. | HY's evidence is specific (interference); CF's same-day order rule is about session order, not recovery. |
 | D13 | HY R2 "same-day run then lift less than 3 h apart" is dropped. AM/PM bouts are at least 3 h apart by definition; order within a day comes from `sameDayOrder`. | The app has no clock times for bouts. |
 | D14 | Hybrid uses `min(strengthTier, runTier)` for templates, day limits and rule severities; strength prescriptions use the strength tier, run doses the run tier. | Templates must satisfy both sports' recovery rules. |
-| D15 | Hyrox runs stay CF stage lists (pace keys from VDOT); hybrid runs use HY's dose model. Both read the same VDOT paces (§d.6). | Different sports, same physiology for paces. |
+| D15 | Hyrox runs stay CF stage lists (pace keys from VDOT); hybrid runs use HY's dose model. Both read the same VDOT paces (§d.7). | Different sports, same physiology for paces. |
 | D16 | CF's Hyrox race-pace token `{R}` is renamed `{HR}`. | Clashes with Daniels R (repetition pace). |
 | D17 | Beginners in every program run ONE linear-progression state machine (§d.2) with program-specific stages. | SH, CF and HY had three LP variants with the same rules. |
 | D18 | Role rules (heavy/medium/light/volume/test) come from SH; CF/HY `speed` role = `medium`. Old `roleRir` (+2/+4) is retired. | SH's are explicit and capped; old values gave light days at RIR 4-6 for elite. |
@@ -45,7 +45,7 @@ Each line: the decision, then why. Research docs: SH = strength-hypertrophy.md, 
 | D24 | Old `crossfit` users go to `crossfitClass` with `templateSet: "classic"`, a like-for-like copy of their old week, old blocks and accessories. Rules run in warn-only mode for `classic`. | PLAN: like-for-like. The old week breaks some new rules (e.g. heavy deadlift Friday then complex Saturday). |
 | D25 | Week boundary: Sunday 23:00 local. Week id = date of the Monday of the new week. Week arithmetic uses calendar dates, never milliseconds (DST safe). | Old app used two boundaries (REVIEW). |
 | D26 | Test-week mapping modes: `heavyBecomesTest` (powerlifting, strength, crossfitClass), `firstSessions` (crossfit), `byEntry` (hyrox, hybrid). | Matches each doc's test design. |
-| D27 | No hard-coded default maxes (old 120/100/140/60). Starting TM = user entry, else tier/bodyweight/sex suggestion (§d.9) flagged estimate, else first-session RIR discovery. | REVIEW: invented maxes drove real prescriptions. |
+| D27 | No hard-coded default maxes (old 120/100/140/60). Starting TM = user entry, else tier/bodyweight/sex suggestion (§d.11) flagged estimate, else first-session RIR discovery. | REVIEW: invented maxes drove real prescriptions. |
 | D28 | Hyrox loads use the 2025/26 rulebook table in `loads.json` (100 wall balls in every division). Doubles/relay train with their division's load set. | PLAN. |
 | D29 | SH `fitRule` (auto-fit volume to targets) is not in v1; templates are pre-fitted. `accessoryRamp` and `specialization` (SH advanced/elite) are in. | Removes a solver; weekly volumes were checked by hand in SH. |
 | D30 | CF 6/7-day templates and Hyrox 2/5/6-day templates were edited so default layouts pass the merged rules (§c.6). | Research layouts broke D10/D12 for some tiers. |
@@ -108,13 +108,15 @@ interface ProgramState {
 }
 
 type TimelineEvent =
-  | { type: "start";         at: ISO; weekId: string }                 // block 1, week 0 begins on weekId
-  | { type: "setWeek";       at: ISO; weekId: string; weekIndex: number }   // user "I'm in week n" (old manualSetAt)
+  | { type: "start";         at: ISO; weekId: string; lift?: string }  // a block begins on weekId (lift: staggered programs)
+  | { type: "setWeek";       at: ISO; weekId: string; weekIndex: number; lift?: string; overdue?: boolean }  // "I'm in week n" (old manualSetAt), migration
   | { type: "blockLength";   at: ISO; weeks: number }
   | { type: "tier";          at: ISO; tier?: Tier; strengthTier?: Tier; runTier?: Tier }
   | { type: "days";          at: ISO; days: number; preferredWeekdays: number[] }
   | { type: "raceDate";      at: ISO; date: string | null }
-  | { type: "tmSet";         at: ISO; exercise: string; kg: number }   // manual training-max edit
+  | { type: "tmSet";         at: ISO; exercise: string; kg: number; source: "user" | "onboarding" | "migration" | "estimate";
+                               estimate?: boolean; basis?: "systemKg" | "addedKg"; from?: { fromId: string; ratio: number } }
+  | { type: "swapReview";    at: ISO; swapId: string; keep: boolean }  // block-end answer (§h.6)
   | { type: "testSkipped";   at: ISO; weekId: string }                 // written by user, or implied by overdue rule (§k.2)
   | { type: "runGoal";       at: ISO; distanceM: number; timeSec: number };
 
@@ -124,6 +126,7 @@ interface Swap {
   sessionKey?: string;                  // scope "session" / "today"
   date?: string;                        // scope "today"
   exercise: string;                     // LIB id
+  origin: "user" | "migration";         // only "user" swaps can raise the PL competition-lift warning (D35)
   at: ISO;
 }
 type Layout = string[][];               // 7 arrays (Mon..Sun) of sessionKeys in bout order
@@ -406,7 +409,7 @@ State per `(exercise, role)`; it is a fold over that slot's logs (D31), never st
 | Fly | in the first 3 weeks, AMRAP reps ≥ target + 5 or logged RIR ≥ 4 → + 2 x increment [Guessing on +5] |
 | Miss 1 | any set short → repeat the weight |
 | Miss 2 (same weight, consecutive) | next stage; weight = `roundDown(weight x pct(newReps + startRir) / pct(oldReps + startRir))` |
-| Miss 2 on the final stage | next heavy session is an AMRAP retest (a test log, §f.3); then restart stage 1 at `roundDown(resetFactor x newTM x pct(stage1Reps + startRir))`, `resetFactor` 0.9 |
+| Miss 2 on the final stage | next heavy session is an AMRAP retest (a test log, §d.10); then restart stage 1 at `roundDown(resetFactor x newTM x pct(stage1Reps + startRir))`, `resetFactor` 0.9 |
 | Graduate | `tiers.beginner.graduateWhen` (SH); the app suggests intermediate after the second final-stage reset; never automatic |
 
 `nextLoad(exercise, lastLogs)` (UX) = this fold's next weight, `delta`, `outcome: "up" | "same" | "down"`.
@@ -517,6 +520,10 @@ D (cutback) weeks: run minutes x `weekTypes.D.runFactor[tier]`, long run x 0.8. 
 | `repMax` (hyrox, hybrid beginner) | build to the heaviest clean set of `testReps` (5) stopping with 1 rep left | `kg / pct(reps + 1)` |
 | skill / benchmark / time trial | template `test` text | stored as result; time trial updates VDOT |
 | ohp (`neverTrueMax`) | always `e1rmTopSingle` | |
+
+### d.11 Tier suggestion and starting maxes (referenced from onboarding)
+
+`suggestLevel(profile, maxes) -> { level, reason }`: ratios `max / bodyweight` for squat (front squat / 0.85), bench, deadlift vs `loads.json -> tierSuggestion[sex]` thresholds [Guessing]; level per lift = number of thresholds passed; result = median level of the lifts given; no maxes = beginner. Hybrid run tier from 10k-equivalent time (`run10kSec`). Reason in words: "Your squat is 1.6 x bodyweight, typical for intermediate". Starting TM without a max: `bodyweight x startingMaxGuess[sex][tier][exercise]`, flagged estimate, then RIR discovery (§h.2).
 
 ---
 
@@ -669,9 +676,6 @@ After the race week the next block starts the Monday after (W from week 1). Chan
 
 TM is kept to 0.1 kg; prescriptions round. Deleting or editing a log re-runs the fold, so a deleted test restores the earlier TM with no restore trail. PRs are derived too: per exercise, a log is a PR when its best e1RM (any role, reps ≤ 10, RIR known or 0 for tests, not an estimate) or its heaviest weight at a rep count beats every earlier log. Old `prs` entries are archived as `legacyPrs` and shown as history only.
 
-### d.11 Tier suggestion and starting maxes (referenced from onboarding)
-
-`suggestLevel(profile, maxes) -> { level, reason }`: ratios `max / bodyweight` for squat (front squat / 0.85), bench, deadlift vs `loads.json -> tierSuggestion[sex]` thresholds [Guessing]; level per lift = number of thresholds passed; result = median level of the lifts given; no maxes = beginner. Hybrid run tier from 10k-equivalent time (`run10kSec`). Reason in words: "Your squat is 1.6 x bodyweight, typical for intermediate". Starting TM without a max: `bodyweight x startingMaxGuess[sex][tier][exercise]`, flagged estimate, then RIR discovery (§h.2).
 
 ---
 
@@ -764,3 +768,104 @@ A swapped lift tests the swapped exercise with the normal protocol, against its 
 ### h.6 Block-end review (D33)
 
 `blockEndReview(state, date) -> [{ swapId, key, from, to, default: "keep" }]` lists program- and session-scope swaps when the current block's X week ends. Answer with events `{ type: "swapReview", swapId, keep: boolean }`; `keep: false` removes the swap from the next block start. No answer = keep.
+
+---
+
+## i. Migration from the current localStorage data
+
+`migrate(oldData, { now }) -> NewData` is pure and idempotent on its own output (a `schema: 2` input is returned unchanged). `oldData` = the parsed values of the old `ironlog:` keys: `oneRMs`, `logs`, `prs`, `journal`, `slotState`, `dayWods`, `setTicks`, `settings`. It runs once, after the foundation's `migrateLegacy` / `correctInflatedSingles` (`js/engine/migrations.js`), before any new key is written. Full worked example: `engine-vectors.json -> migration` (fixture with a powerlifting `__cycle` mid-block, a hybrid block crossing the October DST change, legacy weekday-keyed CrossFit `slotState`, `Monday-primary-*` and `mon-2` / `sat-1` ids).
+
+| # | Old | New | Rule |
+|---|---|---|---|
+| 1 | everything | `ironlog:archive:v1` | raw old values, byte for byte; never modified; included in JSON export. Nothing is deleted. |
+| 2 | `settings.programKey` | `profile.activeProgram` | `crossfit → crossfitClass`, `athlete → hybrid`, `powerlifting → powerlifting` (D24, owner) |
+| 3 | `settings.blockWeeks` | `programs[*].blockWeeks` | clamp 4..12 (old 5..10 always fits) |
+| 4 | `settings.run10k` | `hybrid.run.goal = { 10000, run10k }` | run tier from `tierSuggestion.run10kSec`; VDOT = `vdot(10000, run10k)` (2700 s → 45.3) |
+| 5 | `slotState.Monday` ... (legacy weekday keys) | crossfitClass lift clocks | old `LEGACY_DAY_SLOT` (Mon frontSquat, Tue bench, Wed hipThrust, Thu ohp, Fri deadlift); an existing `slotState.crossfit[lift]` wins |
+| 6 | `slotState.crossfit[lift]` | `crossfitClass`, `templateSet: "classic"`, tier intermediate, 6 days Mon-Sat | one `setWeek { lift }` event per lift (staggered) |
+| 7 | `slotState.powerlifting.__cycle` | `powerlifting`, tier intermediate, 5 days Mon-Fri | `setWeek` event; program-wide swaps `squat → front-squat` and `pattern:verticalPull → weighted-pull-up`, both `origin: "migration"` (no warning, D35/D36) |
+| 8 | `slotState.athlete.__cycle` | `hybrid`, strength tier intermediate, run tier from run10k, 6 days Mon-Sat | `setWeek` event; no swaps (hybrid defaults are the old lifts) |
+| 9 | cycle position | `setWeek { weekId: current, weekIndex }` | old `startDate` is the ISO string of local Sunday 00:00; `weekId = that Sunday + 1 day` (Monday). `weekIndex = min(weeksBetween(startWeekId, currentWeekId) + 1, L) - 1`; past the end → `L - 1` with `overdue: true`. Old start in the future: if `testedWeek` is this week → `weekIndex L - 1` (just tested) plus `start` at the future week; else only `start` at that week (staggered seed). Users keep their current week. |
+| 10 | `oneRMs` | `tmSet` events (`source: "migration"`) | key → LIB id via `legacyNames` (`squat → back-squat`, `frontSquat → front-squat`, `bench → bench-press`, `ohp → strict-press`, `hipThrust → hip-thrust`, `pullup`/`weightedPullup → weighted-pull-up`, accessory slugs). Dropped: 0, run block keys, and untouched defaults (squat 120, bench 100, deadlift 140, ohp 60) with no logs and no PRs for that key. Two keys → one id: keep the one with a test log, else the larger; note it in `report`. `weighted-pull-up` gets `basis: "addedKg"` (converted to system mass once bodyweight is known). |
+| 11 | `logs[*]` | same entries, rewritten | `exerciseId` → slotId (§a.3) found by: classic program: same session `classic${Day3}`, same lift / accessory `legacyName` / conditioning; other programs: target lift/pattern/run kind (table below) in the migrated layout, preferring a part on the log's old weekday, then role heavy. No match → `${program}:legacy:${slot}` (still in history, keyed by `exercise`). `:test` suffix kept. Adds `exercise` (LIB id), `weekId`, `testProtocol` for tests, `schema: 2`; `programKey` and `movement` rewritten; every replaced value kept in `legacy`. customWod logs unchanged apart from `weekId`. |
+| 12 | `prs` | `legacyPrs` | verbatim; PRs are derived from logs from now on (§f) |
+| 13 | `journal` | `journal` | unchanged |
+| 14 | `dayWods` (weekday keys) | `dayWods` keyed by date | date = that weekday in the training week of `savedAt`; `legacyDay` kept |
+| 15 | `setTicks` | `{ weekId, ticks }` | only if `weekStart` is the current training week; keys rewritten with the same `exerciseId` map; else empty |
+| 16 | — | `profile.dayNotes = {}` | the old app had no per-day notes |
+
+Old slot → new part target:
+
+| Old program | Old slot | New target |
+|---|---|---|
+| powerlifting | frontSquat, bench, deadlift, ohp | lift `squat` (front-squat via swap), `bench`, `deadlift`, `ohp` |
+| powerlifting | hipThrust, pullup | accessory pattern `hipExtension` (default hip-thrust), `verticalPull` (weighted pull-up via swap) |
+| athlete | clean, frontSquat, bench, deadlift, pullup | hybrid lifts `olympicPull`, `squat`, `horizontalPush`, `hinge`, `verticalPull` |
+| athlete | intervalRun, tempoRun, longRun | run kinds `intervals`, `threshold`, `longRun` |
+| any | `acc:${slug}` | accessory part whose `exercise` = LIB id of the slug |
+
+`migrate` also returns `report { programs, maxesKept, maxesDropped, logsRewritten, logsLegacyId, notes, vdotFromRun10k }` for the upgrade screen.
+
+---
+
+## j. Engine API
+
+All functions are pure ES module exports. Time comes in as `now: Date` (never `Date.now()` inside), program data is passed in (`data = { programs, rules, loads, library }`), so tests can run with `node --test` and fixed dates. Weekday 0 = Monday. Shapes not repeated here are defined in the section named.
+
+| Function | Returns | Section |
+|---|---|---|
+| `loadPct(reps, rir = 0)`, `e1rm(kg, reps, rir)` | number | d.1 |
+| `weekIdAt(date: Date)` | `"YYYY-MM-DD"` (Monday; Sunday ≥ 23:00 counts as the next week) | k.4 |
+| `weekLayout(program, tier, L, { race })` | `"WWWDWWWX"` | e.1 |
+| `distributeWeeks(shares, total)`, `selectPhases(phases, nW)`, `allocatePhases(phases, nW)` | `number[]` | e.2 |
+| `planBlock(profile, program, startDate)` | block plan | e.3 |
+| `blockShape(level, weeks, raceDate?)` | `{ weeks: [{ week, kind }], description, validLengths }` | e.3 (UX) |
+| `positionAt(state, logs, date)` | `{ block, blockId, startWeekId, weekIndex, weekType, buildIndex, flags, overdue, perLift? }` | e.7 |
+| `sessionsForDate(state, profile, data, logs, date)` | `{ date, weekId, weekType, rest: boolean, notes: string, sessions: [{ sessionKey, visit, label, tags, parts: [{ slotId, partId, kind, exercise, swapped?, prescription }] }] }` | §k.4 for the date rule; parts via `prescribe` |
+| `prescribe(slot, state, history)` | Prescription | d |
+| `nextLoad(exercise, lastLogs)` | `{ weight, delta, outcome }` | d.2 (UX) |
+| `paces(goal, recent)` | `{ vdot, estimated, E, M, H, T, S, I, R, G, HR, equivalents, confirm? }` | d.7 |
+| `trainingMaxes(state, logs, at)`, `updateTrainingMax(tm, log, ctx)` | TM map / `{ tm, change }` | f |
+| `suggestLevel(profile, maxes)` | `{ level, reason }` | d.11 (UX) |
+| `validDayCounts(program, level)` | `{ options: [{ n, description, recommended }], unavailable: [{ n, reason }] }` | c.5 (UX) |
+| `sessionTags(program, sessionKey, ctx)` | `Set<Tag>` | b.4 |
+| `defaultLayout(program, tier, days, preferredWeekdays)` / `arrange(...)` | `{ layout, templateId, blocked, warned }` | g.1 |
+| `suggestWeekdays(program, tier, days, preferred)` | `number[][]` | g.1 |
+| `evaluateLayout(program, tier, template, layout)` / `checkLayout(layout, { testWeek })` | `{ blocks, warns, skippedTests }` / issues | g.3 |
+| `validateMove(layout, from, ctx)` | `{ from, targets: [{ day, action, ok, blocked, warned, resolved, layout }] }` | g.3 |
+| `swapDays(layout, a, b)`, `resetLayout(state)` | Layout | g.2-g.3 |
+| `planTestWeek(program, tier, template, layout)` | `{ days, tested, skipped }` | e.5 |
+| `dayFatigueChips(session)` | `Tag[]` (≤ 2) | g.4 |
+| `previewPlanChange(state, change)` | `{ lines, effectiveOptions, resetsLayout }` | e.6 (UX) |
+| `resolveSwap(slot, candidateId, state, history, { origin })` | §h.2 | h.2 |
+| `swapCandidates(slot, { level, gym, focus, scope })` | rows + notices | h.2 (UX) |
+| `blockEndReview(state, date)` | `[{ swapId, key, from, to, default }]` | h.6 |
+| `planText(state, profile, data, logs, date)` | string, plain ASCII, same layout as "Copy workout" with each exercise as its prescription `"Back Squat - 3 x 5 @ 70kg (planned)"`, notes first under "Warm-up & rehab:" | D34 |
+| `unitOptions(exercise)` | `{ options: ["reps" \| "m" \| "s" \| "cal"], default }` from LIB `repUnit` (ergs default `cal`) | UX |
+| `migrate(oldData, { now })` | NewData | i |
+
+Reference: `validate-program-data.mjs` exports working versions of `loadPct`, `e1rm`, `buildWeekPlan`, `weekLayout`, `distributeWeeks`, `selectPhases`, `allocatePhases`, `sessionTags`, `templateFor`, `templateLayout`, `resolveWeek`, `tagWeek`, `evaluateWeek`, `planTestWeek`, `evaluateLayout`, `defaultLayout`. The engine may import or port them; `engine-vectors.json` pins their outputs.
+
+---
+
+## k. Edge cases
+
+| # | Case | Behaviour |
+|---|---|---|
+| k.1 | Missed weeks | The block clock keeps running (weeks are calendar weeks). Missing 1 week: nothing changes. Missing ≥ 2 consecutive training weeks: the next session shows "Welcome back" and offers (a) continue, (b) repeat the last completed week (`setWeek`), (c) start a new block with TMs x 0.95 [Guessing]. Default (b). LP: missed sessions are not misses. |
+| k.2 | Overdue test | X week passes with no test log: the X week repeats as "test overdue" (week index stays `L - 1`) for up to 2 weeks, then the next block starts with an implied `testSkipped`; TMs carry on from training logs (§e.7). |
+| k.3 | Test logged early | A test log in a non-X week turns that week into the X week for that program (synced) or lift (staggered); the next block starts next Monday. The rest of that week shows the light X version. |
+| k.4 | Week boundary | A training week runs Sunday 23:00 → Sunday 23:00 local. `weekIdAt(d)`: if `d` is Sunday and `d.hours >= 23` use the next day; then step back to Monday. Logs carry a `date` (local calendar date of the session); a session logged Sunday at 23:30 belongs to the next week's Monday plan only if the user opened that plan (Today shows Monday's sessions from 23:00). |
+| k.5 | DST | Week arithmetic uses calendar dates only: `weeksBetween(a, b) = round((UTC(b) - UTC(a)) / 7 days)` on `YYYY-MM-DD` values. Never subtract `Date` milliseconds across weeks. Vectors include the March and October 2026 changes in Europe/London. |
+| k.6 | Deleting a test log | Every derived value is a fold (D31), so the TM, LP state, block position and PRs return to what they were without it. No restore trail is needed (replaces old `prevStartDate`/`prevTestLogId`). Vector: `trainingMax.afterDeletingTest_g`. |
+| k.7 | Editing a log | Same as delete + add; `editedAt` set. |
+| k.8 | Empty program day | A session whose parts are all outside the tier, or a skill slot with `null` at the tier, is dropped; if a day ends up empty it is a rest day (`rest: true`, notes still shown). Validator guarantees every template day has a session at every allowed tier. |
+| k.9 | Swaps in a test week | §h.4. A `today` swap on a test session tests the substitute (own TM) and the original is not tested this block. |
+| k.10 | Two logs of the same slot on one date | Both kept; TM fold uses each; "Last time" shows the latest. |
+| k.11 | Program switch mid-week | Sessions already logged this week stay with their program; the new program's plan starts from today's date. |
+| k.12 | Changing days mid-week with logs this week | Applies next Monday (e.6). |
+| k.13 | Race date inside a block, < 4 weeks away | §e.4 last row. Race date in the past: ignored, "Set a new race date?" |
+| k.14 | No bodyweight | Weighted calisthenics run RIR-only and system ratios are skipped (d.6, h.2). Tier suggestion falls back to "beginner unless maxes say otherwise", reason says bodyweight is missing. |
+| k.15 | Implausible input | TM 0 < kg ≤ 500 (bodyweight 30-250, reps 1-50, RIR 0-10, run time 3 km-21.1 km and VDOT 20-85). Outside: rejected with a message, never clamped silently (REVIEW: no input caps). |
+| k.16 | Validator-reported test skips | 6 hyrox default layouts skip one lift or station test in X weeks (§e.5); the UI shows "Not tested this block: {lift} (too close to the time trial)". |
+| k.17 | Classic template set | Rules run warn-only (D24); the UI shows warnings but never blocks. Changing days or tier offers the standard templates (§e.6). |
