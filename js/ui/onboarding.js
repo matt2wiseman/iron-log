@@ -75,6 +75,12 @@ export function timeSec(raw){
   return v > 0 ? v : NaN;
 }
 
+// A Hyrox finish time: null when empty, NaN outside 45 min to 4 h.
+export function hyroxGoalSec(raw){
+  const v = timeSec(raw);
+  return v == null || Number.isNaN(v) ? v : (v >= 2700 && v <= 14400 ? v : NaN);
+}
+
 export function bodyweightOf(d){
   const p = parseDecimal(d.bw);
   return p.valid && !p.empty && p.value >= 30 && p.value <= 250 ? p.value : null;
@@ -149,7 +155,7 @@ export function buildPlan(d, { tms = {}, withGymSwaps = true } = {}){
   if(d.days){ settings.daysPerWeek = d.days; settings.preferredWeekdays = (d.weekdays && d.weekdays.length === d.days ? d.weekdays : defaultWeekdays(d, d.days)).slice().sort((a, b) => a - b); }
   if(level !== "beginner" && d.blockWeeks) settings.blockWeeks = d.blockWeeks;
   if(key === "hyrox"){
-    const goal = timeSec(d.goalTime);
+    const goal = hyroxGoalSec(d.goalTime);
     settings.hyrox = { division: divisionId(d), raceDate: d.raceDate || null, goalSec: goal > 0 ? goal : null };
     if(/^(women|doublesWomen|relayWomen)/.test(settings.hyrox.division)) settings.loadSet = "women";
   }
@@ -233,7 +239,7 @@ function programOptions(d){
   }
   if(d.program === "hyrox"){
     const [open, pro, doubles, relay] = optsSetup("onb.hyrox.division.opts");
-    const goal = timeSec(d.goalTime);
+    const goal = hyroxGoalSec(d.goalTime);
     return `<div class="onb-opts">
       ${field(ts("onb.hyrox.division"), seg("division", d.division || "open", [["open", open], ["pro", pro], ["doubles", doubles], ["relay", relay]], ts("onb.hyrox.division")), ts("onb.hyrox.division.help"))}
       ${field(ts("onb.hyrox.race"), input("raceDate", d.raceDate || "", { type: "date", min: todayKey() }), ts("onb.hyrox.race.help"), d.raceDate && d.raceDate < todayKey() ? ts("onb.hyrox.race.past") : "", "raceDate")}
@@ -289,7 +295,7 @@ const STEPS = {
     validate: d => {
       if(d.program === "hyrox"){
         if(d.raceDate && d.raceDate < todayKey()) return ts("onb.hyrox.race.past");
-        if(Number.isNaN(timeSec(d.goalTime))) return ts("onb.hyrox.goal.bad");
+        if(Number.isNaN(hyroxGoalSec(d.goalTime))) return ts("onb.hyrox.goal.bad");
       }
       if(d.program === "hybrid" && Number.isNaN(timeSec(d.runGoalTime))) return ts("onb.time.bad");
       return null;
