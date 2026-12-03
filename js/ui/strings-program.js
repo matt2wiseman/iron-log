@@ -182,6 +182,11 @@ export const PROGRAM_STRINGS = {
   "offer.done": "Standard week from {date}.",
   "offer.classicDays": "Your classic week runs on 6 days. To change days or level, switch to the standard week first.",
   "plan.change.undone": "Undone.",
+  "prog.race": "Race in {n} weeks ({date}).",
+  "prog.race.week": "Race week: {date}.",
+  "prog.day.swap": "Swap",
+  "prog.day.swapped": "Swapped",
+  "move.notesMoved": "Notes moved too.",
 };
 
 export function tp(key, vars){

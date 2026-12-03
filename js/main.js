@@ -13,6 +13,7 @@ import { renderSettings, attachSettingsHandlers } from "./ui/settings.js";
 import { downloadExport, clearDataMessage, refreshSaveStatus } from "./ui/data-card.js";
 import { t } from "./ui/strings.js";
 import { snackbar, closeSheet } from "./ui/sheet.js";
+import { setupScreen } from "./ui/onboarding.js";
 
 function render(){
   const root = document.getElementById('app');
@@ -20,6 +21,8 @@ function render(){
     root.innerHTML = `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:#8B8F96;font-size:13px;text-transform:uppercase;letter-spacing:0.1em;">Loading...</div>`;
     return;
   }
+  // Onboarding and the upgrade screen are full screen, with no tab bar.
+  if(!STATE.bootError && setupScreen(root)) return;
   root.innerHTML = `
     <header class="hdr"><div class="wrap">
       <div class="row">${iconSpan('flame',20,ACCENT)}<h1 class="disp">Iron Log</h1></div>

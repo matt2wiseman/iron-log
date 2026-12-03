@@ -60,9 +60,10 @@ export function sessionLabel(program, key, template){
   return s?.label || String(key);
 }
 
-// Per weekday: titles and up to two chips of the standing week (a build week,
-// so a deload or test week doesn't hide why a move is blocked).
-export function weekView(programKey, { tier, templateSet, layout, data } = {}){
+// Per weekday: titles and up to two chips of the week (a build week by
+// default, so a deload week doesn't hide why a move is blocked; "X" for a
+// test week).
+export function weekView(programKey, { tier, templateSet, layout, weekType = "W", data } = {}){
   const D = G.defaultData();
   const p = (data || D).programs[programKey];
   const rules = (data || D).rules, library = (data || D).library;
@@ -71,7 +72,7 @@ export function weekView(programKey, { tier, templateSet, layout, data } = {}){
   const tpl = A.templateFor(p, tier, n, set);
   if(!tpl) return layout.map(() => ({ title: "", chips: [], tags: [] }));
   const days = A.resolveWeek(p, tier, tpl, layout, { odd: true });
-  const tagged = A.tagWeek(p, rules, library, tier, days, "W", { odd: true }, set ? { templateSet: set } : {});
+  const tagged = A.tagWeek(p, rules, library, tier, days, weekType, { odd: true }, set ? { templateSet: set } : {});
   return tagged.map(d => {
     const tags = [...new Set(d.flatMap(x => [...x.tags]))];
     const chips = G.dayFatigueChips(tags, { data });

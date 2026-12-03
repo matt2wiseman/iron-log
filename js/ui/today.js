@@ -4,7 +4,7 @@
 
 import * as G from "../gen/index.js";
 import { STATE, now, render, renderMain, activeState, activeProgram, engineProfile, dayPlan, weekPlan, position,
-         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks } from "../state.js";
+         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta } from "../state.js";
 import { DAY_ORDER } from "../engine/dates.js";
 import { parseTime, fmtPace } from "../engine/paces.js";
 import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
@@ -18,6 +18,8 @@ import { renderDayNotes, attachDayNotes } from "./day-notes.js";
 import { t } from "./strings.js";
 import { openSheet } from "./sheet.js";
 import { openSwapSheet } from "./swap-sheet.js";
+import { startCheck } from "./onboarding.js";
+import { ts } from "./strings-setup.js";
 
 const isOpen = key => STATE.open[key] !== false;
 const sec = (key, title, subtitle, bodyHtml) => section(key, title, subtitle, bodyHtml, isOpen(key));
@@ -89,12 +91,16 @@ function niceName(c){
   return (s && s.label) || c.sessionKey || c.id;
 }
 
-// Part B seam: the upgrade / onboarding screen clears meta.setupPending.
+// "Finish setting up" after "Not now, I'm training" on the upgrade screen
+// (ux §2): Continue opens the short flow; the X hides the card.
 function setupCard(){
-  if(!STATE.meta || !STATE.meta.setupPending) return "";
-  return `<div class="card sub setup-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
-    <div class="small lh">${esc(t("upg.card"))}</div>
-    <button class="btn btn-ghost" id="setup-continue" style="flex:0 0 auto;width:auto;padding:8px 14px">${esc(t("upg.card.action"))}</button></div>`;
+  const m = STATE.meta || {};
+  if(!m.setupPending || m.setupCardDismissed) return "";
+  return `<div class="card sub setup-card" style="display:flex;justify-content:space-between;align-items:center;gap:6px">
+    <div class="small lh">${esc(ts("upg.card"))}</div>
+    <div style="display:flex;align-items:center;flex:0 0 auto">
+      <button class="btn btn-ghost" id="setup-continue" style="flex:0 0 auto;width:auto;padding:8px 14px">${esc(ts("upg.card.action"))}</button>
+      <button class="iconbtn" id="setup-dismiss" aria-label="${esc(ts("upg.card.dismiss"))}">${ICONS.x}</button></div></div>`;
 }
 
 export function renderToday(){
@@ -220,7 +226,9 @@ export function attachTodayHandlers(){
     };
   });
   const setup = document.getElementById('setup-continue');
-  if(setup) setup.onclick = () => { STATE.tab = "program"; render(); };
+  if(setup) setup.onclick = () => startCheck();
+  const dismiss = document.getElementById('setup-dismiss');
+  if(dismiss) dismiss.onclick = () => { persistMeta({ ...STATE.meta, setupCardDismissed: true }); renderMain(); };
 
   document.querySelectorAll('[data-day]').forEach(b=>{
     b.onclick = () => { STATE.selectedDay = b.dataset.day; STATE.notesEditing = null; renderMain(); };

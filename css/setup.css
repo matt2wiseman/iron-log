@@ -52,3 +52,73 @@
 .swap-badge .swap-change { min-height: 44px; margin: -12px 0; padding: 0 6px; font-size: 12px; }
 .card-head-r { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
 .postponed-line { margin-top: 4px; }
+
+/* ---------- Onboarding and the upgrade screen (ux §2) ---------- */
+.onb { max-width: 480px; margin: 0 auto; padding: 0 16px 168px; min-height: 100vh; min-height: 100dvh; background: var(--bg); }
+.onb-hero { height: 40px; }
+.obar { display: flex; align-items: center; justify-content: space-between; height: 52px; margin: 0 -8px; }
+.obar .step { font-size: 13px; color: var(--muted2); font-weight: 500; }
+.progress { height: 4px; background: var(--sub); border-radius: 2px; overflow: hidden; margin: 2px 0 18px; }
+.progress i { display: block; height: 100%; background: var(--accent); border-radius: 2px; }
+.h-xl { font-family: 'Oswald', sans-serif; font-size: 28px; font-weight: 600; text-transform: uppercase; margin: 0 0 6px; line-height: 1.12; letter-spacing: 0.01em; color: var(--text); }
+.onb-sub { font-size: 13px; color: var(--muted2); line-height: 1.45; margin: 0 0 16px; }
+.onb-lead { font-size: 15px; color: var(--text2); line-height: 1.5; margin: 10px 0 12px; }
+.onb-help { display: block; font-size: 12.5px; color: var(--muted2); line-height: 1.45; margin: 6px 0 10px; }
+.onb-foot { font-size: 12px; color: var(--muted2); text-align: center; margin: 10px 0 0; line-height: 1.45; }
+.onb-err { display: block; font-size: 12.5px; color: var(--accent-text); line-height: 1.4; margin-top: 6px; }
+.onb-err:empty { display: none; }
+.onb-step-err { margin: 0 0 8px; text-align: center; }
+.onb-field { display: block; margin: 0 0 18px; }
+.onb-field > .lbl { display: block; margin-bottom: 6px; }
+.onb-field .inp { width: 100%; }
+.onb-body .opt { margin-bottom: 8px; min-height: 56px; cursor: pointer; }
+.onb-body .opt .nm { font-family: 'Oswald', sans-serif; font-size: 17px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em;
+  display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; color: var(--text); }
+.onb-body .opt .how { font-size: 13px; color: var(--text2); line-height: 1.4; margin-top: 3px; }
+.onb-body .opt .who { font-size: 12px; color: var(--muted2); margin-top: 4px; }
+.onb-body .opt .chip.good { background: var(--good); color: #121316; font-family: 'Inter', sans-serif; font-size: 10.5px; padding: 2px 8px; letter-spacing: 0.04em; }
+.onb-opts { background: var(--card); border-radius: 14px; padding: 14px 12px 4px; margin: -4px 0 12px; }
+.onb-list .opt { min-height: 48px; }
+.onb-list .opt .nm { font-family: 'Inter', sans-serif; font-size: 14px; text-transform: none; letter-spacing: 0; font-weight: 500; }
+.opt.dayopt { grid-template-columns: 20px 44px 1fr; align-items: center; min-height: 64px; }
+.dayopt .n { font-family: 'Oswald', sans-serif; font-size: 30px; font-weight: 600; line-height: 1; text-align: center; color: var(--text); }
+.suggest { border: 1px solid var(--good); border-radius: 16px; padding: 10px 14px; margin-bottom: 12px; background: rgba(127,176,105,.06); }
+.onb-footer { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; padding: 12px 16px calc(16px + env(safe-area-inset-bottom));
+  background: linear-gradient(to top, var(--bg) 80%, rgba(18,19,22,0)); }
+.onb-footer > * { max-width: 448px; margin-left: auto; margin-right: auto; }
+.onb-footer .btn { display: flex; width: 100%; }
+.onb-link { display: flex; justify-content: center; width: 100%; min-height: 44px; font-size: 13px; color: var(--muted2); }
+.onb-days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; margin: 4px 0 14px; }
+.onb-day { min-height: 44px; border-radius: 12px; border: 1px solid #3A3E45; background: transparent; color: var(--text2); font: 600 15px 'Inter', sans-serif; cursor: pointer; padding: 0; }
+.onb-day.on { background: var(--accent); border-color: var(--accent); color: #121316; }
+.onb-preview { margin-top: 4px; color: var(--text2); }
+.onb-pills { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 14px; }
+.onb-pill { min-width: 52px; min-height: 44px; padding: 0 12px; border-radius: 999px; border: 1px solid #3A3E45; background: transparent; color: var(--text2);
+  font: 600 15px 'Inter', sans-serif; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+.onb-pill.on { background: var(--text); color: #121316; border-color: var(--text); }
+.onb-pill-chip { font-size: 10px; text-transform: uppercase; letter-spacing: 0.04em; color: var(--good); }
+.onb-pill.on .onb-pill-chip { color: #3d6b2a; }
+.onb-shape { display: flex; gap: 3px; margin: 4px 0 6px; }
+.onb-shape .wk { flex: 1; height: 26px; border-radius: 5px; background: var(--sub); display: grid; place-items: center; font: 600 11px 'Inter', sans-serif; color: #121316; }
+.onb-shape .wk.deload { background: #4F7BAE; color: #E8F0F8; }
+.onb-shape .wk.test { background: var(--good); }
+.onb-shape .wk.taper { background: #8FB8E8; }
+.onb-gear { margin: 6px 0 12px; }
+.onb-gear .check-row { display: flex; align-items: center; gap: 10px; min-height: 44px; font-size: 14px; color: var(--text2); }
+.onb-gear .check-row input { width: 20px; height: 20px; accent-color: var(--accent); }
+.onb-max { background: var(--card); border-radius: 14px; padding: 10px 12px; margin-bottom: 8px; }
+.onb-max-h { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.onb-max-h .nm { font-weight: 600; font-size: 15px; color: var(--text); min-width: 0; }
+.onb-max-h .fchip { flex-shrink: 0; min-width: 0; }
+.onb-max-in { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.onb-max-in .inp { flex: 1; min-width: 0; }
+.onb-max-in .seg { flex: 0 0 120px; }
+.onb-max-in .x { color: var(--muted2); }
+.onb-max .linkbtn { min-height: 36px; padding: 0; font-size: 12px; }
+.onb-max.unknown .onb-help { margin-bottom: 2px; }
+.onb-summary .small { padding: 3px 0; color: var(--text); }
+.onb-weekrow { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 7px 0; font-size: 13px; color: var(--text2); border-bottom: 1px solid var(--sub); }
+.onb-weekrow:last-child { border-bottom: 0; }
+.onb-weekrow .d { color: var(--muted2); font-weight: 600; }
+.onb-weekrow.today .d { color: var(--accent-text); }
+.setup-card .iconbtn { color: var(--muted2); }
