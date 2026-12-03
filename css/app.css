@@ -109,6 +109,7 @@ input[type=number] { -moz-appearance: textfield; }
 .btn-copy-sm svg { width: 13px; height: 13px; }
 .btn-copy-sm.copied { background: #7FB069; color: #121316; border-color: #7FB069; }
 .btn-copy-sm:disabled { opacity: 0.4; cursor: default; }
+#copy-workout-btn { min-height: 44px; padding: 0 20px; font-size: 13px; }
 
 .linkbtn { background: none; border: none; color: #8B8F96; font-size: 11px;
   text-decoration: underline; cursor: pointer; font-family: 'Inter', sans-serif; padding: 4px; }

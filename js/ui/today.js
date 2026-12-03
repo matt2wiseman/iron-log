@@ -1,19 +1,22 @@
 // Today tab: the selected day's sessions, accessories, runs and WOD.
 
-import { STATE, now, render, renderMain, activeProgram, cyclePos, daySessions, dayAccs, dayCond,
+import { STATE, now, render, renderMain, activeProgram, cyclePos, daySessions, dayAccs, dayCond, paces,
          book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks } from "../state.js";
 import { DAY_ORDER, KIND_LABEL, dayConfig } from "../engine/data.js";
 import { isThisTrainingWeek } from "../engine/dates.js";
 import { testLabel } from "../engine/sessions.js";
 import { parseTime, fmtPace } from "../engine/paces.js";
-import { buildDayCopyText } from "../engine/copytext.js";
+import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
+import { recommendedWeight } from "../engine/loads.js";
 import * as LB from "../engine/logbook.js";
 import { ACCENT, GOOD, ICONS, esc, iconSpan, section } from "./html.js";
-import { CARDS, strengthCard, accessoryCard, runCard, skillCard, conditioningCard } from "./cards.js";
+import { CARDS, strengthCard, accessoryCard, runCard, skillCard, conditioningCard, lastEntryFor } from "./cards.js";
 import { wodUi, wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
 import { wireNumFields, rawSetRows, showFormErrors, copyToClipboard } from "./components.js";
 import { readSets, parseDecimal } from "../engine/inputs.js";
 import { renderDayNotes, attachDayNotes } from "./day-notes.js";
+import { t } from "./strings.js";
+import { openSheet } from "./sheet.js";
 
 const sec = (key, title, subtitle, bodyHtml) => section(key, title, subtitle, bodyHtml, STATE.open[key]);
 
@@ -116,12 +119,11 @@ export function renderToday(){
   html += sec("wod", "WOD", wodSub,
     (saved && !wodUi(day).editing) ? savedWodCard(day, saved) : wodEditor(day, saved));
 
-  // ----- Copy workout button (always present): plain text for any app -----
-  const copyText = buildDayCopyText(day, STATE.logs, STATE.journal, STATE.dayWods[day], { now: now() });
+  // ----- Copy workout / Copy plan (always available): plain text for any app -----
+  const label = dayHasLogged(day, STATE.logs, STATE.dayWods[day], now()) ? t("copy.workout") : t("copy.plan");
   html += `<div style="margin-top:24px;display:flex;flex-direction:column;align-items:center;gap:6px">
-    <button class="btn-copy-sm" id="copy-workout-btn" ${copyText?'':'disabled'}>
-      ${ICONS.copy}<span id="copy-workout-label">Copy workout</span></button>
-    ${copyText ? '' : `<div class="xsmall muted">Log something to enable</div>`}
+    <button class="btn-copy-sm" id="copy-workout-btn">
+      ${ICONS.copy}<span id="copy-workout-label">${esc(label)}</span></button>
   </div>`;
 
   return html;
@@ -272,15 +274,74 @@ export function attachTodayHandlers(){
   attachWodHandlers();
 
   const copyBtn = document.getElementById('copy-workout-btn');
-  if(copyBtn && !copyBtn.disabled){
+  if(copyBtn){
+    const labelEl = document.getElementById('copy-workout-label');
     copyBtn.onclick = async () => {
-      const text = buildDayCopyText(STATE.selectedDay, STATE.logs, STATE.journal, STATE.dayWods[STATE.selectedDay], { now: now() });
-      if(!text) return;
+      const text = dayCopyText(STATE.selectedDay);
       if(await copyToClipboard(text)){
+        // Show "Copied" briefly, then put the label back - no re-render, so
+        // nothing typed into the cards is lost.
+        const before = labelEl.textContent;
         copyBtn.classList.add('copied');
-        document.getElementById('copy-workout-label').textContent = "Copied";
-        setTimeout(()=>{ renderMain(); }, 1600);
+        copyBtn.querySelector('svg').outerHTML = ICONS.check;
+        labelEl.textContent = t("copy.done");
+        clearTimeout(copyBtn._t);
+        copyBtn._t = setTimeout(() => {
+          copyBtn.classList.remove('copied');
+          copyBtn.querySelector('svg').outerHTML = ICONS.copy;
+          labelEl.textContent = before;
+        }, 1600);
+      } else {
+        openSheet({ title: labelEl.textContent,
+          body: `<p class="small lh" style="margin:0 0 10px">${esc(t("copy.fail"))}</p><textarea class="sheet-text" readonly>${esc(text)}</textarea>`,
+          actions: [{ label: t("common.done"), kind: "ghost" }] });
       }
     };
   }
+}
+
+// ---------- Copy text ----------
+// "Lower A", "Long Barbell Cycling", "Front Squat + Bench Press", or "Rest".
+function dayTitle(cfg, sessions, strengthEx){
+  if(cfg.label) return cfg.label;
+  if(!sessions.length && !strengthEx.length) return cfg.focus || "Rest";
+  if(cfg.focus) return cfg.focus;
+  return sessions.map(s => s.type === "run" && s.isTest ? "10k Time Trial" : s.name).join(" + ");
+}
+
+// "Hybrid Athlete - Week 4 of 6", with "(test week)" in a test week.
+function dayContext(prog, sessions){
+  const pos = prog.syncedTesting ? cyclePos(prog, null) : (sessions.length === 1 ? sessions[0] : null);
+  if(!pos || !pos.weekInBlock) return prog.name;
+  const test = prog.syncedTesting ? pos.testWeek : sessions.some(s => s.isTest);
+  return `${prog.name} - Week ${pos.weekInBlock} of ${pos.totalWeeks}${test ? " (test week)" : ""}`;
+}
+
+export function dayCopyText(day){
+  const prog = activeProgram();
+  const cfg = dayConfig(prog, day);
+  const sessions = daySessions(day);
+  const lifts = sessions.filter(s => s.type !== "run");
+  const runs = sessions.filter(s => s.type === "run");
+  const cond = dayCond(day);
+  const strengthEx = [ ...lifts, ...dayAccs(day), ...(cond ? [cond] : []) ];
+  // Planned work in the order Today shows it, with the weight the cards suggest.
+  const plan = [...strengthEx, ...runs].map(ex => {
+    if(ex.type === "strength") return { ...ex, kg: recommendedWeight(ex, STATE.oneRMs, STATE.logs) };
+    if(ex.type === "accessory" && !ex.bodyweight){
+      const last = lastEntryFor(ex);
+      const w = last && last.setDetails && last.setDetails[0] ? last.setDetails[0].weight : null;
+      return { ...ex, kg: w };
+    }
+    return ex;
+  });
+  const rest = !sessions.length && !strengthEx.length && cfg.kind !== "open";
+  return buildDayCopyText(day, STATE.logs, STATE.journal, STATE.dayWods[day], {
+    now: now(), plan, paces: paces(),
+    title: dayTitle(cfg, sessions, strengthEx),
+    context: dayContext(prog, sessions),
+    notes: STATE.dayNotes[day] || "",
+    notesHeader: t("notes.copyHeader"),
+    emptyText: rest ? t("rest.body") : "",
+  });
 }

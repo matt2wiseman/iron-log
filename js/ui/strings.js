@@ -36,6 +36,7 @@ export const STRINGS = {
   "copy.plan": "Copy plan",
   "copy.done": "Copied",
   "copy.fail": "Couldn't copy. Long-press the text below to copy it instead.",
+  "rest.body": "Rest day. Recover, eat, sleep.",
 
   // §8.7 Day notes
   "notes.title": "Warm-up & rehab",
