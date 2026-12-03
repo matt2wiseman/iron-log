@@ -161,7 +161,7 @@ export const PROGRAM_STRINGS = {
   "plan.block.title": "Make blocks {n} weeks?",
   "plan.block.noDeload": "You stay on week {w}. Test moves to week {n}.",
   "plan.block.inTest": "This is your test week, so this block finishes as planned.",
-  "plan.block.next": "Next block: {shape}.",
+  "plan.block.next": "Your next block is {shape}.",
   "plan.block.staggered": "Each lift's block becomes {n} weeks. A lift already past week {last} tests next week.",
   "plan.block.done": "Blocks are {n} weeks from {date}.",
   "plan.block.range": "Blocks can be {min}-{max} weeks.",

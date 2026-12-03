@@ -84,7 +84,7 @@ test("block length preview: from next Monday, test week, already past", () => {
   assert.match(lines(a), /Stays the same\nEverything you've logged/);
   const b = M.blockLengthPreview({ program: p, tier: "intermediate", pos: { ...mid, weekIndex: 4 }, thisWeek: "2026-11-30", n: 4 });
   assert.match(lines(b), /You're already on week 5, so next week becomes your test week\./);
-  assert.match(lines(b), /From your next block\nNext block: /);
+  assert.match(lines(b), /From your next block\nYour next block is /);
   const c = M.blockLengthPreview({ program: p, tier: "intermediate", pos: { ...mid, weekIndex: 5, weekType: "X" }, thisWeek: "2026-11-30", n: 8 });
   assert.match(lines(c), /This is your test week, so this block finishes as planned\./);
   for(const pv of [a, b, c]) assert.doesNotMatch(lines(pv), /undefined|NaN|\{/);

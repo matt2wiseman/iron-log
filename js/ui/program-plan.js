@@ -271,7 +271,7 @@ function levelSheet(ctx, field){
       if(days && !s2.n) return null;
       const eff = effOf(s2.level);
       const resets = ctx.custom || previewChange({ type: "tier", [field]: s2.level }).resetsLayout || days;
-      return M.levelPreview({ program: ctx.program, cur: { tier: ctx.s.tier, blockWeeks: ctx.s.blockWeeks }, field, level: s2.level, pos: ctx.pos, thisWeek: thisWeekId(),
+      return M.levelPreview({ program: ctx.program, cur: { tier: s.tier || ctx.s.tier, blockWeeks: s.blockWeeks || ctx.s.blockWeeks }, field, level: s2.level, pos: ctx.pos, thisWeek: thisWeekId(),
         opt: s2.opt, resetsLayout: resets, effTier: field === "tier" ? null : eff, daysLine: days ? tp("plan.days.done", { n: s2.n, date: M.fmtDateKey(nextMonday) }) : null });
     },
     apply: (s2, pv) => {
