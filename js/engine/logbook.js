@@ -175,16 +175,22 @@ export function updateWodLog(book, logId, w, ctx){
 // ---------- Which log belongs to a card ----------
 // A log is "this card's entry" when it was logged against the same slot for
 // the same planned date. Old logs (no planDate) match on the weekday they
-// were logged under, within the same training week.
+// were logged under, within the same training week. A session moved to
+// another day after logging keeps its log: a slot is planned once a week, so
+// the same slot logged earlier in the card's week is this card's entry.
 export function logForCard(logs, card, { weekOf = weekIdAt } = {}){
   const ids = new Set([card.slotId, card.slotId.replace(/:test$/, ""), `${card.slotId.replace(/:test$/, "")}:test`]);
-  let legacy = null;
+  let legacy = null, moved = null;
   for(const l of logs){
     if(!ids.has(l.exerciseId)) continue;
-    if(l.planDate){ if(l.planDate === card.planDate) return l; continue; }
+    if(l.planDate){
+      if(l.planDate === card.planDate) return l;
+      if(!moved && weekOf && l.exerciseId === card.slotId && card.weekId && weekOf(l.planDate) === card.weekId) moved = l;
+      continue;
+    }
     if(!legacy && weekOf && l.day === card.day && weekOf(l.date) === card.weekId) legacy = l;
   }
-  return legacy;
+  return moved || legacy;
 }
 
 // The most recent earlier log of the same exercise (any program), for "Last time".
