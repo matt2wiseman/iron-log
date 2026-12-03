@@ -58,6 +58,8 @@ export const STRINGS = {
   "card.tank.explain": "Reps left in the tank: how many more clean reps you could have done. 2 in the tank means stop when you could do 2 more.",
   "card.lastTime.first": "First time logging {exercise} in Iron Log.",
   "card.lastTime": "Last time",
+  "card.stillToDo": "Still to do this week",
+  "card.stillToDo.from": "Postponed from {weekday}.",
   "card.needsBodyweight": "Add your bodyweight in Settings to get an added load. Until then, bodyweight reps: add 2.5kg once every set has 2+ reps left.",
   "lifts.needsBodyweight": "Added weight. Add your bodyweight in Settings to load this lift.",
   "card.logged": "Logged {date}{edited} - adjust below to correct it",

@@ -145,6 +145,14 @@ export function renderToday(){
     });
   }
 
+  // ----- Tests postponed earlier this week (ux §4.4) -----
+  const todo = stillToDoCards(day);
+  if(todo.length){
+    const done = todo.filter(c => loggedFor(c)).length;
+    html += sec("s:stillToDo", esc(t("card.stillToDo")), esc(t("today.logged", { done, total: todo.length })),
+      todo.map(c => `<div class="xsmall muted still-from" style="margin:0 0 6px">${esc(t("card.stillToDo.from", { weekday: DAY_ORDER[G.weekdayOf(c.fromDate)] }))}</div>${partCard(c, goal)}`).join(''));
+  }
+
   // ----- WOD section -----
   const date = day.date;
   const saved = STATE.dayWods[date];
@@ -159,6 +167,17 @@ export function renderToday(){
       ${ICONS.copy}<span id="copy-workout-label">${esc(label)}</span></button>
   </div>`;
   return html;
+}
+
+// Test cards postponed on an earlier day this week, shown on this day.
+function stillToDoCards(day){
+  let list = [];
+  try{ list = G.stillToDo(activeState(), engineProfile(), null, STATE.logs, day.date); }catch{ list = []; }
+  return list.map(item => {
+    const from = dayPlan(item.fromDate);
+    const card = cardFor({ ...from, date: day.date, weekId: day.weekId }, { sessionKey: item.sessionKey }, item.part);
+    return { ...card, stillToDo: true, fromDate: item.fromDate };
+  });
 }
 
 // The next training day after a rest day, within the next 7 days.

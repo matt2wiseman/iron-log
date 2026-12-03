@@ -95,7 +95,8 @@ function actions(already, logClass, logLabel, updClass){
 }
 
 // Lift and accessory cards can be swapped until they're logged (ux §4.1).
-const swappable = card => (card.kind === "lift" || card.kind === "accessory") && !!card.exercise;
+// A test moved to "Still to do this week" is logged as planned, not swapped.
+const swappable = card => (card.kind === "lift" || card.kind === "accessory") && !!card.exercise && !card.stillToDo;
 
 function header(card, extra = ''){
   const rx = card.rx;

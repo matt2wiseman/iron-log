@@ -199,6 +199,35 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   return out;
 }
 
+// Tests postponed on Today (ux §4.4): "Still to do this week". For each
+// "postpone the test" record made on an earlier day of `date`'s week, the
+// original test part as it was planned that day (with that day's today-only
+// swaps for the slot left out, so it tests the original). A test logged on
+// another day of the week drops out; one logged on `date` stays, so its card
+// shows as logged. Returns [{ fromDate, sessionKey, entryKey, label, part, swapId }].
+export function stillToDo(state, profile, data, logs = [], date, opts = {}) {
+  const D = dataOf(data);
+  const dateKey = planDateKey(date);
+  const weekId = weekIdAt(dateKey);
+  const all = upgradeSwapKeys(opts.swaps || activeSwaps(state), state.program, { data });
+  const postponed = all.filter((sw) => sw.testMode === "postpone" && sw.scope === "today" && sw.date && sw.date < dateKey && weekIdAt(sw.date) === weekId);
+  const out = [];
+  for (const pp of postponed) {
+    const sameSlot = (sw) => sw.scope === "today" && sw.date === pp.date && sw.key === pp.key && (!pp.sessionKey || !sw.sessionKey || sw.sessionKey === pp.sessionKey);
+    const day = sessionsForDate(state, profile, data, logs, pp.date, { ...opts, swaps: all.filter((sw) => !sameSlot(sw)) });
+    for (const x of day.sessions) {
+      if (pp.sessionKey && x.sessionKey !== pp.sessionKey) continue;
+      const def = D.programs[state.program]?.sessions[x.sessionKey] || D.programs[state.program]?.sessions[String(x.sessionKey).replace(/~\d+$/, "")];
+      const part = x.parts.find((p) => { const raw = p.isTest && p.kind === "lift" && def?.parts.find((q) => q.id === p.partId); return raw && swapKey(raw, "program") === pp.key; });
+      if (!part) continue;
+      const done = logs.some((l) => l && l.isTest && l.programKey === state.program && (l.lift === part.lift || l.slot === part.lift)
+        && weekIdAt(dateKeyOf(l.planDate || l.date)) === weekId && dateKeyOf(l.planDate || l.date) !== dateKey);
+      if (!done && !out.some((o) => o.part.slotId === part.slotId)) out.push({ fromDate: pp.date, sessionKey: x.sessionKey, entryKey: x.entryKey, label: x.label, part, swapId: pp.id });
+    }
+  }
+  return out;
+}
+
 // unitOptions(exercise) (UX): log units from LIB repUnit; ergs default to calories.
 export function unitOptions(exerciseId, { data } = {}) {
   if (exerciseId === "run") return { options: ["m", "s"], default: "m" };
