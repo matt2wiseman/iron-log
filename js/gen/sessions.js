@@ -84,8 +84,9 @@ function liftExercise(program, part, bi) {
   return bi.block?.exercise ?? program.lifts?.[part.lift]?.exercise ?? (bi.skillKey ? program.skillBlocks?.[bi.skillKey]?.exercise : null) ?? null;
 }
 
-// Models whose maxes change on tests only (§f).
-function tmCtxFor(program) {
+// Models whose maxes change on tests only (§f). Exported so screens that
+// list maxes fold them exactly as sessionsForDate does.
+export function tmCtxFor(program) {
   const byEx = {};
   for (const b of Object.values(program.blocks || {})) if (b.exercise && (b.model === "percent" || b.model === "addedLoad")) byEx[b.exercise] = { testsOnly: true };
   for (const [k, l] of Object.entries(program.lifts || {})) if (l.exercise && l.bodyHalf && !byEx[l.exercise]) byEx[l.exercise] = { half: l.bodyHalf };
@@ -183,7 +184,9 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
         ...(swapped ? { swapped } : {}), isTest: !!rx.isTest, prescription: rx });
     }
     if (!parts.length) return;
-    out.sessions.push({ sessionKey: x.session, entryKey: x.key, visit: visitIdx + 1, label: session.label || x.session, kind: session.kind || null,
+    // boutVisit: the template's visit (1 = AM / first, 2 = PM), from the entry's origin "day:visit".
+    const boutVisit = Number(/^\d+:(\d+)$/.exec(String(x.origin || ""))?.[1]) || 1;
+    out.sessions.push({ sessionKey: x.session, entryKey: x.key, visit: visitIdx + 1, boutVisit, label: session.label || x.session, kind: session.kind || null,
       testSession, tags: [...(x.tags || [])], parts });
   });
   out.rest = out.sessions.length === 0;

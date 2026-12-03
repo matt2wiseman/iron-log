@@ -66,14 +66,20 @@ export function updateTrainingMax(tm, item, ctx = {}) {
 }
 
 const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+// Full timestamp of a fold item, when it has one: an event's `at`, or a log
+// stored with an ISO date (not a bare "YYYY-MM-DD").
+const stampOf = (raw) => (typeof raw === "string" && raw.length > 10 && !isNaN(new Date(raw)) ? new Date(raw).toISOString() : null);
+// Same calendar day: by timestamp when both items have one (a max typed in
+// after that day's test wins), otherwise in input order (seeds first).
+const byDateThenTime = (a, b) => byDate(a, b) || (a.ts && b.ts ? (a.ts < b.ts ? -1 : a.ts > b.ts ? 1 : 0) : 0);
 
 // Fold for one exercise. seeds: tmSet events ({ kg, at|date, id }); logs: that
 // exercise's logs. Returns { tm, estimate, source, updatedAt, trail }.
 export function trainingMaxFold(exercise, seeds, logs, ctx = {}) {
   const items = [
-    ...seeds.map((e) => ({ ...e, kind: "seed", date: dateKeyOf(e.date ?? e.at) })),
-    ...logs.filter((l) => l.exercise === exercise).map((l) => ({ ...l, kind: "log", date: dateKeyOf(l.date) })),
-  ].sort(byDate);
+    ...seeds.map((e) => ({ ...e, kind: "seed", date: dateKeyOf(e.date ?? e.at), ts: stampOf(e.at ?? e.date) })),
+    ...logs.filter((l) => l.exercise === exercise).map((l) => ({ ...l, kind: "log", date: dateKeyOf(l.date), ts: stampOf(l.date) })),
+  ].sort(byDateThenTime);
   let tm = null, estimate = false, source = null, updatedAt = null;
   const trail = [];
   for (const it of items) {

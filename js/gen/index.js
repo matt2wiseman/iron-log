@@ -13,7 +13,7 @@ export { paces, vdotFrom, raceTime, latestTimeTrial, fillPaceTokens } from "./pa
 export { trainingMaxes, updateTrainingMax, trainingMaxFold, personalRecords } from "./tm.js";
 export { resolveSwap, resolveSwapEstimate, swapCandidates, blockEndReview, activeSwaps, findSwap, swapKey, hasEquipment } from "./swaps.js";
 export { prescribeLift, prescribeAccessory, prescribeConditioning, prescribeRun, prescribeSkill, nextLoad, liftText } from "./prescribe.js";
-export { sessionsForDate, planText, unitOptions, testWeekPlan, WEEK_LABEL } from "./sessions.js";
+export { sessionsForDate, planText, unitOptions, testWeekPlan, tmCtxFor, WEEK_LABEL } from "./sessions.js";
 export { defaultProfile, defaultProgramSettings, newProgramState, suggestLevel, startingMax, estimateEvent, templateOffer, dismissOffer,
   acceptTemplateOffer, previewPlanChange, applyPlanChange, saveLayout, resetLayout, dayNoteFor } from "./profile.js";
 export { migrate, isMigrated, ARCHIVE_KEY } from "./migrate.js";

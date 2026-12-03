@@ -1,4 +1,5 @@
 // Running paces from VDOT (engine.md §d.7, D15). All paces in s/km.
+import { dateKeyOf } from "./dates.js";
 const pad = (n) => String(n).padStart(2, "0");
 
 export const VDOT_MIN = 20, VDOT_MAX = 85, VDOT_ESTIMATED_BELOW = 30;
@@ -40,7 +41,7 @@ export function latestTimeTrial(logs = [], beforeDate = null) {
   let best = null;
   for (const l of logs) {
     if (l?.type !== "run" || !(l.isTest || l.race || l.testProtocol === "timeTrial")) continue;
-    if (beforeDate && l.date > beforeDate) continue;
+    if (beforeDate && dateKeyOf(l.date) > dateKeyOf(beforeDate)) continue;
     if (!validRun(l)) continue;
     if (!best || l.date >= best.date) best = { ...runOf(l), date: l.date, id: l.id };
   }
