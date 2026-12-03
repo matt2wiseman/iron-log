@@ -2,6 +2,16 @@
 
 Status: v1, single source of truth for the program generator. Data lives in `docs/spec/program-data/*.json`; `docs/spec/validate-program-data.mjs` checks it; `docs/spec/engine-vectors.json` holds test vectors from a reference implementation. Where this file and a research doc disagree, this file wins.
 
+## Amendments (2026-12-03)
+
+The app now stores these shapes (see `js/store.js`, which validates and repairs them). They override the rest of this file, and the engine follows them:
+
+- **A1. Day notes** live in their own store key, `ironlog:dayNotes`, keyed by weekday name (`"Monday"` ... `"Sunday"`, max 1000 characters each). They are not `profile.dayNotes` indexed 0-6. Migration (§i row 16) leaves `dayNotes` as stored, `{}` for old data. The plain-text plan export reads the note by weekday name.
+- **A2. Run goal** is `profile.runGoal = { distanceM: 5000 | 10000 | 21097.5, timeSec }`, one per person, or `null` for the program's default goal. It is not `programs[*].run.goal`. Migration (§i row 4) writes `settings.run10k` there as `{ distanceM: 10000, timeSec }`. The `runGoal` timeline event still dates dose changes.
+- **A3. Equipment**: a missing or `null` `profile.equipment` means a full gym, and `[]` means no equipment (bodyweight only). §a.1 said `[]` meant everything. Migration writes `null`.
+
+`engine-vectors.json -> migration` predates A1-A3. Its tests apply these three changes to the expected output.
+
 Conventions used below:
 
 - Tiers, in order: `beginner` (0), `intermediate` (1), `advanced` (2), `elite` (3). `tierIndex(t)` is that number.
