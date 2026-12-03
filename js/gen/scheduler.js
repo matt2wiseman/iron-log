@@ -2,6 +2,7 @@
 // validation and fatigue chips. Pure; program data comes from `data`.
 import * as A from "./adjacency.js";
 import { dataOf } from "./context.js";
+import { describeDays } from "./guidance.js";
 import { WEEKDAYS, memo } from "./util.js";
 
 const layoutCache = new Map();
@@ -155,7 +156,7 @@ export function validDayCounts(programKey, tier, { data } = {}) {
   const options = [], unavailable = [];
   for (let n = 2; n <= 7; n++) {
     const id = t.templates?.[n];
-    if (id && n >= (lim.min ?? 2) && n <= (lim.max ?? 7)) options.push({ n, templateId: id, description: p.templates[id]?.label || p.templates[id]?.name || `${n} days`, recommended: n === lim.recommended });
+    if (id && n >= (lim.min ?? 2) && n <= (lim.max ?? 7)) options.push({ n, templateId: id, description: describeDays(programKey, tier, n, { data }) || `${n} days`, recommended: n === lim.recommended });
     else unavailable.push({ n, reason: n < (lim.min ?? 2) ? `At least ${lim.min} days at this level` : `At most ${lim.max} days at this level` });
   }
   return { options, unavailable };

@@ -323,7 +323,7 @@ function daysSheet(ctx){
   const sheet = openPlanSheet({ title: tp("plan.pick.days"), st, anchor: "#prog-week",
     body: s2 => {
       let h = `<div class="prog-counts" role="radiogroup" aria-label="${esc(tp("plan.pick.days"))}">${counts.options.map(o =>
-        optRow("data-count", o.n, s2.n === o.n, `${o.n} days`, "", o.recommended ? ` <span class="chip good">${esc(tp("onb.days.chip"))}</span>` : "")).join("")}</div>`;
+        optRow("data-count", o.n, s2.n === o.n, `${o.n} days`, o.description.replace(/^\d+ days?: /, ""), o.recommended ? ` <span class="chip good">${esc(tp("onb.days.chip"))}</span>` : "")).join("")}</div>`;
       if(counts.unavailable.length) h += `<p class="xs muted2 lh">${esc(tp("onb.days.unavailable", { list: counts.unavailable.map(u => `${u.n} days (${u.reason.toLowerCase()})`).join(", ") }))}</p>`;
       const k = s2.days.length;
       h += `<div class="lbl prog-which">${esc(tp("plan.pick.which"))} · ${esc(tp("onb.which.count", { n: s2.n, k }))}</div>
