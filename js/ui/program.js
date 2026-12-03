@@ -75,7 +75,7 @@ export function renderProgram(){
 function renderProgramPicker(){
   const prog = activeProgram();
   const total = blockWeekCount();
-  let html = `<div style="margin-top:28px;border-top:1px solid #26292E;padding-top:20px">
+  let html = `<div id="plan-settings" style="margin-top:28px;border-top:1px solid #26292E;padding-top:20px;scroll-margin-top:12px">
     <div class="disp" style="font-size:17px;text-transform:uppercase;font-weight:600;margin-bottom:4px">Choose a Program</div>
     <p class="xsmall muted" style="margin-bottom:12px">Switching keeps every 1RM and all logged history - only the weekly layout changes. Each program remembers where its blocks were up to.</p>`;
 

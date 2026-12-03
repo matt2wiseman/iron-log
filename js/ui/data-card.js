@@ -14,15 +14,22 @@ const VISIBLE_DAILY = 4;
 let showAllDaily = false;
 let dataMessage = null;   // { text, bad } shown under the buttons until the next render of another tab
 
-export function renderDataGroup(){
+function saveStatus(){
   const failing = store.saveFailing;
   const saved = store.lastSavedAt;
+  return `<i style="background:${failing ? "var(--warn)" : "var(--good)"}"></i>
+      <span class="${failing ? "warnc" : ""}">${esc(failing ? t("set.data.bad") : t("set.data.ok", { relative: saved ? relTime(saved, now()) : "just now" }))}</span>`;
+}
+// Update the status line in place (no re-render, so nothing typed is lost).
+export function refreshSaveStatus(){
+  const el = document.getElementById("save-status");
+  if(el) el.innerHTML = saveStatus();
+}
+
+export function renderDataGroup(){
   const repairs = store.repairs || [];
   return `<div class="card data-card" id="data-card">
-    <div class="stat" role="status">
-      <i style="background:${failing ? "var(--warn)" : "var(--good)"}"></i>
-      <span class="${failing ? "warnc" : ""}">${esc(failing ? t("set.data.bad") : t("set.data.ok", { relative: saved ? relTime(saved, now()) : "just now" }))}</span>
-    </div>
+    <div class="stat" id="save-status" role="status">${saveStatus()}</div>
     ${repairs.length ? `<div class="small warnc lh" style="margin-top:10px">${esc(t("set.data.repaired", { n: repairs.length }))}</div>` : ""}
     <div class="btn-pair" style="margin-top:12px">
       <button class="btn btn-ghost" id="export-btn">${ICONS.download}<span>${esc(t("set.data.download"))}</span></button>

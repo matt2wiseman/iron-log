@@ -1,13 +1,14 @@
 // Lifts tab: running paces, current maxes, accessory estimates and PRs.
 
-import { STATE, renderMain, activeProgram, paces, saveSettings, persistOneRMs } from "../state.js";
+import { STATE, renderMain, activeProgram, paces, saveSettings, persistOneRMs, runGoal, goal10kSec } from "../state.js";
 import { BLOCKS, LIFT_LABELS, LIFT_GROUPS } from "../engine/data.js";
 import { accessoryMaxKeys, accessoryLabel } from "../engine/loads.js";
 import { fmtTime, fmtPace, paceText, parseTime } from "../engine/paces.js";
 import { ACCENT, GOOD, esc, fmtDate, iconSpan } from "./html.js";
 import { wireNumFields } from "./components.js";
 import { checkOneRM } from "../engine/inputs.js";
-import { renderDataCard, attachDataCard } from "./data-card.js";
+import { t } from "./strings.js";
+import { goalDistanceLabel, openSettingsRow } from "./settings.js";
 
 // The last rejected max, shown under that lift until the next edit.
 let liftError = null;
@@ -25,17 +26,23 @@ function renderRunning(){
   const hasRuns = Object.values(prog.lifts || {}).some(l => (BLOCKS[l.block]||{}).type === "run");
   if(!hasRuns && !STATE.run10k) return '';
   const p = paces();
-  const goal = prog.goal10k || 2700;
+  // The pace code still works from a 10k; a 5k or half goal is converted.
+  const goal = goal10kSec();
+  const g = runGoal();
   return `<div style="margin-bottom:20px">
     <div class="xsmall muted" style="text-transform:uppercase;margin-bottom:8px">Running</div>
     <div class="card">
       <div class="grid2">
         <div><div class="lbl">Current 10k</div>
           <input type="text" inputmode="numeric" id="run10k-input" class="tab-num" value="${esc(STATE.run10k ? fmtTime(STATE.run10k) : '')}" placeholder="e.g. 49:30" style="font-size:18px;font-weight:600;color:${ACCENT}"/></div>
-        <div><div class="lbl">Goal</div><div class="disp tab-num" style="font-size:22px;font-weight:600;margin-top:4px">${fmtTime(goal)}</div>
-          <div class="xsmall muted">${fmtPace(goal/10)}</div></div>
+        <div><div class="lbl">Goal</div><div class="disp tab-num" style="font-size:22px;font-weight:600;margin-top:4px">${fmtTime(g.timeSec)}</div>
+          <div class="xsmall muted">${fmtPace(g.timeSec/(g.distanceM/1000))}</div></div>
       </div>
-      ${p ? `<div class="xsmall muted" style="margin-top:10px;line-height:1.6">Training paces: Easy ${paceText("E",p)} &middot; Tempo ${paceText("T",p)} &middot; Interval ${paceText("I",p)}${STATE.run10k > goal ? `<br>${fmtTime(STATE.run10k - goal)} to go.` : `<br>Goal reached - set a new one in chat.`}</div>`
+      <div class="goal-line">
+        <span class="small tab-num">${esc(t("lifts.goal", { distance: goalDistanceLabel(g.distanceM), time: fmtTime(g.timeSec) }))}</span>
+        <button class="linkbtn" id="run-goal-edit">${esc(t("common.edit"))}</button>
+      </div>
+      ${p ? `<div class="xsmall muted" style="margin-top:10px;line-height:1.6">Training paces: Easy ${paceText("E",p)} &middot; Tempo ${paceText("T",p)} &middot; Interval ${paceText("I",p)}${STATE.run10k > goal ? `<br>${fmtTime(STATE.run10k - goal)} to go${g.distanceM !== 10000 ? " (as a 10k)" : ""}.` : `<br>Goal reached.`}</div>`
           : `<div class="xsmall accent" style="margin-top:10px">Enter a recent 10k time (a 5k time x 2.1 works as an estimate) to set your paces.</div>`}
       <div class="xsmall muted" style="margin-top:6px">Updates automatically when you log a 10k time trial.</div>
       <div class="xsmall accent" id="run10k-error" style="margin-top:4px"></div>
@@ -101,12 +108,13 @@ export function renderLifts(){
         ${pr.weight != null && pr.reps != null ? `<div class="xsmall muted tab-num">${esc(pr.weight)}kg x ${esc(pr.reps)}</div>` : ''}</div></div>`;
     });
   }
-  return html + `</div>` + renderDataCard();
+  return html + `</div>`;
 }
 
 export function attachLiftsHandlers(){
   wireNumFields();
-  attachDataCard();
+  const ge = document.getElementById('run-goal-edit');
+  if(ge) ge.onclick = () => openSettingsRow('runGoal');
   const r = document.getElementById('run10k-input');
   if(r){
     const commit = () => {

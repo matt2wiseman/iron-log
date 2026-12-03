@@ -9,7 +9,10 @@ import { renderToday, attachTodayHandlers } from "./ui/today.js";
 import { renderProgram, attachProgramHandlers } from "./ui/program.js";
 import { renderLifts, attachLiftsHandlers } from "./ui/lifts.js";
 import { renderLog, attachLogHandlers } from "./ui/log.js";
-import { downloadExport } from "./ui/data-card.js";
+import { renderSettings, attachSettingsHandlers } from "./ui/settings.js";
+import { downloadExport, clearDataMessage, refreshSaveStatus } from "./ui/data-card.js";
+import { t } from "./ui/strings.js";
+import { snackbar, closeSheet } from "./ui/sheet.js";
 
 function render(){
   const root = document.getElementById('app');
@@ -18,31 +21,55 @@ function render(){
     return;
   }
   root.innerHTML = `
-    <div id="save-banner" class="save-banner" role="alert" ${store.saveFailing ? "" : "hidden"}>
-      <strong>Your data isn't saving.</strong> This browser's storage is full or blocked, so anything you log now will be lost when the app closes. Export a backup from Lifts &rarr; Data.
-    </div>
     <header class="hdr"><div class="wrap">
       <div class="row">${iconSpan('flame',20,ACCENT)}<h1 class="disp">Iron Log</h1></div>
       <p id="hdr-program">${esc(programName())}</p>
     </div></header>
-    <main><div class="wrap" id="main-content"></div></main>
-    <nav class="tabbar"><div class="row">
-      ${tabBtn('today','calendar','Today')}
-      ${tabBtn('program','chevron','Program')}
-      ${tabBtn('lifts','dumbbell','Lifts')}
-      ${tabBtn('log','notebook','Log')}
+    <main><div class="wrap">${saveBanner()}<div id="main-content"></div></div></main>
+    <nav class="tabbar" aria-label="Tabs"><div class="row">
+      ${tabBtn('today','calendar')}
+      ${tabBtn('program','chevron')}
+      ${tabBtn('lifts','dumbbell')}
+      ${tabBtn('log','notebook')}
+      ${tabBtn('settings','gear')}
     </div></nav>
   `;
   // Wire the tab bar before rendering the tab, so a tab that fails to render
   // can never take navigation down with it.
   document.querySelectorAll('[data-tab]').forEach(btn=>{
-    btn.onclick = () => { STATE.tab = btn.dataset.tab; render(); };
+    btn.onclick = () => {
+      if(STATE.tab !== btn.dataset.tab){ STATE.settingsOpen = null; clearDataMessage(); }
+      STATE.tab = btn.dataset.tab;
+      closeSheet();
+      render();
+      window.scrollTo(0, 0);
+    };
   });
+  wireSaveBanner();
   renderMain();
 }
 
-function tabBtn(id,icon,label){
-  return `<button data-tab="${id}" class="${STATE.tab===id?'active':''}">${ICONS[icon]}<span>${label}</span></button>`;
+function tabBtn(id,icon){
+  const on = STATE.tab===id;
+  return `<button data-tab="${id}" class="${on?'active':''}" ${on?'aria-current="page"':''}>${ICONS[icon]}<span>${esc(t('tab.'+id))}</span></button>`;
+}
+
+// Save failure: shown at the top of every tab until a save succeeds.
+function saveBanner(){
+  return `<div id="save-banner" class="banner warn" role="alert" ${store.saveFailing ? "" : "hidden"}>
+    <div class="banner-row">${iconSpan('alert',18,'var(--warn)')}
+      <span><b class="warnc">${esc(t('save.fail.title'))}</b> ${esc(t('save.fail.body'))}</span></div>
+    <div class="acts">
+      <button class="btn btn-primary" id="save-download">${ICONS.download}<span>${esc(t('save.fail.download'))}</span></button>
+      <button class="btn btn-ghost auto" id="save-retry">${esc(t('save.fail.retry'))}</button>
+    </div>
+  </div>`;
+}
+function wireSaveBanner(){
+  const d = document.getElementById('save-download');
+  if(d) d.onclick = () => downloadExport();
+  const r = document.getElementById('save-retry');
+  if(r) r.onclick = () => { store.retry(); };
 }
 
 const TABS = {
@@ -50,6 +77,7 @@ const TABS = {
   program: [renderProgram, attachProgramHandlers],
   lifts: [renderLifts, attachLiftsHandlers],
   log: [renderLog, attachLogHandlers],
+  settings: [renderSettings, attachSettingsHandlers],
 };
 
 function errorCard(where, err){
@@ -57,7 +85,7 @@ function errorCard(where, err){
     <div class="disp" style="font-size:16px;font-weight:600">Something went wrong</div>
     <div class="small muted" style="margin-top:4px">${esc(where)} couldn't be shown. Your data is safe - the other tabs still work.</div>
     <div class="xsmall muted" style="margin-top:6px">${esc(err && err.message ? err.message : String(err))}</div>
-    <button class="btn btn-ghost error-export-btn" style="margin-top:10px">Export backup</button>
+    <button class="btn btn-ghost error-export-btn" style="margin-top:10px">${esc(t('save.fail.download'))}</button>
   </div>`;
 }
 
@@ -86,11 +114,14 @@ function renderMain(){
 hooks.render = render;
 hooks.renderMain = renderMain;
 
-// Persistent banner while any key fails to save.
+// Persistent banner while any key fails to save; a snackbar once it recovers.
 store.subscribe(ev => {
   if(ev.type !== "saveError" && ev.type !== "recovered") return;
   const b = document.getElementById('save-banner');
+  const wasShown = b && !b.hidden;
   if(b) b.hidden = !store.saveFailing;
+  if(ev.type === "recovered" && wasShown && !store.saveFailing) snackbar(t('save.recovered'));
+  refreshSaveStatus();
 });
 
 // Errors thrown by event handlers: log them and show a small notice rather
