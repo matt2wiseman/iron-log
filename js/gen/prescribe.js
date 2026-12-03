@@ -348,6 +348,9 @@ export function prescribeConditioning(part, ctx) {
   const params = { ...rot, ...stage };
   if (part.scale) for (const [k, v] of Object.entries(params)) if (typeof v === "number") params[k] = Math.round(v * part.scale);
   let text = c.text, isTest = false;
+  // Race week by days to the race (audit S4): one entry per day, from sessionsForDate.
+  if (ctx.raceDay) return { kind: "conditioning", template: part.template, type: c.type, isTest: false, exercise: c.exercises?.[0] || null, paceKeys: c.paceKeys || [],
+    unit: null, name: ctx.raceDay.label, raceDay: ctx.raceDay.toRace, text: renderTemplate(ctx.raceDay.text, params, ctx) };
   if (weekType === "D" && c.deload) text = c.deload;
   else if (weekType === "T" && c.taper) text = c.taper;
   else if (weekType === "X") {

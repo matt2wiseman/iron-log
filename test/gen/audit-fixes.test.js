@@ -135,3 +135,38 @@ test("C3: CrossFit barbell loads step by 2.5 kg; wall balls are the real 9 kg ba
   assert.ok(texts.some((txt) => /Wall Ball @ 9kg/.test(txt)), "intermediate men's wall ball");
   assert.ok(!texts.some((txt) => /Wall Ball @ 10kg/.test(txt)));
 });
+
+test("S4: Hyrox race week is placed by days to the race; nothing hard in the last 48 h", () => {
+  const race = "2027-02-13"; // a Saturday, 6 weeks out
+  const cfg = setup("hyrox", "intermediate", { days: 4, L: 6, hyrox: { raceDate: race } });
+  const day = (d) => G.sessionsForDate(cfg.state, cfg.profile, null, [], G.addDays(race, d));
+  const texts = [];
+  for (let d = -5; d <= 1; d++) {
+    const r = day(d);
+    assert.equal(r.weekType, "R");
+    const parts = r.sessions.flatMap((s) => s.parts);
+    assert.ok(parts.every((p) => p.kind !== "lift"), `no lifts on ${r.date}`);
+    texts.push(...parts.map((p) => p.prescription.text));
+  }
+  assert.equal(new Set(texts).size, texts.length, "each day has its own text");
+  assert.ok(texts.every((t) => !/day 1 - /.test(t)), "the whole-week paragraph is gone");
+  assert.match(day(-5).sessions[0].parts[0].prescription.text, /30 min easy .*4 x 1 min/);
+  assert.match(day(-3).sessions[0].parts[0].prescription.text, /20 Wall Balls @ 6kg and 2 x 12.5 m Sled Push @ 152kg/);
+  assert.ok(day(-2).rest, "48 h out: rest");
+  assert.match(day(-1).sessions[0].parts[0].prescription.text, /^Rest, or 15 min easy/);
+  assert.equal(day(0).sessions[0].label, "Race day");
+  assert.equal(day(1).sessions[0].label, "Recovery");
+  assert.equal(day(2).weekType, "W", "the next block starts the Monday after");
+});
+
+test("S4: a race early in the week clears the weekend before it", () => {
+  const race = "2027-02-16"; // a Tuesday
+  const cfg = setup("hyrox", "elite", { days: 7, L: 6, hyrox: { raceDate: race } });
+  for (const d of [-2, -1]) {
+    const r = G.sessionsForDate(cfg.state, cfg.profile, null, [], G.addDays(race, d));
+    const parts = r.sessions.flatMap((s) => s.parts);
+    assert.ok(parts.every((p) => p.kind !== "lift" && !/race pace|threshold|Sled|Wall Ball/i.test(p.prescription.text.replace(/^Rest, or 15 min easy.*$/, ""))), `${r.date}: ${parts.map((p) => p.prescription.text)}`);
+  }
+  const touch = G.sessionsForDate(cfg.state, cfg.profile, null, [], G.addDays(race, -3));
+  assert.match(touch.sessions[0].parts[0].prescription.text, /Wall Balls @ 6kg/);
+});

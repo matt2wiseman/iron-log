@@ -8,7 +8,7 @@ import { trainingMaxes } from "./tm.js";
 import { paces as pacesFor, latestTimeTrial } from "./paces.js";
 import { activeSwaps, findSwap, swapKey, upgradeSwapKeys } from "./swaps.js";
 import { prescribeLift, prescribeAccessory, prescribeSkill, prescribeConditioning, prescribeRun, liftBlockFor } from "./prescribe.js";
-import { planDateKey, weekIdAt, weekdayOf, dateKeyOf } from "./dates.js";
+import { planDateKey, weekIdAt, weekdayOf, dateKeyOf, daysBetween, isDateKey } from "./dates.js";
 import { WEEKDAY_NAMES, memo } from "./util.js";
 
 export const WEEK_LABEL = { W: "Build", D: "Deload", T: "Taper", X: "Test week", R: "Race week" };
@@ -76,6 +76,20 @@ function partName(program, part, rx, ex, exercise) {
   }
   if (part.kind === "note") return "Note";
   return ex?.name || exercise || part.id;
+}
+
+// Race week (Hyrox, audit S4): the R week, and the 5 days before a race early
+// in the week, follow hyxRaceWeek.days by days to the race (crossfit-hyrox.md
+// B: day 1 and day 3 touches, rest the day before, nothing hard in the last
+// 48 h). Days not listed are rest. Null outside that window.
+function raceDayFor(program, s, pos, dateKey) {
+  const days = program.conditioning?.hyxRaceWeek?.days;
+  const rd = s.raceDate ? (isDateKey(s.raceDate) ? s.raceDate : dateKeyOf(s.raceDate)) : null;
+  if (!days || !rd || !program.sessions?.hyxRaceDay) return null;
+  const toRace = daysBetween(dateKey, rd);
+  if (!(pos.weekType === "R" && Math.abs(toRace) <= 6) && !(toRace > 0 && toRace <= 5)) return null;
+  const e = days[String(toRace)];
+  return { toRace, entry: e ? { ...e, toRace } : null };
 }
 
 // Exercise id a lift part trains this block (before swaps).
@@ -146,6 +160,18 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   const hyroxDivision = s.hyrox?.division ?? null;
   const runTier = s.runTier || tier;
 
+  const race = raceDayFor(program, s, pos, dateKey);
+  if (race) {
+    out.daysToRace = race.toRace;
+    const part = program.sessions.hyxRaceDay.parts[0];
+    const rx = race.entry && prescribeConditioning(part, { program, tier, pos, weekType: "R", tested: false, logs, paces, library: D.library, loads: D.loads, loadSet,
+      runTier, runGoal, bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, raceDay: race.entry });
+    if (rx) out.sessions.push({ sessionKey: "hyxRaceDay", entryKey: `race:${race.toRace}`, visit: 1, boutVisit: 1, label: rx.name, kind: race.toRace === 0 ? "race" : "easy",
+      testSession: false, tags: [race.toRace === 0 ? "raceSim" : "aerobicEasy"],
+      parts: [{ slotId: `${programKey}:hyxRaceDay:${part.id}`, partId: part.id, kind: "conditioning", lift: null, role: null, exercise: rx.exercise, name: rx.name, isTest: false, prescription: rx }] });
+    out.rest = out.sessions.length === 0;
+    return out;
+  }
   const dayEntries = tagged[weekday] || [];
   dayEntries.forEach((x, visitIdx) => {
     const session = program.sessions[x.session];

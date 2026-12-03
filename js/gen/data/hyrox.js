@@ -1896,7 +1896,34 @@ export default {
     "farmers-carry",
     "sandbag-lunge",
     "wall-ball"
-   ]
+   ],
+   "days": {
+    "0": {
+     "label": "Race day",
+     "text": "Race. Warm up 10-15 min easy with 3 x 20 s at race pace, then race. Run 1 at {HR} or a little slower."
+    },
+    "1": {
+     "label": "Day before the race",
+     "text": "Rest, or 15 min easy @ {E} with 3 short strides. Nothing hard."
+    },
+    "3": {
+     "label": "Race week: last touch",
+     "text": "20 min easy @ {E} + 4 x 20 s strides, then 20 Wall Balls @ {L:wallBall} and 2 x 12.5 m Sled Push @ {L:sledPush} (race load, smooth, not hard)"
+    },
+    "5": {
+     "label": "Race week: sharpen",
+     "text": "30 min easy @ {E}, with 4 x 1 min @ {HR} (2 min easy between)"
+    },
+    "-1": {
+     "label": "Recovery",
+     "text": "20-30 min walk or easy spin, then 10 min mobility. Nothing hard."
+    },
+    "-2": {
+     "label": "Recovery",
+     "text": "20-30 min walk or easy spin, then 10 min mobility. Nothing hard."
+    }
+   },
+   "daysNote": "Race week by days to the race (crossfit-hyrox.md B: day 1 = 30 min easy + 4 x 1 min at race pace; day 3 = 20 min easy, strides, 20 wall balls, 2 sled lengths at race load; day before = rest; nothing hard in the last 48 h). Days not listed are rest. Applies to every date in the R week and to the 5 days before the race."
   }
  },
  "tiers": {
@@ -2354,6 +2381,25 @@ export default {
    "extraTags": [
     "recovery"
    ]
+  },
+  "hyxRaceDay": {
+   "label": "Race week",
+   "kind": "easy",
+   "minutes": [
+    0,
+    45
+   ],
+   "parts": [
+    {
+     "id": "cond1",
+     "kind": "conditioning",
+     "template": "hyxRaceWeek"
+    }
+   ],
+   "extraTags": [
+    "aerobicEasy"
+   ],
+   "note": "Placed by days to the race, not by the template (audit S4)."
   }
  },
  "templates": {
