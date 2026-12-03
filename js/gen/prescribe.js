@@ -304,19 +304,32 @@ export function renderTemplate(text, params, ctx) {
   }
   return s;
 }
+// {L:key@pct} (§d.9). Hyrox reads its division's station loads first (wall
+// ball 6 kg for men's Open, not CrossFit's 9 kg; audit S3), CrossFit its
+// tier's table. A load as written is the real implement and is never
+// rounded; a scaled load rounds to what you can load: 5 kg on a sled,
+// 2.5 kg on a barbell (audit C3), one kettlebell size. Keys ending in "M"
+// are metres (the wall-ball target), not kg.
+const BARBELL_KEYS = new Set(["thruster", "powerClean", "clean", "snatch", "deadlift", "overheadSquat"]);
 function loadToken(key, pct, ctx) {
   const L = ctx.loads;
   const ws = /^women/.test(ctx.loadSet || "") ? 1 : 0;
-  const cf = L.crossfitLoads?.byTier?.[ctx.tier]?.[key] ?? L.crossfitLoads?.rx?.[key];
-  let kg = Array.isArray(cf) ? cf[ws] : typeof cf === "number" ? cf : null;
-  let step = L.rounding?.conditioningKg ?? 2;
-  if (kg == null) {
+  const cfLoad = () => {
+    const cf = L.crossfitLoads?.byTier?.[ctx.tier]?.[key] ?? L.crossfitLoads?.rx?.[key];
+    return Array.isArray(cf) ? cf[ws] : typeof cf === "number" ? cf : null;
+  };
+  const hyroxLoad = () => {
     const set = L.hyrox?.divisions?.[ctx.hyroxDivision]?.loadSet ?? ctx.loadSet;
-    kg = L.hyrox?.loadSets?.[set]?.[key] ?? L.hyrox?.loadSets?.[ctx.loadSet]?.[key] ?? null;
-    if (/sled/i.test(key)) step = L.rounding?.sledKg ?? 5;
-  }
-  if (kg == null || typeof kg !== "number") return key;
-  return kgText(Math.round((kg * pct) / step) * step);
+    const v = L.hyrox?.loadSets?.[set]?.[key] ?? L.hyrox?.loadSets?.[ctx.loadSet]?.[key];
+    return typeof v === "number" ? v : null;
+  };
+  const kg = ctx.program?.key === "hyrox" ? hyroxLoad() ?? cfLoad() : cfLoad() ?? hyroxLoad();
+  if (kg == null) return key;
+  if (/M$/.test(key)) return String(Math.round(kg * pct * 100) / 100);
+  const r = L.rounding || {};
+  const step = BARBELL_KEYS.has(key) ? r.barbellKg ?? 2.5 : /sled/i.test(key) ? r.sledKg ?? 5 : /farmers|kettlebell/i.test(key) ? r.kettlebellKg ?? 4 : null;
+  if (pct === 1 && !BARBELL_KEYS.has(key)) return kgText(kg);
+  return kgText(step ? Math.round((kg * pct) / step) * step : kg * pct);
 }
 function movementName(slot, ctx) {
   const id = ctx.swapFor?.(`mv:${slot}`) ?? ctx.program.movementMap?.[slot]?.[ctx.tier];

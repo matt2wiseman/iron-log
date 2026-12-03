@@ -109,3 +109,29 @@ test("S2: Use it marks the test log; editing the numbers asks again", async () =
   const edited = LB.updateSetLog({ logs: ok.logs, journal: [] }, "t", card, [{ weight: 150, reps: 1 }], { now: new Date(AT) });
   assert.equal(edited.logs[0].tmConfirmed, undefined);
 });
+
+test("S3: Hyrox wall balls use the division's ball and target; station loads are not rounded", () => {
+  const wallBalls = (sex, division) => {
+    const cfg = setup("hyrox", "elite", { days: 7, L: 8, sex, hyrox: division ? { division } : null });
+    return [0, 1, 2].flatMap((w) => weekParts(cfg, [], w)).filter((p) => /Wall Ball/.test(p.prescription.text ?? "")).map((p) => p.prescription.text);
+  };
+  const men = wallBalls("male", "menOpen");
+  assert.ok(men.length);
+  for (const txt of men) { assert.match(txt, /@ 6kg/); assert.doesNotMatch(txt, /10kg|4kg m/); }
+  assert.ok(men.some((txt) => /6kg to 3 m/.test(txt)), men.join(" | "));
+  const women = wallBalls("female", "womenOpen");
+  assert.ok(women.every((txt) => /@ 4kg/.test(txt)) && women.some((txt) => /4kg to 2\.7 m/.test(txt)), women.join(" | "));
+  assert.ok(wallBalls("male", "menPro").every((txt) => /@ 9kg/.test(txt)));
+  // Sled at 100% is the rulebook load (152 kg), not rounded to 150.
+  const cfg = setup("hyrox", "intermediate", { days: 4, L: 6, hyrox: { division: "menOpen" } });
+  const sled = weekParts(cfg, [], 2).find((p) => /Sled Push/.test(p.prescription.text ?? ""));
+  assert.match(sled.prescription.text, /@ 152kg/);
+});
+
+test("C3: CrossFit barbell loads step by 2.5 kg; wall balls are the real 9 kg ball", () => {
+  const cfg = setup("crossfit", "intermediate", { days: 5, L: 8 });
+  const texts = [0, 1, 2, 3, 4, 5].flatMap((w) => weekParts(cfg, [], w)).filter((p) => p.kind === "conditioning").map((p) => p.prescription.text);
+  for (const txt of texts) for (const m of txt.matchAll(/(Thruster|Power Clean|Deadlift) @ ([\d.]+)kg/g)) assert.equal(+m[2] % 2.5, 0, txt);
+  assert.ok(texts.some((txt) => /Wall Ball @ 9kg/.test(txt)), "intermediate men's wall ball");
+  assert.ok(!texts.some((txt) => /Wall Ball @ 10kg/.test(txt)));
+});
