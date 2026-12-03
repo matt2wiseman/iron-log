@@ -226,7 +226,9 @@ export function attachTodayHandlers(){
     };
   });
 
-  const confirmDelete = (c, what) => confirm(`Delete this ${what || c.name} entry?${c.isTest ? " The max and block position go back to what they were before this test." : ""}`);
+  const confirmDelete = (c, what) => confirm(`Delete this ${what || c.name} entry?${!c.isTest ? "" : c.kind === "run"
+    ? " Your paces and block position go back to what they were before this time trial."
+    : " The max and block position go back to what they were before this test."}`);
 
   // Set-based cards (lifts and accessories): log, update, or delete
   document.querySelectorAll('[data-card][data-extype="sets"]').forEach(el=>{

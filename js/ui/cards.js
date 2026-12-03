@@ -123,6 +123,13 @@ function estimateLines(rx){
 }
 
 // ---------- Lift (barbell and weighted work with a training max) ----------
+// Weighted calisthenics load from bodyweight + added kg, so without a
+// bodyweight the engine gives reps only (engine.md §j).
+function needsBodyweight(rx){
+  if(rx.loadMode !== "addedLoad" || rx.kg != null || rx.isTest || (STATE.profile && STATE.profile.bodyweightKg > 0)) return '';
+  return `<div class="xsmall muted needs-bw" style="margin-top:4px">${esc(t("card.needsBodyweight"))}</div>`;
+}
+
 export function liftCard(card){
   register(card);
   const rx = card.rx;
@@ -145,7 +152,7 @@ export function liftCard(card){
   }
   const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
         ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}
-        ${rirLine(rx)}${estimateLines(rx)}${cueLine(cue)}${liftWeekBadge(card)}`;
+        ${rirLine(rx)}${estimateLines(rx)}${cueLine(cue)}${needsBodyweight(rx)}${liftWeekBadge(card)}`;
   return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="sets"
       ${already?`data-logid="${esc(already.id)}"`:''}>
     ${header(card, extra)}

@@ -18,6 +18,8 @@ import { pacesSource } from "./cards.js";
 const LIB = () => G.defaultData().library;
 const nameOf = id => G.exerciseName(LIB(), id);
 
+const addedLoad = id => { const e = LIB().byId[id]; return !!(e && e.bodyweight && e.addedLoad); };
+
 // An old PR's lift ("frontSquat", or an accessory's name) in today's words.
 function legacyName(pr){
   const id = libId(pr.lift) || libId(pr.label);
@@ -91,6 +93,7 @@ function maxCard(exercise, m){
       : m ? `<div class="disp tab-num ${m.estimate ? '' : 'accent'}" style="font-size:24px;font-weight:600;margin-top:2px;${m.estimate ? 'color:#C7CAD1' : ''}">${esc(m.kg)} <span class="small muted">kg</span></div>`
           : `<div class="small muted" style="margin-top:6px">${esc(t("lifts.none"))}</div>`}
     <div class="xsmall ${m && m.estimate ? 'accent' : 'muted'}" style="margin-top:2px">${esc(m ? sourceLine(m) : "")}</div>
+    ${m && addedLoad(exercise) && !(STATE.profile.bodyweightKg > 0) ? `<div class="xsmall muted" style="margin-top:2px">${esc(t("lifts.needsBodyweight"))}</div>` : ''}
     ${liftErrorLine(exercise)}
   </div>`;
 }
