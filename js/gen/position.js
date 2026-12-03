@@ -5,6 +5,8 @@ import { weekLayout } from "./phases.js";
 import { weekFlags, compWeekEvery } from "./planner.js";
 import { weekIdAt, addWeeks, weeksBetween, logWeekId, dateKeyOf, isDateKey } from "./dates.js";
 import { minTier, clamp } from "./util.js";
+import { templateFor, templateLayout } from "./adjacency.js";
+import { defaultLayout, layoutKey } from "./scheduler.js";
 
 export const MAX_OVERDUE_WEEKS = 2;
 const SETTING_EVENTS = { blockLength: ["blockWeeks"], tier: ["tier", "strengthTier", "runTier"], days: ["daysPerWeek", "preferredWeekdays"], raceDate: ["raceDate"], templateSet: ["templateSet"] };
@@ -76,18 +78,20 @@ function foldClock({ program, programKey, settings, events, logs, target, anchor
   const raceWeekOf = (s) => (s.raceDate ? weekIdAt(isDateKey(s.raceDate) ? s.raceDate : dateKeyOf(s.raceDate)) : null);
 
   let w = first.weekId, block = 0, blockStart, idx, L, layout, race = false, overdue = 0, implied = [];
-  const startBlock = (startWeek, index = 0) => {
-    const s = settingsAt(settings, events, startWeek);
+  // A block whose week `index` is `atWeek`.
+  const startBlock = (atWeek, index = 0) => {
+    const start = addWeeks(atWeek, -index);
+    const s = settingsAt(settings, events, start);
     L = s.blockWeeks;
     const rw = raceWeekOf(s);
-    const r = rw && rw >= startWeek ? weeksBetween(startWeek, rw) + 1 : null;
+    const r = rw && rw >= start ? weeksBetween(start, rw) + 1 : null;
     ({ layout, race } = blockLayoutFor(program, s.tier, L, r));
     L = layout.length;
-    blockStart = addWeeks(startWeek, -index); idx = index; overdue = 0;
+    blockStart = start; idx = index; overdue = 0;
   };
   const applyAnchor = (a) => {
     if (a.type === "setWeek") {
-      startBlock(addWeeks(a.weekId, -a.weekIndex), a.weekIndex);
+      startBlock(a.weekId, Math.min(a.weekIndex, 11));
       if (idx >= L) idx = L - 1;
       if (a.overdue) overdue = 1;
     } else startBlock(a.weekId, 0);
@@ -157,10 +161,22 @@ export function positionAt(state, logs = [], date, { settings = {}, layout = nul
     const pos = foldClock({ program, programKey, settings, events, logs, target, anchors });
     return pos ? { ...pos, staggered: false } : null;
   }
-  const lifts = staggeredLifts(program, s.tier, s.templateSet, layout);
-  const global = anchorsOf(null);
+  const lifts = staggeredLifts(program, s.tier, s.templateSet, layout || dayLayoutFor(state, s, { data }));
+  let global = anchorsOf(null);
+  if (!global.length && events.length) {
+    // Lifts with no clock of their own (e.g. a migrated lift that had no old
+    // cycle) start staggered from the first event's week.
+    const firstAt = events.map((e) => e.at).filter(Boolean).sort()[0];
+    if (firstAt) global = [{ type: "start", at: firstAt, weekId: weekIdAt(firstAt), synthetic: true }];
+  }
   const perLift = {};
   const xWeeks = new Map();
+  if (global.length) for (const lift of lifts) {
+    const own = anchorsOf(lift);
+    if (!own.length) continue;
+    const p0 = foldClock({ program, programKey, settings, events, logs, target: global[0].weekId, anchors: own, lift });
+    if (p0) xWeeks.set(lift, addWeeks(p0.startWeekId, p0.blockWeeks - 1));
+  }
   lifts.forEach((lift, i) => {
     let anchors = anchorsOf(lift);
     if (!anchors.length && global.length) {
@@ -181,4 +197,16 @@ export function positionAt(state, logs = [], date, { settings = {}, layout = nul
   const inTest = any.filter((p) => p.weekType === "X").map((p) => p.lift);
   return { staggered: true, weekId: target, weekType: inTest.length ? "X" : "W", testLifts: inTest, perLift,
     tier: s.tier, flags: { odd: true, even: false, compWeek: false, simWeek: false } };
+}
+
+// The day layout in force for program settings `s` (§g.2): the saved override
+// for its key, the classic template as written, else the default layout.
+export function dayLayoutFor(state, s, { data } = {}) {
+  const D = dataOf(data);
+  const program = D.programs[state.program];
+  const set = s.templateSet || "standard";
+  const saved = state.layoutOverrides?.[layoutKey(s.tier, s.daysPerWeek, set)];
+  if (saved) return saved.map((d) => d.slice());
+  if (set !== "standard") return templateLayout(templateFor(program, s.tier, s.daysPerWeek, set));
+  return defaultLayout(state.program, s.tier, s.daysPerWeek, s.preferredWeekdays, { data }).layout;
 }
