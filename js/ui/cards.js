@@ -117,6 +117,14 @@ function header(card, extra = ''){
 // substitute's last log, and after switching back the original's (ux §4.7).
 const lastFor = (card, excludeId) => lastLogFor(card.exercise ? STATE.logs.filter(l => !l.exercise || l.exercise === card.exercise) : STATE.logs, card, excludeId);
 
+// A swapped log's original exercise (ux §4.5 Log history): the name, or with
+// `line` the muted "in place of {original}".
+export function swappedFromName(log, line = false){
+  if(!log || !log.swappedFrom) return '';
+  const name = G.exerciseName(G.defaultData().library, log.swappedFrom);
+  return line ? ts("swap.history.for", { original: name }) : name;
+}
+
 // A test put off on Today (ux §4.4).
 function postponedLine(card){
   if(!card.part || !card.part.postponed) return '';

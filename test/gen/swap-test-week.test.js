@@ -59,3 +59,9 @@ test("a today swap on test day tests the substitute", () => {
   assert.equal(p.isTest, true);
   assert.equal(p.swapped.scope, "today");
 });
+
+test("the plan text names what a swapped exercise replaces", () => {
+  const swaps = [{ id: "s1", scope: "program", key: "squat", exercise: "front-squat", origin: "user", at }];
+  const text = G.planText(state(swaps), profile, null, [], "2026-11-30");
+  assert.match(text, /Front Squat \(for Back Squat\)/);
+});

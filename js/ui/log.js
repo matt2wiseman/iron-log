@@ -4,6 +4,7 @@ import { STATE, renderMain, book, ctx, apply } from "../state.js";
 import { logLine, logName } from "../engine/copytext.js";
 import * as LB from "../engine/logbook.js";
 import { ACCENT, ICONS, esc, fmtDate, iconSpan } from "./html.js";
+import { swappedFromName } from "./cards.js";
 
 export function renderLog(){
   let html = `<div class="flex-gap" style="margin-bottom:16px">
@@ -49,14 +50,14 @@ export function renderLog(){
 
 function renderLogResults(){
   const q = STATE.logSearch.toLowerCase();
-  const filtered = STATE.logs.filter(l => logName(l).toLowerCase().includes(q));
+  const filtered = STATE.logs.filter(l => `${logName(l)} ${swappedFromName(l)}`.toLowerCase().includes(q));
   if(!filtered.length){
     return `<div class="card small muted">${STATE.logs.length===0 ? "Nothing logged yet." : "No matches for that search."}</div>`;
   }
   return filtered.slice(0,60).map(l=>`<div class="card" style="padding:12px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
       <div class="small" style="font-weight:500;flex:1">${esc(logName(l))}
-        ${l.isTest?`<span class="xsmall good" style="margin-left:6px">TEST</span>`:''}</div>
+        ${l.isTest?`<span class="xsmall good" style="margin-left:6px">TEST</span>`:''}${swappedFromName(l) ? `<div class="xsmall muted">${esc(swappedFromName(l, true))}</div>` : ''}</div>
       <div class="xsmall muted" style="white-space:nowrap">${fmtDate(l.date)}${l.day?` - ${l.day.slice(0,3)}`:''}</div>
       <button class="hist-del-btn" data-logid="${esc(l.id)}" title="Delete"
         style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('trash',13,'#5c6067')}</button>

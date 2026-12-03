@@ -61,6 +61,7 @@ function baseEntry(card, ctx, type){
   if(card.lift){ e.lift = card.lift; e.slot = card.lift; }
   if(card.isTest && card.testProtocol) e.testProtocol = card.testProtocol;
   if(card.estimate) e.estimate = true;
+  if(card.swapped && card.swapped.from){ e.swappedFrom = card.swapped.from; e.swapScope = card.swapped.scope; }
   for(const k of Object.keys(e)) if(e[k] === undefined) delete e[k];
   return e;
 }

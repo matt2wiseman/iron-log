@@ -228,7 +228,7 @@ export function planText(state, profile, data, logs, date, opts = {}) {
   const multi = day.sessions.length > 1;
   day.sessions.forEach((x) => {
     if (multi) lines.push(`${x.label}:`);
-    for (const p of x.parts) lines.push(p.kind === "note" ? p.prescription.text : `${p.name}${p.prescription.text ? ` - ${p.prescription.text}` : ""} (planned)`);
+    for (const p of x.parts) lines.push(p.kind === "note" ? p.prescription.text : `${p.name}${p.swapped ? ` (for ${D.library.byId[p.swapped.from]?.name ?? p.swapped.from})` : ""}${p.prescription.text ? ` - ${p.prescription.text}` : ""} (planned)`);
   });
   if (!lines.length) lines.push("Rest day");
   parts.push(lines.join("\n"));

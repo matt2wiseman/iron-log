@@ -1,6 +1,7 @@
 // Log formatting and the plain-text "Copy workout" / "Copy plan" builder.
 
 import { isThisTrainingWeek } from "./dates.js";
+import { defaultData, exerciseName } from "../gen/index.js";
 
 export function setsSummary(sd){
   if(!sd || !sd.length) return "";
@@ -120,7 +121,7 @@ export function buildDayCopyText(day, logs, journal, dayWod, opts = {}){
   } else {
     const lines = dayLogs.slice().reverse()
       .filter(l => l.type !== "customWod")
-      .map(l => `${logName(l)} - ${logLine(l)}`);
+      .map(l => `${logName(l)}${l.swappedFrom ? ` (for ${exerciseName(defaultData().library, l.swappedFrom)})` : ""} - ${logLine(l)}`);
     if(wod) lines.push(wodBlock(wod));
     const head = `${day} Workout${opts.title ? ` - ${opts.title}` : ""}${opts.context ? `\n${opts.context}` : ""}`;
     parts = [head];
