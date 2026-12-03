@@ -7,7 +7,7 @@ export { weekIdAt, planDateKey, dateKeyOf, addDays, addWeeks, weeksBetween, week
 export { weekLayout, distributeWeeks, selectPhases, allocatePhases, buildWeekPlan } from "./phases.js";
 export { planBlock, blockShape, describeLayout, WEEK_KIND } from "./planner.js";
 export { sessionTags, templateFor as templateForProgram, templateLayout, planTestWeek, evaluateWeek } from "./adjacency.js";
-export { defaultLayout, arrange, suggestWeekdays, evaluateLayout, checkLayout, validateMove, swapDays, dayFatigueChips, validDayCounts, layoutKey } from "./scheduler.js";
+export { defaultLayout, arrange, suggestWeekdays, evaluateLayout, checkLayout, validateMove, swapDays, dayFatigueChips, validDayCounts, layoutKey, weekLayoutKey } from "./scheduler.js";
 export { positionAt, settingsAt, dayLayoutFor } from "./position.js";
 export { paces, vdotFrom, raceTime, latestTimeTrial, fillPaceTokens } from "./paces.js";
 export { trainingMaxes, updateTrainingMax, trainingMaxFold, personalRecords } from "./tm.js";
@@ -15,5 +15,5 @@ export { resolveSwap, resolveSwapEstimate, swapCandidates, blockEndReview, activ
 export { prescribeLift, prescribeAccessory, prescribeConditioning, prescribeRun, prescribeSkill, nextLoad, liftText } from "./prescribe.js";
 export { sessionsForDate, planText, unitOptions, testWeekPlan, tmCtxFor, WEEK_LABEL } from "./sessions.js";
 export { defaultProfile, defaultProgramSettings, newProgramState, suggestLevel, startingMax, estimateEvent, templateOffer, dismissOffer,
-  acceptTemplateOffer, previewPlanChange, applyPlanChange, saveLayout, resetLayout, dayNoteFor } from "./profile.js";
+  acceptTemplateOffer, previewPlanChange, applyPlanChange, saveLayout, resetLayout, dayNoteFor, pauseProgram, resumeProgram, RESUME_WITHIN_WEEKS, effectiveWeekFor } from "./profile.js";
 export { migrate, isMigrated, ARCHIVE_KEY } from "./migrate.js";

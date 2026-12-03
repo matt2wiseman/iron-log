@@ -2,9 +2,9 @@
 // decisions 1 and 3, amendments A1-A3). Pure: every change returns new
 // objects and dated events; nothing reads the clock.
 import { dataOf } from "./context.js";
-import { weekIdAt, addWeeks, dateKeyOf } from "./dates.js";
-import { defaultLayout, layoutKey, layoutDays } from "./scheduler.js";
-import { settingsAt, dayLayoutFor } from "./position.js";
+import { weekIdAt, addWeeks, dateKeyOf, isDateKey, weeksBetween } from "./dates.js";
+import { defaultLayout, layoutKey, layoutDays, weekLayoutKey } from "./scheduler.js";
+import { settingsAt, dayLayoutFor, positionAt } from "./position.js";
 import { prescribeKg } from "./loadtable.js";
 import { TIERS, minTier, median, clamp, clone, WEEKDAY_NAMES } from "./util.js";
 
@@ -84,8 +84,11 @@ export const dismissOffer = (state, { now, offer = OFFER_STANDARD_TEMPLATES } = 
   ({ ...state, events: [...(state.events || []), { type: "offerDismissed", at: new Date(now).toISOString(), offer }] });
 
 // Week a change takes effect: next Monday, or this week when allowed and nothing is logged yet (§e.6).
+// `change.weekId` picks the week explicitly (UX §3.5 effective-date choices:
+// "This week", "From the next block"); it can't be earlier than this week.
 export function effectiveWeekFor(change, { now, logs = [], program } = {}) {
   const thisWeek = weekIdAt(now);
+  if (isDateKey(change.weekId)) { const w = weekIdAt(change.weekId); return w > thisWeek ? w : thisWeek; }
   const loggedThisWeek = logs.some((l) => (!program || l.programKey === program) && weekIdAt(dateKeyOf(l.date)) === thisWeek);
   if (change.type === "days" && !loggedThisWeek) return thisWeek;
   return addWeeks(thisWeek, 1);
@@ -142,7 +145,7 @@ export function applyPlanChange(state, profile, change, { now, logs = [], data }
     for (const f of ["tier", "strengthTier", "runTier"]) if (change[f]) { ev[f] = change[f]; ps[f] = change[f]; }
     if (ps.strengthTier && ps.runTier) ps.tier = minTier(ps.strengthTier, ps.runTier);
   } else if (change.type === "days") {
-    ev.days = change.days; ev.preferredWeekdays = change.preferredWeekdays ?? ps.preferredWeekdays?.slice(0, change.days);
+    ev.days = change.days; ev.preferredWeekdays = weekdaysFor(key, ps.tier, change.days, change.preferredWeekdays ?? ps.preferredWeekdays, { data });
     ev.prev = { daysPerWeek: ps.daysPerWeek, preferredWeekdays: ps.preferredWeekdays };
     ps.daysPerWeek = ev.days; ps.preferredWeekdays = ev.preferredWeekdays;
   } else if (change.type === "raceDate") {
@@ -165,6 +168,16 @@ export function applyPlanChange(state, profile, change, { now, logs = [], data }
   return { state: { ...state, events: [...state.events, ev] }, profile: { ...profile, programs: { ...profile.programs, [key]: ps } } };
 }
 
+// Weekdays for `days` sessions: the given ones when they fit, else the
+// template's own days for that count.
+function weekdaysFor(programKey, tier, days, given, { data } = {}) {
+  const ok = Array.isArray(given) && given.length === days && new Set(given).size === days && given.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
+  if (ok) return [...given].sort((a, b) => a - b);
+  const p = dataOf(data).programs[programKey];
+  const tpl = p.templates[p.tiers[tier]?.templates?.[days]];
+  return tpl ? [...new Set(tpl.entries.map((e) => e.day))].sort((a, b) => a - b) : Array.from({ length: days }, (_, i) => i);
+}
+
 // Decision 1: accept the offer = switch crossfitClass to the standard templates.
 export function acceptTemplateOffer(state, profile, { now, logs = [], data } = {}) {
   const r = applyPlanChange(state, profile, { type: "templateSet", templateSet: "standard" }, { now, logs, data });
@@ -172,22 +185,89 @@ export function acceptTemplateOffer(state, profile, { now, logs = [], data } = {
 }
 
 // §g.2: save the user's arrangement for the current key; preferred weekdays follow it.
-export function saveLayout(state, profile, layout) {
+//   settings: the settings the layout belongs to (default the profile's). While
+//     a change waits for next Monday, this week's layout has this week's key,
+//     and the profile's preferred weekdays belong to the new plan.
+//   weekId: a layout for that training week only (UX §3.3: moves in a test
+//     week apply to that week). Week-only layouts of earlier weeks are dropped.
+export function saveLayout(state, profile, layout, { settings, weekId } = {}) {
   const key = state.program;
   const ps = profile.programs[key];
-  const k = layoutKey(ps.tier, ps.daysPerWeek, ps.templateSet);
-  return { state: { ...state, layoutOverrides: { ...(state.layoutOverrides || {}), [k]: clone(layout) } },
-    profile: { ...profile, programs: { ...profile.programs, [key]: { ...ps, preferredWeekdays: layoutDays(layout) } } } };
+  const s = settings || ps;
+  const k = layoutKey(s.tier, s.daysPerWeek, s.templateSet);
+  const overrides = { ...(state.layoutOverrides || {}) };
+  if (weekId) {
+    for (const o of Object.keys(overrides)) { const w = o.split("@")[1]; if (w && w < weekId) delete overrides[o]; }
+    overrides[weekLayoutKey(k, weekId)] = clone(layout);
+    return { state: { ...state, layoutOverrides: overrides }, profile };
+  }
+  overrides[k] = clone(layout);
+  const own = k === layoutKey(ps.tier, ps.daysPerWeek, ps.templateSet);
+  return { state: { ...state, layoutOverrides: overrides },
+    profile: own ? { ...profile, programs: { ...profile.programs, [key]: { ...ps, preferredWeekdays: layoutDays(layout) } } } : profile };
 }
 
-// resetLayout(state, profile) -> { state, layout } (§g.2).
-export function resetLayout(state, profile, { data } = {}) {
-  const ps = profile.programs[state.program];
+// resetLayout(state, profile, { settings, weekId }) -> { state, layout } (§g.2).
+// With weekId, only that week's own layout goes (the standing one is kept).
+export function resetLayout(state, profile, { data, settings, weekId } = {}) {
+  const ps = settings || profile.programs[state.program];
   const k = layoutKey(ps.tier, ps.daysPerWeek, ps.templateSet);
   const overrides = { ...(state.layoutOverrides || {}) };
-  delete overrides[k];
+  if (weekId) delete overrides[weekLayoutKey(k, weekId)];
+  else delete overrides[k];
   const next = { ...state, layoutOverrides: overrides };
-  return { state: next, layout: dayLayoutFor(next, ps, { data }) };
+  return { state: next, layout: dayLayoutFor(next, ps, { data, weekId }) };
+}
+
+// Program switches (§e.6, UX §3.5): switching away pauses a program where it
+// is; switching back within RESUME_WITHIN_WEEKS picks up at that week, later
+// starts a new block (maxes kept). A program's clock runs on calendar weeks,
+// so the pause is an event and the resume re-anchors the clock.
+export const RESUME_WITHIN_WEEKS = 4;
+const pauseOf = (events) => {
+  for (let i = events.length - 1; i >= 0; i--) {
+    if (events[i].type === "resumed") return null;
+    if (events[i].type === "paused") return events[i];
+  }
+  return null;
+};
+
+export function pauseProgram(state, { now, logs = [], settings = {}, data } = {}) {
+  const weekId = weekIdAt(now);
+  const pos = positionAt(state, logs, weekId, { settings, data });
+  if (!pos) return state;
+  const ev = { type: "paused", at: new Date(now).toISOString(), weekId };
+  if (pos.staggered) ev.perLift = Object.fromEntries(Object.entries(pos.perLift).map(([l, p]) => [l, { weekIndex: p.weekIndex, blockWeeks: p.blockWeeks, ...(p.overdue ? { overdue: true } : {}) }]));
+  else Object.assign(ev, { weekIndex: pos.weekIndex, blockWeeks: pos.blockWeeks, ...(pos.overdue ? { overdue: true } : {}) });
+  return { ...state, events: [...(state.events || []), ev] };
+}
+
+// -> { state, kind: null | "same" | "resume" | "restart", paused, weeksAway }
+//   same: back in the week it paused (nothing to re-anchor); resume: setWeek
+//   at the paused week; restart: a new block from this week.
+export function resumeProgram(state, { now, settings = {} } = {}) {
+  const events = state.events || [];
+  const paused = pauseOf(events);
+  if (!paused) return { state, kind: null, paused: null, weeksAway: 0 };
+  const weekId = weekIdAt(now), at = new Date(now).toISOString();
+  const weeksAway = weeksBetween(paused.weekId, weekId);
+  const add = [];
+  let kind;
+  if (weeksAway <= 0) kind = "same";
+  else if (weeksAway <= RESUME_WITHIN_WEEKS) {
+    kind = "resume";
+    if (paused.perLift) for (const [lift, p] of Object.entries(paused.perLift)) add.push({ type: "setWeek", at, weekId, weekIndex: p.weekIndex, lift, ...(p.overdue ? { overdue: true } : {}) });
+    else if (paused.weekIndex != null) add.push({ type: "setWeek", at, weekId, weekIndex: paused.weekIndex, ...(paused.overdue ? { overdue: true } : {}) });
+  } else {
+    kind = "restart";
+    if (paused.perLift) {
+      // Lifts with their own clocks start a week apart, as fresh lifts do (D40).
+      const L = settings.blockWeeks || 6;
+      Object.keys(paused.perLift).forEach((lift, i) => add.push({ type: "setWeek", at, weekId, weekIndex: Math.min(i, Math.max(0, L - 2)), lift }));
+    } else add.push({ type: "start", at, weekId });
+  }
+  add.push({ type: "resumed", at, weekId, kind });
+  return { state: { ...state, events: [...events, ...add] }, kind, paused, weeksAway };
 }
 
 // Day notes (amendment A1): the store key `dayNotes`, by weekday name.

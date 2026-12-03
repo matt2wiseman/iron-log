@@ -6,7 +6,7 @@ import { weekFlags, compWeekEvery } from "./planner.js";
 import { weekIdAt, addWeeks, weeksBetween, logWeekId, dateKeyOf, isDateKey } from "./dates.js";
 import { minTier, clamp } from "./util.js";
 import { templateFor, templateLayout } from "./adjacency.js";
-import { defaultLayout, layoutKey } from "./scheduler.js";
+import { defaultLayout, layoutKey, weekLayoutKey } from "./scheduler.js";
 
 export const MAX_OVERDUE_WEEKS = 2;
 const SETTING_EVENTS = { blockLength: ["blockWeeks"], tier: ["tier", "strengthTier", "runTier"], days: ["daysPerWeek", "preferredWeekdays"], raceDate: ["raceDate"], templateSet: ["templateSet"] };
@@ -22,7 +22,10 @@ const eventValue = (e, field) => {
 };
 
 // Program settings in force in week `weekId`: the profile holds the current
-// values; dated change events (with optional `prev`) give earlier ones.
+// values; dated change events (with optional `prev`) give earlier ones. So a
+// week after the last event of a kind reads the profile (which can change
+// without an event, e.g. preferredWeekdays when sessions are moved, §g.2);
+// a week before an event reads that event's `prev`.
 export function settingsAt(settings = {}, events = [], weekId) {
   const out = { ...settings, raceDate: settings.raceDate ?? settings.hyrox?.raceDate ?? null };
   for (const [type, fields] of Object.entries(SETTING_EVENTS)) {
@@ -30,9 +33,13 @@ export function settingsAt(settings = {}, events = [], weekId) {
       .sort((a, b) => (a.w < b.w ? -1 : a.w > b.w ? 1 : a.i - b.i));
     if (!evs.length) continue;
     const upto = evs.filter((x) => x.w <= weekId);
+    const later = evs.find((x) => x.w > weekId);
     for (const f of fields) {
-      if (upto.length) { const v = eventValue(upto[upto.length - 1].e, f); if (v !== undefined) out[f] = v; }
-      else if (evs[0].e.prev && evs[0].e.prev[f] !== undefined) out[f] = evs[0].e.prev[f];
+      const last = upto.length ? eventValue(upto[upto.length - 1].e, f) : undefined;
+      if (later) {
+        if (later.e.prev && later.e.prev[f] !== undefined) out[f] = later.e.prev[f];
+        else if (last !== undefined) out[f] = last;
+      } else if (out[f] === undefined && last !== undefined) out[f] = last;
     }
   }
   if (out.strengthTier && out.runTier) out.tier = minTier(out.strengthTier, out.runTier);
@@ -199,13 +206,15 @@ export function positionAt(state, logs = [], date, { settings = {}, layout = nul
     tier: s.tier, flags: { odd: true, even: false, compWeek: false, simWeek: false } };
 }
 
-// The day layout in force for program settings `s` (§g.2): the saved override
-// for its key, the classic template as written, else the default layout.
-export function dayLayoutFor(state, s, { data } = {}) {
+// The day layout in force for program settings `s` (§g.2): that week's own
+// layout (with `weekId`), the saved override for its key, the classic
+// template as written, else the default layout.
+export function dayLayoutFor(state, s, { data, weekId } = {}) {
   const D = dataOf(data);
   const program = D.programs[state.program];
   const set = s.templateSet || "standard";
-  const saved = state.layoutOverrides?.[layoutKey(s.tier, s.daysPerWeek, set)];
+  const key = layoutKey(s.tier, s.daysPerWeek, set);
+  const saved = (weekId && state.layoutOverrides?.[weekLayoutKey(key, weekId)]) || state.layoutOverrides?.[key];
   if (saved) return saved.map((d) => d.slice());
   if (set !== "standard") return templateLayout(templateFor(program, s.tier, s.daysPerWeek, set));
   return defaultLayout(state.program, s.tier, s.daysPerWeek, s.preferredWeekdays, { data }).layout;

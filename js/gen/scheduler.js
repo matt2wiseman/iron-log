@@ -9,6 +9,8 @@ const isTemplateSet = (s) => s && s !== "standard";
 const setOpt = (templateSet) => (isTemplateSet(templateSet) ? { templateSet } : {});
 
 export const layoutKey = (tier, days, templateSet = "standard") => `${tier}:${days}:${templateSet || "standard"}`;
+// A layout for one training week only (moves in a test week, UX §3.3).
+export const weekLayoutKey = (key, weekId) => `${key}@${weekId}`;
 export const emptyLayout = () => [[], [], [], [], [], [], []];
 export const layoutDays = (layout) => layout.map((d, i) => (d.length ? i : -1)).filter((i) => i >= 0);
 

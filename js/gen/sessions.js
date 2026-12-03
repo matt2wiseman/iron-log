@@ -105,7 +105,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   const s = settingsAt(profile.programs?.[programKey] || {}, state.events || [], weekId);
   const tier = s.tier;
   const templateSet = s.templateSet && s.templateSet !== "standard" ? s.templateSet : undefined;
-  const layout = dayLayoutFor(state, s, { data });
+  const layout = dayLayoutFor(state, s, { data, weekId });
   const template = A.templateFor(program, tier, s.daysPerWeek, templateSet);
   const pos = positionAt(state, logs, dateKey, { settings: profile.programs?.[programKey] || {}, layout, data });
   const notes = typeof dayNotes?.[WEEKDAY_NAMES[weekday]] === "string" ? dayNotes[WEEKDAY_NAMES[weekday]] : "";
