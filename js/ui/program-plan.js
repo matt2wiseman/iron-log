@@ -49,8 +49,10 @@ function strip(pos){
     aria-label="${esc(`Week ${pos.weekIndex + 1} of ${pos.blockWeeks}: ${[...(pos.layout || "")].map((c, i) => `${i + 1} ${(M.CELL[c] || M.CELL.W).word}`).join(", ")}`)}">${cells.join("")}</div>`;
 }
 
+// A lift's name ("Front Squat" for frontSquat), from the exercise it trains.
 const liftName = lift => {
-  try{ return G.exerciseName(G.defaultData().library, lift); }catch{ return lift; }
+  const ex = (activeProgram().lifts || {})[lift]?.exercise || lift;
+  try{ return G.exerciseName(G.defaultData().library, ex) || lift; }catch{ return lift; }
 };
 
 export function renderBlock(ctx){
@@ -290,9 +292,9 @@ function daysSheet(ctx){
   const curDays = M.layoutDays(ctx.layout);
   const st = { n: ctx.n, days: curDays.slice(), opt: "next", suggest: null, suggestFor: null };
   const thisWeek = thisWeekId(), logged = loggedThisWeek(key);
-  const set = s.templateSet;
+  const set = settingsFor().templateSet || s.templateSet;     // a template change waiting for Monday counts
   const layoutFor = (n, days) => G.defaultLayout(key, s.tier, n, days, { templateSet: set });
-  const oldView = M.weekView(key, { tier: s.tier, templateSet: set, layout: ctx.layout });
+  const oldView = M.weekView(key, { tier: s.tier, templateSet: s.templateSet, layout: ctx.layout });
   const sheet = openPlanSheet({ title: tp("plan.pick.days"), st, anchor: "#prog-week",
     body: s2 => {
       let h = `<div class="prog-counts" role="radiogroup" aria-label="${esc(tp("plan.pick.days"))}">${counts.options.map(o =>
@@ -423,7 +425,7 @@ export function attachPlan(ctx){
     rerender("#prog-week");
     undoSnack(tp("offer.dismissed"));
   };
-  const classic = ctx.s.templateSet && ctx.s.templateSet !== "standard";
+  const ps = settingsFor(), classic = ps.templateSet && ps.templateSet !== "standard";
   document.querySelectorAll("[data-plan]").forEach(b => {
     b.onclick = () => {
       const id = b.dataset.plan;

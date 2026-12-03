@@ -148,3 +148,14 @@ test("revertChange removes what one action added and keeps later changes", () =>
   assert.equal(r2.profile.programs.hyrox, undefined);
   assert.equal(r2.programStates.hyrox, undefined);
 });
+
+test("a clash reported from both sides reads once, earlier day first", () => {
+  const p = D.programs.powerlifting;
+  const i1 = { ruleId: "A01", severity: "warn", a: "pl4a", b: "pl4c", days: [4, 5], message: "Two heavy lower-body sessions on back-to-back days", short: "Two heavy lower-body sessions" };
+  const i2 = { ...i1, a: "pl4c", b: "pl4a", days: [5, 4] };
+  const tv = M.targetView({ day: 5, action: "swap", blocked: [], warned: [i1, i2] }, { program: p });
+  assert.equal(tv.issues.length, 1);
+  assert.equal(M.issueWords(i2, { program: p }).short, "Two heavy lower-body sessions (Fri, Sat).");
+  assert.match(M.issueWords(i2, { program: p }).long, /on Friday and .* on Saturday\.$/);
+  assert.equal(M.issueWords({ ...i1, days: [6, 0] }).short, "Two heavy lower-body sessions (Sun, Mon).", "the week's wrap stays Sunday first");
+});

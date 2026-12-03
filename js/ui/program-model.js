@@ -83,6 +83,7 @@ export function weekView(programKey, { tier, templateSet, layout, weekType = "W"
 // An issue in plain words. short: "Two heavy lower-body sessions (Mon, Tue)."
 // long: the rule's message, then which sessions and days.
 export function issueWords(issue, { program, template } = {}){
+  issue = inOrder(issue);
   const days = issue.days || [];
   const short = `${noStop(issue.short || issue.message)} (${dayRun(days)}).`;
   let long = noStop(issue.long || issue.message);
@@ -93,7 +94,14 @@ export function issueWords(issue, { program, template } = {}){
   } else long += ` (${dayRun(days)}).`;
   return { short, long, ruleId: issue.ruleId, severity: issue.severity || issue.level, days };
 }
-const issueId = i => `${i.ruleId}|${i.a ?? ""}|${i.b ?? ""}|${(i.days || []).join(",")}`;
+// Pair rules can report a clash once from each side; read it from the
+// earlier day (Sunday then Monday across the week's wrap).
+function inOrder(i){
+  const d = i.days || [];
+  if(d.length !== 2 || d[0] === d[1]) return i;
+  return (d[1] - d[0] + 7) % 7 <= (d[0] - d[1] + 7) % 7 ? i : { ...i, a: i.b, b: i.a, days: [d[1], d[0]] };
+}
+const issueId = x => { const i = inOrder(x); return `${i.ruleId}|${i.a ?? ""}|${i.b ?? ""}|${(i.days || []).join(",")}`; };
 const uniqueIssues = list => { const seen = new Set(); return list.filter(i => { const k = issueId(i); if(seen.has(k)) return false; seen.add(k); return true; }); };
 
 // A move target in move mode (§3.3 table). testWeek: only the test week's
