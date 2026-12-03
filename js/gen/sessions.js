@@ -138,7 +138,10 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   const runGoal = profile.runGoal || null;
   const hyroxGoalSec = profile.programs?.hyrox?.hyrox?.goalSec ?? null;
   const paces = runGoal || tt ? pacesFor(runGoal || tt, tt, { hyroxGoalSec }) : null;
-  const allSwaps = swaps || activeSwaps(state);
+  // A "postpone the test" entry (ux §4.4) is not an exercise swap.
+  const swapsIn = swaps || activeSwaps(state);
+  const allSwaps = swapsIn.filter((sw) => sw.testMode !== "postpone");
+  const postponeSwaps = swapsIn.filter((sw) => sw.testMode === "postpone");
   const loadSet = s.loadSet || (profile.sex === "female" ? "women" : "men");
   const hyroxDivision = s.hyrox?.division ?? null;
   const runTier = s.runTier || tier;
@@ -154,7 +157,10 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
       const lift = part.lift;
       const wt = pos.staggered ? (lift ? testWeekType(lift) ?? "W" : "W") : pos.weekType;
       const liftPos = pos.staggered ? (lift && pos.perLift[lift]) || { ...pos, weekIndex: 0, layout: "W", block: 0 } : pos;
-      const tested = (wt === "X") && (x.testParts?.has(part.id) || (testSession && (part.role === "test" || part.test)));
+      // "Postpone the test" on Today (ux §4.4): a today swap with testMode
+      // "postpone" makes this test part normal training for that date.
+      const postponed = part.kind === "lift" && wt === "X" && !!postponeSwaps.length && !!findSwap(postponeSwaps, { key: swapKey(part, "program"), sessionKey: x.session, date: dateKey });
+      const tested = !postponed && (wt === "X") && (x.testParts?.has(part.id) || (testSession && (part.role === "test" || part.test)));
       const ctxBase = { program, tier, pos: liftPos, weekType: wt, tested, logs, paces, library: D.library, loads: D.loads, loadSet, runTier, runGoal,
         bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, tmOf: (id) => tms[id]?.kg ?? null,
         swapFor: (k) => findSwap(allSwaps, { key: k, sessionKey: x.session, date: dateKey })?.exercise ?? null };
@@ -181,7 +187,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
       const ex = D.library.byId[exercise];
       parts.push({ slotId: rx.isTest ? `${slotId}:test` : slotId, partId: part.id, kind: part.kind, lift: lift ?? null, role: rx.role ?? part.role ?? null, exercise,
         name: partName(program, part, rx, ex, exercise),
-        ...(swapped ? { swapped } : {}), isTest: !!rx.isTest, prescription: rx });
+        ...(swapped ? { swapped } : {}), ...(postponed ? { postponed: true } : {}), isTest: !!rx.isTest, prescription: rx });
     }
     if (!parts.length) return;
     // boutVisit: the template's visit (1 = AM / first, 2 = PM), from the entry's origin "day:visit".
