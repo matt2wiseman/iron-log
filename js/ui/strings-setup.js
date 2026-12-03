@@ -84,6 +84,8 @@ export const STRINGS_SETUP = {
   "onb.block.title": "How long is each block?",
   "onb.block.explain": "A block is a run of weeks that builds toward a test of your new max. Longer blocks include a deload week: a lighter week so your body catches up.",
   "onb.block.shape": "{n} weeks: {sentence}",
+  "onb.block.recommended": "Recommended for {level}: {min}-{max} weeks.",
+  "onb.block.outside": "Yours is outside that, which is fine if it suits you.",
   "onb.block.race": "Your race is {n} weeks away. Your plan will end this block with a taper: lighter weeks before the race.",
   "onb.block.raceSoon": "Your race is in {n} days, so your plan switches straight to a taper.",
   "onb.block.raceFar": "Your race is {n} weeks away. Train in normal blocks for now; the block that ends on race week tapers.",

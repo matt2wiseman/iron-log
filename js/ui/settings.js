@@ -73,7 +73,7 @@ function planGroup(){
   const s = settingsFor();
   return `<div class="grp-t">Your plan</div>
   <div class="list"><div class="li li-plan">
-    <div><div class="k">${esc(prog.name)}</div><div class="sub2">${esc(s.tier === "beginner" ? `${s.daysPerWeek} days` : `${s.daysPerWeek} days · ${s.blockWeeks}-week blocks`)}</div></div>
+    <div><div class="k">${esc(prog.name)}</div><div class="sub2">${esc(G.isLinear(s) ? `${s.daysPerWeek} days` : `${s.daysPerWeek} days · ${s.blockWeeks}-week blocks`)}</div></div>
     <button class="linkbtn link-accent" id="plan-change">${esc(t("set.plan.change"))}${ICONS.chevron}</button>
   </div></div>`;
 }

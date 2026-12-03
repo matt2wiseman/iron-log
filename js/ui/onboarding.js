@@ -392,7 +392,8 @@ const STEPS = {
   block: {
     view: d => {
       const key = programKeyOf(d);
-      const def = G.defaultProgramSettings(key, d.level).blockWeeks;
+      const rec = G.recommendedBlockWeeks(key, d.level);
+      const def = rec ? rec.suggested : G.defaultProgramSettings(key, d.level).blockWeeks;
       if(!d.blockWeeks) d.blockWeeks = def;
       const race = key === "hyrox" && d.raceDate ? raceWeeks(d.raceDate) : null;
       if(race != null){
@@ -405,7 +406,8 @@ const STEPS = {
       return { title: ts("onb.block.title"), sub: ts("onb.block.explain"),
         html: `<div class="onb-pills" role="radiogroup" aria-label="${esc(ts("onb.block.title"))}">${lengths.map(n => `<button type="button" role="radio" aria-checked="${d.blockWeeks === n}" class="onb-pill ${d.blockWeeks === n ? "on" : ""}" data-pick="blockWeeks:${n}">${n}${n === def ? `<span class="onb-pill-chip">${esc(ts("onb.days.chip"))}</span>` : ""}</button>`).join("")}</div>
           <div class="onb-shape" aria-hidden="true">${shape.weeks.map(w => `<span class="wk ${w.kind}">${w.kind === "deload" ? "D" : w.kind === "test" ? "T" : w.kind === "taper" ? "Tp" : ""}</span>`).join("")}</div>
-          <p class="onb-help">${esc(shape.description)}</p>`,
+          <p class="onb-help">${esc(shape.description)}</p>${rec ? `<p class="onb-help">${esc(ts("onb.block.recommended", { level: d.level, min: rec.min, max: rec.max }))}${
+            d.blockWeeks < rec.min || d.blockWeeks > rec.max ? ` ${esc(ts("onb.block.outside"))}` : ""}</p>` : ""}`,
         next: { label: ts("common.next") } };
     },
   },

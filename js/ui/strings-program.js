@@ -181,6 +181,8 @@ export const PROGRAM_STRINGS = {
   "plan.block.staggered": "Each lift's block becomes {n} weeks. A lift already past week {last} tests next week.",
   "plan.block.done": "Blocks are {n} weeks from {date}.",
   "plan.block.range": "Blocks can be {min}-{max} weeks.",
+  "plan.block.recommended": "Recommended for {level}: {min}-{max} weeks.",
+  "plan.block.outside": "Yours is outside that, which is fine if it suits you.",
   "plan.program.pausedLifts": "Your {old} lifts pause where they are. Switch back within 4 weeks to pick up where you left off. All your maxes and history stay.",
   "plan.program.resume": "{new} picks up at week {w} of {total}, where you left it.",
   "plan.program.resumeLifts": "{new} picks up where you left it.",

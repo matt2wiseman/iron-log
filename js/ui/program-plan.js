@@ -259,7 +259,7 @@ function programSheet(ctx, keys = PROGRAM_KEYS, title = tp("plan.pick.program"))
       const dry = changeProgram(s.key, { dry: true });
       const nps = dry.profile.programs[s.key];
       const newPos = G.positionAt(dry.programStates[s.key], STATE.logs, todayKey(), { settings: nps });
-      const summary = tp("prog.summary", { level: tierName(nps.tier), n: nps.daysPerWeek, weeks: nps.blockWeeks });
+      const summary = G.isLinear(nps) ? tp("prog.summary.beginner", { n: nps.daysPerWeek }) : tp("prog.summary", { level: tierName(nps.tier), n: nps.daysPerWeek, weeks: nps.blockWeeks });
       return M.programPreview({ oldName: ctx.program.name, newName: programDef(s.key).name, oldPos: ctx.pos, resume: dry, newPos, newSummary: summary, created: dry.created });
     },
     apply: s => { changeProgram(s.key); return tp("plan.program.done", { new: programDef(s.key).name }); },
@@ -408,11 +408,15 @@ function daysSheet(ctx){
 }
 
 // ---- Block length
+// The recommended range for the level is advice: every length can be picked.
 function blockSheet(ctx){
   const cur = ctx.s.blockWeeks;
   const st = { n: null };
+  const rec = G.recommendedBlockWeeks(ctx.key, ctx.s.tier);
+  const recLine = n => !rec ? "" : `<p class="xs muted2 prog-rec">${esc(tp("plan.block.recommended", { level: tierName(ctx.s.tier).toLowerCase(), min: rec.min, max: rec.max }))}${
+    n < rec.min || n > rec.max ? ` ${esc(tp("plan.block.outside"))}` : ""}</p>`;
   openPlanSheet({ title: tp("plan.pick.block"), st, anchor: "#prog-block",
-    body: s2 => `<p class="xs muted2">${esc(tp("plan.block.range", { min: MIN_BLOCK, max: MAX_BLOCK }))}</p>
+    body: s2 => `<p class="xs muted2">${esc(tp("plan.block.range", { min: MIN_BLOCK, max: MAX_BLOCK }))}</p>${recLine(s2.n || cur)}
       <div class="prog-pills" role="radiogroup" aria-label="${esc(tp("plan.pick.block"))}">${Array.from({ length: MAX_BLOCK - MIN_BLOCK + 1 }, (_, i) => i + MIN_BLOCK).map(n => {
         const on = (s2.n || cur) === n;
         return `<button class="pill ${on ? "active" : ""}" role="radio" aria-checked="${on}" data-weeks="${n}">${n} wk</button>`;
