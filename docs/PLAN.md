@@ -46,6 +46,6 @@ Branch: `claude/practical-lovelace-aj74tz`. `main` stays live on Vercel until th
 - [x] Phase 2 foundation: modules, store, backups, 15 bug fixes, 60 tests (d34e26e)
 - [x] Phase 3 UX spec: `docs/spec/ux.md`, `ux-mock.html`
 - [x] Phase 4 engine spec: `docs/spec/engine.md` (D1-D40), `program-data/`, validator clean, `engine-vectors.json`
-- [ ] Phase 5 build: 5a engine in `js/gen/` (running); 5b UI Settings/day notes/copy (running); 5c integration of the new engine into the UI (onboarding, tiers, day editor, swaps) next
+- [ ] Phase 5 build: 5a engine `js/gen/` done (125 tests, all vectors); 5b Settings/day notes/copy done; 5c-A integration (storage v2 + migration, Today, Lifts, old engine removed) running; 5c-B day editor, plan changes, swap sheet, onboarding next
 - [ ] Phase 6 QA
-- [ ] Phase 7 API hardening
+- [x] Phase 7 API hardening: claude-haiku-5-5, structured outputs, 20s timeout, vercel.json maxDuration 30 (needs one live test on a preview)
