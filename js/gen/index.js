@@ -1,0 +1,19 @@
+// Public API of the program generator (engine.md §j). Pure ES modules; time
+// comes in as `now`/`date`, program data defaults to js/gen/data.
+export { defaultData, dataOf } from "./context.js";
+export { expandLibrary, exerciseOf, exerciseName } from "./library.js";
+export { loadPct, e1rm, roundDown, prescribeKg, incrementFor } from "./loadtable.js";
+export { weekIdAt, planDateKey, dateKeyOf, addDays, addWeeks, weeksBetween, weekdayOf, mondayOf, localDateKey } from "./dates.js";
+export { weekLayout, distributeWeeks, selectPhases, allocatePhases, buildWeekPlan } from "./phases.js";
+export { planBlock, blockShape, describeLayout, WEEK_KIND } from "./planner.js";
+export { sessionTags, templateFor as templateForProgram, templateLayout, planTestWeek, evaluateWeek } from "./adjacency.js";
+export { defaultLayout, arrange, suggestWeekdays, evaluateLayout, checkLayout, validateMove, swapDays, dayFatigueChips, validDayCounts, layoutKey } from "./scheduler.js";
+export { positionAt, settingsAt, dayLayoutFor } from "./position.js";
+export { paces, vdotFrom, raceTime, latestTimeTrial, fillPaceTokens } from "./paces.js";
+export { trainingMaxes, updateTrainingMax, trainingMaxFold, personalRecords } from "./tm.js";
+export { resolveSwap, resolveSwapEstimate, swapCandidates, blockEndReview, activeSwaps, findSwap, swapKey, hasEquipment } from "./swaps.js";
+export { prescribeLift, prescribeAccessory, prescribeConditioning, prescribeRun, prescribeSkill, nextLoad, liftText } from "./prescribe.js";
+export { sessionsForDate, planText, unitOptions, testWeekPlan, WEEK_LABEL } from "./sessions.js";
+export { defaultProfile, defaultProgramSettings, newProgramState, suggestLevel, startingMax, estimateEvent, templateOffer, dismissOffer,
+  acceptTemplateOffer, previewPlanChange, applyPlanChange, saveLayout, resetLayout, dayNoteFor } from "./profile.js";
+export { migrate, isMigrated, ARCHIVE_KEY } from "./migrate.js";

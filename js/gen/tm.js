@@ -95,7 +95,9 @@ export function trainingMaxes(state, logs = [], at = null, { data, ctxFor } = {}
   for (const e of state?.events || []) {
     if (e.type !== "tmSet" || !e.exercise) continue;
     const d = dateKeyOf(e.date ?? e.at);
-    if (cut && d > cut) continue;
+    // Migrated maxes stand for what the user already had, so they count on
+    // every date; other seeds only from their own date.
+    if (cut && d > cut && e.source !== "migration") continue;
     (seedsBy[e.exercise] ||= []).push({ ...e, id: e.id ?? `tmSet:${e.at}` });
   }
   const logsBy = {};

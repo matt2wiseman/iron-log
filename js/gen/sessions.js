@@ -17,8 +17,10 @@ const planCache = new Map();
 // Candidate id for test-week priority (decision 2).
 export const candidateId = (c) => (c.kind === "lift" ? `lift:${c.lift}` : c.kind === "day" ? `day:${c.sessions.join("+")}` : `${c.kind}:${c.key}:${c.part}`);
 
-// Test week with decision 2: a test skipped last block goes first this block.
-// Blocks alternate, so odd-numbered blocks give the even block's skips priority.
+// Test week with decision 2: a test skipped last block goes ahead of the other
+// tests this block (after the program's first priority, e.g. the hyrox time
+// trial). The skips repeat with the layout, so odd-numbered blocks give the
+// even blocks' skips priority.
 export function testWeekPlan(program, rules, library, tier, template, layout, { block = 0, onlyLift, templateSet, data } = {}) {
   const warnOnly = !!(templateSet && program.templateSets?.[templateSet]?.rulesMode === "warnOnly");
   const opts = { ...(templateSet && templateSet !== "standard" ? { templateSet } : {}), warnOnly, ...(onlyLift ? { onlyLift } : {}) };
@@ -39,7 +41,10 @@ function planTestWeekFirst(program, rules, library, tier, template, layout, opts
   // Reorder by wrapping the priority: candidates in `first` sort ahead of the rest.
   const days0 = A.resolveWeek(p2, tier, template, layout, { odd: true });
   const cands = orig(p2, tier, template, days0);
-  const ordered = [...cands.filter((c) => first.includes(candidateId(c))), ...cands.filter((c) => !first.includes(candidateId(c)))];
+  // The program's first priority (hyrox: the time trial) stays first; last
+  // block's skipped tests come next, then the rest in the usual order.
+  const rank = (c) => (c.kind === prio[0] ? 0 : first.includes(candidateId(c)) ? 1 : 2);
+  const ordered = cands.map((c, i) => ({ c, i })).sort((a, b) => rank(a.c) - rank(b.c) || prio.indexOf(a.c.kind) - prio.indexOf(b.c.kind) || a.i - b.i).map((x) => x.c);
   // Re-run the planner's acceptance loop on this order.
   const prevDays = A.resolveWeek(p2, tier, template, layout, { odd: true });
   const prev = A.tagWeek(p2, rules, library, tier, prevDays, "W", { odd: true }, opts);

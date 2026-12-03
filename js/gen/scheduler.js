@@ -140,14 +140,9 @@ export function dayFatigueChips(sessionOrTags, { data } = {}) {
   const { rules } = dataOf(data);
   const tags = new Set(sessionOrTags instanceof Set ? sessionOrTags : Array.isArray(sessionOrTags) ? sessionOrTags : sessionOrTags?.tags || []);
   const impliedBy = (t) => { const out = new Set(); const walk = (x) => (rules.implies[x] || []).forEach((y) => { if (!out.has(y)) { out.add(y); walk(y); } }); walk(t); return out; };
-  const chips = [], hidden = new Set();
-  for (const t of CHIP_ORDER) {
-    if (chips.length >= 2) break;
-    if (!tags.has(t) || hidden.has(t)) continue;
-    chips.push(t);
-    impliedBy(t).forEach((x) => hidden.add(x));
-  }
-  return chips;
+  const hidden = new Set();
+  for (const t of tags) impliedBy(t).forEach((x) => { if (x !== t) hidden.add(x); });
+  return CHIP_ORDER.filter((t) => tags.has(t) && !hidden.has(t)).slice(0, 2);
 }
 
 // §c.5 (UX): the day counts a program offers at a tier.
