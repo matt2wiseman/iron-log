@@ -31,7 +31,7 @@ function dayProgress(day){
   return { total: cards.length, done: cards.filter(c => loggedFor(c)).length };
 }
 
-const sessionTitle = day => day.sessions.map(x => x.label).join(" + ");
+const sessionTitle = day => [...new Set(day.sessions.map(x => x.label))].join(" + ");
 // "Week 3 of 6" for programs on one shared block; per-lift programs show it on each card.
 function weekText(day){
   const pos = position(day.date);

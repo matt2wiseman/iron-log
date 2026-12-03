@@ -60,6 +60,13 @@ nav.tabbar svg { width: 19px; height: 19px; }
 .pill { flex-shrink: 0; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.02em; background: #1C1E22; color: #8B8F96; border: none; cursor: pointer; }
 .pill.active { background: #E4572E; color: #121316; }
+/* Day pills: a dot under training days, a check once everything is logged. */
+.pill.train { position: relative; }
+.pill.train::after { content: ""; position: absolute; bottom: 2px; left: 50%; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: currentColor; opacity: .7; }
+.pill-done { display: inline-flex; margin-left: 4px; vertical-align: -1px; }
+.pill-done svg { width: 11px; height: 11px; }
+.card.info { border: 1px solid #4F7BAE; }
+.plan-banner { margin-bottom: 12px; }
 
 .lbl { font-size: 10px; text-transform: uppercase; color: #8B8F96; letter-spacing: 0.03em; margin-bottom: 4px; }
 input[type="text"], input[type="number"], textarea, input[inputmode] {
