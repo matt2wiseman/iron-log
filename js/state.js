@@ -238,10 +238,29 @@ export function initFromData(data){
   const t = data.setTicks || {};
   if(t.weekId === week) STATE.setTicks = t.ticks || {};
   else { STATE.setTicks = {}; if(Object.keys(t).length) store.set("setTicks", { weekId: week, ticks: {} }); }
+  rekeyUpgradedTicks(week);
 
   STATE.drafts = {};
   STATE.wod = {};
   STATE.loaded = true;
+}
+
+// Ticks from the old app come through the upgrade keyed by slot alone; cards
+// key them `${planDate}|${slotId}`. Put each on the date its slot is planned
+// this week (the first, if the slot repeats), or drop it if it isn't.
+function rekeyUpgradedTicks(week){
+  const bare = Object.keys(STATE.setTicks).filter(k => !k.includes("|"));
+  if(!bare.length) return;
+  let plan = [];
+  try{ plan = weekPlan(week); }catch{ plan = []; }
+  const next = { ...STATE.setTicks };
+  for(const slot of bare){
+    delete next[slot];
+    const day = plan.find(d => d.sessions.some(x => x.parts.some(p => p.slotId === slot)));
+    if(day && !next[`${day.date}|${slot}`]) next[`${day.date}|${slot}`] = STATE.setTicks[slot];
+  }
+  STATE.setTicks = next;
+  store.set("setTicks", { weekId: week, ticks: next });
 }
 
 // ---------- Day and week rollover ----------
