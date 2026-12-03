@@ -167,24 +167,129 @@ export function setWeek(weekIndex, lift = null){
   persistProgramStates({ ...STATE.programStates, [key]: { ...st, events: [...(st.events || []), ev] } });
 }
 
-// Follow another program. Its settings and state are created the first time
-// (first block starts this week, every known max carried over); a program
-// followed before picks up where it was.
-export function switchProgram(key){
-  if(key === activeKey()) return false;
-  const r = ensureProgram({ profile: STATE.profile, programStates: STATE.programStates }, key, { now: now() });
-  if(r.created) persistProgramStates(r.programStates);
-  persistProfile({ ...r.profile, activeProgram: key });
-  return true;
+// ---------- Program tab: the week's layout and plan changes ----------
+// Settings in force in a training week: the profile, or a dated change's
+// `prev` while that change waits for its week.
+export function weekSettings(weekId = thisWeekId(), key = activeKey()){
+  return G.settingsAt(settingsFor(key), (STATE.programStates[key] || {}).events || [], weekId);
+}
+// The day layout in force in a training week: that week's own (a test week
+// rearranged), else the saved one, else the recommended one. Don't mutate.
+export function weekLayout(weekId = thisWeekId()){
+  return cached(`layout|${weekId}`, () => G.dayLayoutFor(activeState(), weekSettings(weekId), { weekId }));
+}
+// The recommended layout for this week's settings (the one Reset goes back to).
+export function recommendedLayout(weekId = thisWeekId()){
+  const s = weekSettings(weekId);
+  return G.dayLayoutFor({ ...activeState(), layoutOverrides: {} }, s);
+}
+const sameLayout = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+
+// The plan as one value: Program-tab undo puts a snapshot back (logs are
+// never part of it, so no plan change or undo can touch a log).
+export const planSnapshot = () => ({ profile: STATE.profile, programStates: STATE.programStates });
+export function restorePlan({ profile, programStates }){
+  if(programStates !== STATE.programStates) persistProgramStates(programStates);
+  if(profile !== STATE.profile) persistProfile(profile);
 }
 
-// A plan change through the engine (block length, level, days, race date,
-// run goal, template set): dated event plus new settings.
-// TODO(part B): the Program-tab editor shows previewPlanChange() first.
-export function changePlan(change){
-  const r = G.applyPlanChange(activeState(), STATE.profile, change, { now: now(), logs: STATE.logs });
+// Save a rearranged week from this week on, or with `weekId` for that week
+// only (a test week). The chosen training days stay as they are, so Reset
+// goes back to the recommended layout on them; a layout equal to that is
+// stored as no layout at all.
+export function saveWeekLayout(layout, { weekId = null } = {}){
+  const key = activeKey(), s = weekSettings();
+  let st;
+  if(!weekId && sameLayout(layout, recommendedLayout())) st = G.resetLayout(activeState(), STATE.profile, { settings: s }).state;
+  else st = G.saveLayout(activeState(), STATE.profile, layout, { settings: s, ...(weekId ? { weekId } : {}) }).state;
+  persistProgramStates({ ...STATE.programStates, [key]: st });
+}
+// Reset to the recommended layout (with `weekId`, drop that week's own).
+export function resetWeekLayout({ weekId = null } = {}){
+  const r = G.resetLayout(activeState(), STATE.profile, { settings: weekSettings(), ...(weekId ? { weekId } : {}) });
   persistProgramStates({ ...STATE.programStates, [activeKey()]: r.state });
-  persistProfile(r.profile);
+}
+
+// What a plan change would do (engine §e.6): effective week, layout reset.
+export function previewChange(change){
+  return G.previewPlanChange(activeState(), STATE.profile, change, { now: now(), logs: STATE.logs });
+}
+
+// Write a changed plan for the active program. resetLayout: a saved layout
+// for the new settings goes (the custom day order makes way for the
+// recommended one). A change from a later week leaves this week as it is.
+function commitPlan(st, profile, { effWeek, resetLayout = false } = {}){
+  const key = activeKey(), week = thisWeekId();
+  const before = weekLayout(week);
+  if(resetLayout){
+    const s = G.settingsAt(profile.programs[key], st.events || [], effWeek);
+    const k = G.layoutKey(s.tier, s.daysPerWeek, s.templateSet);
+    const lo = { ...(st.layoutOverrides || {}) };
+    for(const o of Object.keys(lo)){ const [base, w] = o.split("@"); if(base === k && (!w || w >= effWeek)) delete lo[o]; }
+    st = { ...st, layoutOverrides: lo };
+  }
+  if(effWeek > week){
+    const s = G.settingsAt(profile.programs[key], st.events || [], week);
+    if(!sameLayout(before, G.dayLayoutFor(st, s, { weekId: week }))) st = G.saveLayout(st, profile, before, { settings: s, weekId: week }).state;
+  }
+  persistProgramStates({ ...STATE.programStates, [key]: st });
+  persistProfile(profile);
+}
+
+// A plan change (block length, level, days, race date, run goal, template
+// set) after the person has seen its preview. `change` may be a list (a
+// level that needs another day count). start: the week a new block begins.
+export function changePlan(change, { start = null, resetLayout = false } = {}){
+  const list = Array.isArray(change) ? change : [change];
+  let st = activeState(), profile = STATE.profile;
+  const o = { now: now(), logs: STATE.logs };
+  for(const c of list) ({ state: st, profile } = G.applyPlanChange(st, profile, c, o));
+  if(start) st = { ...st, events: [...st.events, { type: "start", at: o.now.toISOString(), weekId: start, source: "user" }] };
+  const effWeek = list.map(c => G.effectiveWeekFor(c, { ...o, program: activeKey() })).sort()[0];
+  commitPlan(st, profile, { effWeek: start && start < effWeek ? start : effWeek, resetLayout });
+}
+
+// Follow another program. The one followed now pauses where it is; the other
+// picks up where it paused (within a few weeks, else a new block, maxes kept)
+// or is set up the first time (first block this week, every max carried
+// over). dry: work it out without saving.
+export function changeProgram(key, { dry = false } = {}){
+  const from = activeKey();
+  if(key === from) return null;
+  const o = { now: now(), logs: STATE.logs };
+  let programStates = { ...STATE.programStates };
+  if(programStates[from]) programStates[from] = G.pauseProgram(programStates[from], { ...o, settings: settingsFor(from) });
+  const r = ensureProgram({ profile: STATE.profile, programStates }, key, { now: o.now });
+  programStates = r.programStates;
+  let res = { kind: null, paused: null, weeksAway: 0 };
+  if(!r.created){
+    res = G.resumeProgram(programStates[key], { now: o.now, settings: r.profile.programs[key] });
+    programStates = { ...programStates, [key]: res.state };
+  }
+  const profile = { ...r.profile, activeProgram: key };
+  const out = { created: r.created, kind: res.kind, paused: res.paused, weeksAway: res.weeksAway, profile, programStates };
+  if(dry) return out;
+  persistProgramStates(programStates);
+  persistProfile(profile);
+  return out;
+}
+export const switchProgram = key => !!changeProgram(key);
+
+// Decision 1: the classic CrossFit week -> the standard one, offered on the
+// Program tab while CrossFit Class Supplement is followed on the classic week.
+export function templateOfferNow(){
+  if(activeKey() !== "crossfitClass") return null;
+  return G.templateOffer(STATE.profile, activeState());
+}
+export function dismissTemplateOffer(){
+  persistProgramStates({ ...STATE.programStates, [activeKey()]: G.dismissOffer(activeState(), { now: now() }) });
+}
+export function acceptTemplateOffer({ dry = false } = {}){
+  const o = { now: now(), logs: STATE.logs };
+  const r = G.acceptTemplateOffer(activeState(), STATE.profile, o);
+  if(dry) return r;
+  commitPlan(r.state, r.profile, { effWeek: G.effectiveWeekFor({ type: "templateSet" }, { ...o, program: activeKey() }), resetLayout: true });
+  return r;
 }
 
 // ---------- Set ticks (this training week only) ----------
