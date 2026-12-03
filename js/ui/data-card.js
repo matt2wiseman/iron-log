@@ -3,7 +3,9 @@
 // always goes through the summary sheet, and the current data is backed up
 // first so it can be undone.
 
+import * as G from "../gen/index.js";
 import { STATE, now, reloadFromStore, render, planPositionOf } from "../state.js";
+import { programDef } from "../programs.js";
 import { store, parseImport } from "../store.js";
 import { ICONS, esc, relTime, fmtWhen, fmtDay } from "./html.js";
 import { t, opts } from "./strings.js";
@@ -52,8 +54,10 @@ export function renderDataGroup(){
 // ---------- Download ----------
 // Phones with a share sheet for files (iOS) get the share sheet, so the file
 // can go to Files or iCloud; everything else downloads it.
-export async function downloadExport(){
-  const { filename, json } = store.exportData(now());
+// `payload` defaults to the current data; the upgrade-failure screen passes
+// store.exportOld() so the download holds the untouched old data.
+export async function downloadExport(payload = null){
+  const { filename, json } = payload || store.exportData(now());
   const coarse = typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   if(coarse && typeof File === "function" && navigator.canShare && navigator.share){
     try{
@@ -85,8 +89,20 @@ function sessionCount(logs){
   }
   return days.size;
 }
+// Counts for the restore summary. Schema 2 derives PRs and maxes from the
+// logs and the active program's events; schema 1 (an old backup) stored them.
 function counts(data){
   const arr = k => Array.isArray(data && data[k]) ? data[k].length : 0;
+  if(data && data.programStates){
+    let prs = arr("legacyPrs"), maxes = 0;
+    try{
+      const logs = Array.isArray(data.logs) ? data.logs : [];
+      prs += G.personalRecords(logs).length;
+      const key = data.profile.activeProgram;
+      maxes = Object.keys(G.trainingMaxes(data.programStates[key], logs, G.planDateKey(now()), { ctxFor: G.tmCtxFor(programDef(key)) })).length;
+    }catch{}
+    return { logs: sessionCount(data.logs), prs, journal: arr("journal"), maxes };
+  }
   const maxes = data && data.oneRMs && typeof data.oneRMs === "object" ? Object.values(data.oneRMs).filter(v => v > 0).length : 0;
   return { logs: sessionCount(data && data.logs), prs: arr("prs"), journal: arr("journal"), maxes };
 }
@@ -130,13 +146,13 @@ export function confirmRestore(fileData, { savedAt, reason }){
 async function replaceWith(data, reason){
   const before = store.snapshot();
   if(store.backups) await store.backups.add(before, reason, now());
-  await store.replaceAll(data);
+  await store.replaceAll(data, { now: now() });
   reloadFromStore();
   dataMessage = null;
   render();
   snackbar(one(t("imp.done", { n: counts(data).logs }), counts(data).logs), { label: t("common.undo"), onClick: async () => {
     if(store.backups) await store.backups.add(store.snapshot(), "before-restore", now());
-    await store.replaceAll(before.data);
+    await store.replaceAll(before.data, { now: now() });
     reloadFromStore();
     render();
     snackbar(t("common.undone"));
@@ -177,7 +193,7 @@ async function paintBackups(){
   el.querySelectorAll(".restore-btn").forEach(btn => {
     btn.onclick = async () => {
       const rec = store.backups ? await store.backups.get(btn.dataset.backup) : null;
-      const parsed = rec ? parseImport(JSON.stringify({ app: "iron-log", schemaVersion: rec.schemaVersion || 0, data: rec.data })) : { ok: false, code: "invalid" };
+      const parsed = rec ? parseImport(JSON.stringify({ app: "iron-log", schemaVersion: rec.schemaVersion || 0, data: rec.data }), { now: now() }) : { ok: false, code: "invalid" };
       if(!parsed.ok){ say(t(parsed.code === "newer" ? "imp.newer" : "imp.invalid"), true); return; }
       confirmRestore(parsed.data, { savedAt: rec.createdAt, reason: "before-restore" });
     };
@@ -202,7 +218,7 @@ export function attachDataGroup(){
       if(!f) return;
       let text;
       try{ text = await f.text(); }catch{ say(t("imp.invalid"), true); return; }
-      const res = parseImport(text);
+      const res = parseImport(text, { now: now() });
       if(!res.ok){ say(t(res.code === "newer" ? "imp.newer" : "imp.invalid"), true); return; }
       say("", false);
       confirmRestore(res.data, { savedAt: res.exportedAt, reason: "before-import" });

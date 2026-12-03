@@ -77,11 +77,11 @@ test("parseWod turns every failure into a friendly sentence", async () => {
 });
 
 test("WOD history: edits update the linked entry instead of duplicating it", () => {
-  const ctx = { day: "Monday", now: new Date(2026, 11, 2, 10), id: "w1" };
+  const ctx = { day: "Monday", now: new Date(2026, 11, 2, 10), id: "w1", date: "2026-11-30" };
   const w = { title: "Fran", format: "For Time", movements: [{ name: "Thruster", scheme: "21-15-9", load: "42.5" }], rawText: "fran", result: "5:12" };
   const { id, patch } = logWod({ logs: [] }, w, ctx);
   assert.equal(id, "w1");
-  assert.deepEqual(patch.logs[0], { id: "w1", date: ctx.now.toISOString(), day: "Monday", type: "customWod", ...wodLogFields(w) });
+  assert.deepEqual(patch.logs[0], { id: "w1", schema: 2, date: ctx.now.toISOString(), day: "Monday", planDate: "2026-11-30", type: "customWod", ...wodLogFields(w) });
   const dayWod = { ...w, savedToHistory: true, historyLogId: id };
   const always = () => true;
   assert.equal(findWodHistoryLog(patch.logs, "Monday", dayWod, always).id, "w1");

@@ -2,7 +2,7 @@
 // keeps the app usable when something goes wrong (render errors stay inside
 // the tab; failed saves show a persistent banner).
 
-import { STATE, hooks, loadState, autoBackup, markSeen, rollover, activeProgram } from "./state.js";
+import { STATE, hooks, loadState, autoBackup, markSeen, rollover, activeProgram, now } from "./state.js";
 import { store } from "./store.js";
 import { ACCENT, ICONS, esc, iconSpan } from "./ui/html.js";
 import { renderToday, attachTodayHandlers } from "./ui/today.js";
@@ -89,6 +89,29 @@ function errorCard(where, err){
   </div>`;
 }
 
+// Startup failed, so there is no data for the tabs to show.
+//   upgrade-failed: the old data couldn't be upgraded. Nothing was written -
+//   the old keys are as they were and a backup was taken first - so the
+//   download is that old data, exactly as stored.
+function renderBootError(el, err){
+  document.querySelectorAll('[data-tab]').forEach(b => { b.disabled = true; });
+  if(err && err.code === "upgrade-failed"){
+    el.innerHTML = upgradeFailedCard();
+    el.querySelector('.error-export-btn').onclick = () => downloadExport(store.exportOld(now()));
+    return;
+  }
+  el.innerHTML = errorCard("Your data", err);
+  el.querySelector('.error-export-btn').onclick = () => downloadExport();
+}
+
+function upgradeFailedCard(){
+  return `<div class="card warn error-card" role="alert">
+    <div class="disp" style="font-size:16px;font-weight:600">${esc(t('upg.failed.title'))}</div>
+    <div class="small muted" style="margin-top:4px">${esc(t('upg.failed'))}</div>
+    <button class="btn btn-primary error-export-btn" style="margin-top:10px">${ICONS.download}<span>${esc(t('save.fail.download'))}</span></button>
+  </div>`;
+}
+
 // Header subtitle: the active program's name.
 function programName(){
   try{ return activeProgram().name; }catch{ return ""; }
@@ -97,6 +120,7 @@ function programName(){
 function renderMain(){
   const el = document.getElementById('main-content');
   if(!el) return;
+  if(STATE.bootError){ renderBootError(el, STATE.bootError); return; }
   rollover();
   const sub = document.getElementById('hdr-program');
   if(sub) sub.textContent = programName();
@@ -145,9 +169,8 @@ async function boot(){
     // Repair should make this unreachable; if not, still show the app shell.
     console.error("Iron Log: startup failed", err);
     STATE.loaded = true;
+    STATE.bootError = err;
     render();
-    const el = document.getElementById('main-content');
-    if(el){ el.innerHTML = errorCard("Your data", err); el.querySelector('.error-export-btn').onclick = () => downloadExport(); }
     return;
   }
   markSeen();

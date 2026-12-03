@@ -1,233 +1,269 @@
-// Exercise cards on the Today tab: strength, accessory, run, skill and
-// conditioning. Each returns an HTML string; handlers live in today.js.
-// Every rendered exercise is kept in CARDS by id, so handlers look it up
-// instead of parsing JSON out of an attribute.
+// Exercise cards on the Today tab, one per planned part (js/gen
+// sessionsForDate): lift, accessory, run, skill, conditioning and note.
+// Each returns an HTML string; handlers live in today.js. Every rendered card
+// is kept in CARDS by its key, so handlers look it up instead of parsing JSON
+// out of an attribute.
+//
+// A card's key is `${planDate}|${slotId}`: the same session can appear twice
+// in a week (an easy run on Tuesday and Friday), so the slot alone is not
+// enough. Drafts and set ticks use the same key.
 
-import { STATE, now, paces, setTicksFor } from "../state.js";
-import { recommendedWeight } from "../engine/loads.js";
-import { isThisTrainingWeek } from "../engine/dates.js";
+import * as G from "../gen/index.js";
+import { STATE, now, setTicksFor, maxes, position, currentPaces, activeProgram } from "../state.js";
 import { logLine } from "../engine/copytext.js";
-import { fmtTime, fillPaces, paceText, PACE_NAMES } from "../engine/paces.js";
-import { ACCENT, GOOD, esc, fmtDate, iconSpan, numInput } from "./html.js";
-import { roleChip, prescriptionLine, rirLine, blockBadge } from "./prescription.js";
+import { fmtTime } from "../engine/paces.js";
+import { cardFor, logForCard, lastLogFor } from "../engine/logbook.js";
+
+export { cardFor };
+import { GOOD, esc, fmtDate, iconSpan, numInput } from "./html.js";
+import { roleChip, estimateChip, cardRole, rirLine, lpCue, cueLine } from "./prescription.js";
+import { t } from "./strings.js";
 
 export const CARDS = new Map();
-const register = ex => { CARDS.set(ex.id, ex); };
+const register = card => { CARDS.set(card.key, card); };
 
 // Values typed into a card but not yet logged survive re-renders (logging
 // another card, switching day, opening a section) until this card is logged
 // or the calendar day changes. See saveDraft in today.js.
-const draftFor = id => (STATE.drafts && STATE.drafts[id]) || {};
+const draftFor = key => (STATE.drafts && STATE.drafts[key]) || {};
+const repsOf = r => Array.isArray(r) ? r[0] : r;
+const weekOf = d => G.weekIdAt(d);
+
+// This card's entry this week, if logged.
+export const loggedFor = card => logForCard(STATE.logs, card, { weekOf });
+export const isLoggable = part => part.kind !== "note";
 
 // Small progress line so a part-finished lift is obvious at a glance. Always
 // rendered (blank at zero) so the tick handler has an element to update.
-export function tickProgress(exId, count){
-  const done = setTicksFor(exId, count).filter(Boolean).length;
+export function tickProgress(key, count){
+  const done = setTicksFor(key, count).filter(Boolean).length;
   const all = done === count && count > 0;
   return `<div class="xsmall tick-progress" style="margin-top:10px;color:${all?GOOD:'#8B8F96'}">${done?`${done}/${count} sets ticked${all?' - ready to log':''}`:''}</div>`;
 }
 
-export function setRows(ex, prefill, showWeight){
-  const ticks = setTicksFor(ex.id, ex.sets);
-  const unitLbl = ex.repUnit === "m" ? "Metres" : ex.repUnit === "s" ? "Seconds" : "Reps";
+export function setRows(card, prefill, { weight = true, weightLabel = "Weight kg" } = {}){
+  const count = prefill.length;
+  const ticks = setTicksFor(card.key, count);
+  const unitLbl = card.repUnit === "m" ? "Metres" : card.repUnit === "s" ? "Seconds" : "Reps";
   let rows = `<div class="setrow head"><div></div><div></div>
-    <div class="lbl">${unitLbl}${ex.perSide ? " /side" : ""}</div>${showWeight?`<div class="lbl">Weight kg</div>`:`<div class="lbl">&nbsp;</div>`}</div>`;
-  for(let i=0;i<ex.sets;i++){
+    <div class="lbl">${unitLbl}${card.perSide ? " /side" : ""}</div>${weight?`<div class="lbl">${esc(weightLabel)}</div>`:`<div class="lbl">&nbsp;</div>`}</div>`;
+  for(let i=0;i<count;i++){
     const p = prefill[i] || {};
     rows += `<div class="setrow ${ticks[i]?'ticked':''}" data-set="${i}">
       <input type="checkbox" class="settick" data-tickidx="${i}" ${ticks[i]?'checked':''} aria-label="Set ${i+1} done"/>
       <div class="setno">${i+1}</div>
-      ${numInput('f-reps', p.reps ?? ex.reps, '')}
-      ${showWeight ? numInput('f-weight', p.weight ?? '', '-') : `<div class="xsmall muted" style="text-align:center">bodyweight</div>`}
+      ${numInput('f-reps', p.reps ?? repsOf(card.reps) ?? '', '')}
+      ${weight ? numInput('f-weight', p.weight ? p.weight : '', '-') : `<div class="xsmall muted" style="text-align:center">bodyweight</div>`}
     </div>`;
   }
   return rows;
 }
 
-// "Last time" matches on the MOVEMENT, so switching program keeps showing what
-// you last did on that lift. "Logged this week" and edit/delete stay keyed to
-// the exercise id, so they only ever act on this program's own entry.
-// "Last time" prefers this exact session (so a light day compares with the
-// last light day, not Monday's heavy sets), then falls back to the same
-// MOVEMENT anywhere - which is what carries history across programs.
-export function lastEntryFor(ex){
-  const id = typeof ex === "string" ? ex : ex.id;
-  const mv = typeof ex === "string" ? null : ex.movement;
-  const byDate = (a,b)=> new Date(b.date) - new Date(a.date);
-  const same = STATE.logs.filter(l => l.exerciseId === id).sort(byDate)[0];
-  if(same || !mv) return same;
-  return STATE.logs.filter(l => l.movement === mv && !l.isTest).sort(byDate)[0];
-}
-export function loggedThisWeek(exId){
-  return STATE.logs.find(l=>l.exerciseId===exId && isThisTrainingWeek(l.date, now()));
+const rep = (n, row) => Array.from({ length: Math.max(1, n || 1) }, () => ({ ...row }));
+
+// The rows a lift card starts with: top set(s) then back-off sets where the
+// engine gives them, else sets x reps at the prescribed weight.
+function plannedLiftRows(rx){
+  if(rx.top && rx.backoff) return [...rep(rx.top.sets, { reps: repsOf(rx.top.reps), weight: rx.top.kg ?? '' }),
+                                   ...rep(rx.backoff.sets, { reps: repsOf(rx.backoff.reps), weight: rx.backoff.kg ?? '' })];
+  return rep(rx.sets, { reps: repsOf(rx.reps), weight: rx.kg ?? '' });
 }
 
-export function strengthCard(ex){
-  register(ex);
-  const rec = recommendedWeight(ex, STATE.oneRMs, STATE.logs);
-  const already = loggedThisWeek(ex.id);
-  const last = already ? null : lastEntryFor(ex);
-  // When already logged, the rows show what was actually recorded so it can
-  // be corrected in place; otherwise they show the prescription.
-  const draft = draftFor(ex.id);
-  const base = already && already.setDetails && already.setDetails.length
-    ? already.setDetails
-    : Array.from({length:ex.sets}, () => ({ reps: ex.reps, weight: rec ? rec : '' }));
-  const prefill = draft.rows || base;
-  const rowCount = draft.rows ? draft.rows.length : already ? base.length : ex.sets;
-  return `<div class="card ${ex.isTest?'test':''}" data-card="${esc(ex.id)}" data-extype="strength"
-      ${already?`data-logid="${esc(already.id)}"`:''}>
-    <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div>
-        <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.name)}${roleChip(ex.role)}</div>
-        <div class="xsmall muted" style="margin-top:2px">${esc(prescriptionLine(ex, rec))}</div>
-        ${ex.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(ex.style)}</div>` : ''}
-        ${rirLine(ex)}
-        ${blockBadge(ex)}
+const topWeight = l => l && Array.isArray(l.setDetails) && l.setDetails.length ? Math.max(...l.setDetails.map(s => s.weight || 0)) : null;
+
+function lastTimeBox(card, last){
+  if(last) return `<div class="card sub" style="margin-top:10px"><div class="lbl">${esc(t("card.lastTime"))} · ${esc(fmtDate(last.date))}</div>
+    <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(logLine(last))}</div></div>`;
+  if(card.kind === "lift" || card.kind === "accessory")
+    return `<div class="xsmall muted" style="margin-top:8px">${esc(t("card.lastTime.first", { exercise: card.name }))}</div>`;
+  return '';
+}
+
+function loggedLine(already){
+  return `<div class="xsmall good logged-line" style="margin-top:10px">${esc(t("card.logged", { date: fmtDate(already.date), edited: already.editedAt ? " (edited)" : "" }))}</div>`;
+}
+
+function actions(already, logClass, logLabel, updClass){
+  return already
+    ? `<div class="flex-gap" style="margin-top:12px">
+         <button class="btn btn-primary ${updClass}" style="flex:1">Update</button>
+         <button class="btn btn-ghost delete-log-btn" aria-label="Delete this entry" style="flex:0 0 46px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
+       </div>`
+    : `<button class="btn btn-primary ${logClass}" style="margin-top:12px">${esc(logLabel)}</button>`;
+}
+
+function header(card, extra = ''){
+  const rx = card.rx;
+  return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
+      <div style="min-width:0">
+        <div class="disp" style="font-size:16px;font-weight:600">${esc(card.name)}${roleChip(cardRole(card.part))}${estimateChip(rx)}</div>
+        ${card.swapped ? `<div class="xsmall muted" style="margin-top:2px">for ${esc(G.exerciseName(G.defaultData().library, card.swapped.from))}</div>` : ''}
+        ${extra}
       </div>
-      <span style="display:${already?'inline-flex':'none'}">${iconSpan('check',18,GOOD)}</span>
-    </div>
-    ${last ? `<div class="card sub" style="margin-top:10px"><div class="lbl">Last time</div>
-      <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(logLine(last))}</div></div>`:''}
-    ${already ? `<div class="xsmall good" style="margin-top:10px">Logged ${fmtDate(already.date)}${already.editedAt?' (edited)':''} - adjust below to correct it</div>`:tickProgress(ex.id, rowCount)}
-    <div style="margin-top:12px">${setRows({...ex, sets:rowCount}, prefill, true)}</div>
+      <span class="logged-check" style="display:${loggedFor(card)?'inline-flex':'none'}">${iconSpan('check',18,GOOD)}</span>
+    </div>`;
+}
+
+// "Week 3 of 6" for a lift that runs its own block (staggered programs).
+function liftWeekBadge(card){
+  const pos = position(card.planDate);
+  const lp = pos && pos.staggered && card.lift ? pos.perLift && pos.perLift[card.lift] : null;
+  if(!lp || lp.weekIndex == null) return '';
+  const label = card.isTest ? " · test" : lp.overdue ? " · test overdue" : lp.weekType === "D" ? " · deload" : "";
+  return `<div class="xsmall" style="text-transform:uppercase;letter-spacing:0.03em;color:${card.isTest ? GOOD : '#8B8F96'};margin-top:4px">Week ${lp.weekIndex + 1} of ${lp.blockWeeks}${label}</div>`;
+}
+
+function estimateLines(rx){
+  if(rx.find && !rx.isTest){
+    const total = (repsOf(rx.reps) || 0) + (rx.rir || 0);
+    return `<div class="xsmall muted" style="margin-top:4px">${esc(total ? t("card.find.line", { total }) : t("card.find"))}</div>`;
+  }
+  if(rx.estimated) return `<div class="xsmall muted" style="margin-top:4px">${esc(t("card.estimatedMax.line"))}</div>`;
+  return '';
+}
+
+// ---------- Lift (barbell and weighted work with a training max) ----------
+export function liftCard(card){
+  register(card);
+  const rx = card.rx;
+  const already = loggedFor(card);
+  const last = lastLogFor(STATE.logs, card, already && already.id);
+  const draft = draftFor(card.key);
+  const base = already && already.setDetails && already.setDetails.length ? already.setDetails : plannedLiftRows(rx);
+  const prefill = draft.rows || base;
+  const bodyweight = rx.loadMode === "bodyweight";
+  const added = rx.loadMode === "addedLoad";
+  let cue = null;
+  if(rx.model === "lp"){
+    const lastKg = topWeight(last);
+    if(already){
+      const program = activeProgram();
+      const tm = maxes(card.planDate)[card.exercise];
+      try{ cue = lpCue(rx, { logged: already, lastKg: topWeight(already),
+        next: G.nextLoad(card.exercise, STATE.logs.filter(l => l.date <= already.date), { block: program.blocks[rx.blockKey], lift: rx.lift, tm: tm ? tm.kg : null }) }); }catch{ cue = null; }
+    } else cue = lpCue(rx, { lastKg });
+  }
+  const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
+        ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}
+        ${rirLine(rx)}${estimateLines(rx)}${cueLine(cue)}${liftWeekBadge(card)}`;
+  return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="sets"
+      ${already?`data-logid="${esc(already.id)}"`:''}>
+    ${header(card, extra)}
+    ${already ? '' : lastTimeBox(card, last)}
+    ${already ? loggedLine(already) : tickProgress(card.key, prefill.length)}
+    <div style="margin-top:12px">${setRows(card, prefill, { weight: !bodyweight, weightLabel: added ? "Added kg" : "Weight kg" })}</div>
     <div class="xsmall accent form-error" role="alert"></div>
-    ${already
-      ? `<div class="flex-gap">
-           <button class="btn btn-primary update-sets-btn" style="flex:1">Update</button>
-           <button class="btn btn-ghost delete-log-btn" style="flex:0 0 46px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
-         </div>`
-      : `<button class="btn btn-primary log-sets-btn">${ex.isTest ? 'Log Test' : 'Log Sets'}</button>`}
+    ${actions(already, "log-sets-btn", card.isTest ? "Log Test" : "Log Sets", "update-sets-btn")}
   </div>`;
 }
 
-export function accessoryCard(ex){
-  register(ex);
-  const already = loggedThisWeek(ex.id);
-  const last = already ? null : lastEntryFor(ex);
-  // Programmed accessories declare bodyweight explicitly. Guessing from the
-  // name is only for pasted WODs - it mislabelled "Chest-supported Row".
-  const showWeight = !ex.bodyweight;
+// ---------- Accessory ----------
+export function accessoryCard(card){
+  register(card);
+  const rx = card.rx;
+  const already = loggedFor(card);
+  const last = lastLogFor(STATE.logs, card, already && already.id);
   const lastSets = last && last.setDetails ? last.setDetails : [];
-  const draft = draftFor(ex.id);
+  const draft = draftFor(card.key);
+  const showWeight = rx.loadMode !== "bodyweight";
   const base = already && already.setDetails && already.setDetails.length
     ? already.setDetails
-    : Array.from({length:ex.sets}, (_,i) => ({
-        reps: lastSets[i]?.reps ?? ex.reps,
-        weight: lastSets[i]?.weight ?? (lastSets[0]?.weight ?? ''),
+    : rep(rx.sets, {}).map((_, i) => ({
+        reps: lastSets[i]?.reps ?? repsOf(rx.reps),
+        weight: rx.kg ?? lastSets[i]?.weight ?? lastSets[0]?.weight ?? '',
       }));
   const prefill = draft.rows || base;
-  const rowCount = draft.rows ? draft.rows.length : already ? base.length : ex.sets;
-  const unit = ex.repUnit || "";
-  return `<div class="card" data-card="${esc(ex.id)}" data-extype="accessory"
+  const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
+        ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}${estimateLines(rx)}`;
+  return `<div class="card" data-card="${esc(card.key)}" data-extype="sets"
       ${already?`data-logid="${esc(already.id)}"`:''}>
-    <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div>
-        <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.name)}</div>
-        <div class="xsmall muted" style="margin-top:2px">Suggested ${ex.sets} x ${ex.reps}${unit === "s" ? " sec" : unit}${ex.perSide ? " each side" : ""}</div>
-        <div class="small muted" style="margin-top:2px">${esc(ex.detail)}</div>
-      </div>
-      <span style="display:${already?'inline-flex':'none'}">${iconSpan('check',18,GOOD)}</span>
-    </div>
-    ${last ? `<div class="card sub" style="margin-top:10px"><div class="lbl">Last time</div>
-      <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(logLine(last))}</div></div>`:''}
-    ${already ? `<div class="xsmall good" style="margin-top:10px">Logged ${fmtDate(already.date)}${already.editedAt?' (edited)':''} - adjust below to correct it</div>`:tickProgress(ex.id, rowCount)}
-    <div style="margin-top:12px">${setRows({...ex, sets:rowCount}, prefill, showWeight)}</div>
+    ${header(card, extra)}
+    ${already ? '' : lastTimeBox(card, last)}
+    ${already ? loggedLine(already) : tickProgress(card.key, prefill.length)}
+    <div style="margin-top:12px">${setRows(card, prefill, { weight: showWeight })}</div>
     <div class="xsmall accent form-error" role="alert"></div>
-    ${already
-      ? `<div class="flex-gap">
-           <button class="btn btn-primary update-sets-btn" style="flex:1">Update</button>
-           <button class="btn btn-ghost delete-log-btn" style="flex:0 0 46px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
-         </div>`
-      : `<button class="btn btn-primary log-sets-btn">Log Sets</button>`}
+    ${actions(already, "log-sets-btn", "Log Sets", "update-sets-btn")}
   </div>`;
 }
 
-export function runCard(ex){
-  register(ex);
-  const already = loggedThisWeek(ex.id);
-  const last = already ? null : lastEntryFor(ex);
-  const p = paces();
-  const keys = Array.from(new Set((ex.prescription.match(/\{([ITEG])\}/g) || []).map(t => t[1])));
-  const paceLine = keys.map(k => `${PACE_NAMES[k]} ${paceText(k, p)}`).join(" &middot; ");
-  const draft = draftFor(ex.id);
-  const kmVal = draft.km ?? (already ? already.km : (ex.isTest ? (ex.testKm || 10) : ""));
+// ---------- Run (paces from runGoal / the latest time trial, VDOT) ----------
+export function pacesLine(p){
+  if(!p) return `<div class="xsmall accent" style="margin-top:4px">${esc(t("card.paces.none"))}</div>`;
+  return `<div class="xsmall muted tab-num" style="margin-top:4px">Easy ${esc(p.text.E)} · Threshold ${esc(p.text.T)} · Interval ${esc(p.text.I)}</div>`;
+}
+export function pacesSource(p, goal){
+  if(!p) return '';
+  if(p.source === "timeTrial"){
+    const tt = G.latestTimeTrial(STATE.logs, G.planDateKey(now()));
+    return t("card.paces.tt", { date: tt ? fmtDate(tt.date) : "-" });
+  }
+  return t("card.paces.goal", { goal: `${goal.distanceM === 21097.5 ? "half marathon" : `${goal.distanceM / 1000}k`} in ${fmtTime(goal.timeSec)}` });
+}
+
+export function runCard(card, goal){
+  register(card);
+  const rx = card.rx;
+  const already = loggedFor(card);
+  const last = already ? null : lastLogFor(STATE.logs, card);
+  const p = currentPaces();
+  const draft = draftFor(card.key);
+  const kmVal = draft.km ?? (already ? already.km : (card.isTest ? (rx.km || 5) : ""));
   const timeVal = draft.time ?? (already ? fmtTime(already.sec) : "");
   const notesVal = draft.notes ?? (already ? already.notes || '' : '');
-  return `<div class="card ${ex.isTest?'test':''}" data-card="${esc(ex.id)}" data-extype="run"
+  const name = card.isTest ? (card.name && card.name !== "Run" ? card.name : "Time Trial") : card.name;
+  const extra = `<div class="small rx-line" style="margin-top:4px;color:#d6d3d1;line-height:1.45">${esc(rx.text || "")}</div>
+        ${card.isTest ? '' : pacesLine(p)}
+        ${p && !card.isTest ? `<div class="xsmall muted" style="margin-top:2px">${esc(pacesSource(p, goal))}</div>` : ''}`;
+  return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="run"
       ${already?`data-logid="${esc(already.id)}"`:''}>
-    <div style="display:flex;justify-content:space-between;align-items:flex-start">
-      <div>
-        <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.isTest ? "10k Time Trial" : ex.name)}${roleChip(ex.isTest ? "test" : ex.role === "light" ? "light" : "run")}</div>
-        <div class="small" style="margin-top:4px;color:#d6d3d1;line-height:1.45">${esc(fillPaces(ex.prescription, p))}</div>
-        ${p ? (ex.isTest ? '' : `<div class="xsmall muted" style="margin-top:4px">${paceLine}</div>`)
-            : `<div class="xsmall accent" style="margin-top:4px">Set your current 10k time in Lifts to get exact paces.</div>`}
-        <div class="xsmall" style="text-transform:uppercase;letter-spacing:0.03em;color:#8B8F96;margin-top:4px">Week ${ex.weekInBlock}/${ex.totalWeeks} - ${esc(ex.blockLabel)}${ex.isTest?' - Test Day':''}</div>
-      </div>
-      <span style="display:${already?'inline-flex':'none'}">${iconSpan('check',18,GOOD)}</span>
-    </div>
-    ${last ? `<div class="card sub" style="margin-top:10px"><div class="lbl">Last time</div>
-      <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(last.result)}</div></div>`:''}
-    ${already ? `<div class="xsmall good" style="margin-top:10px">Logged ${fmtDate(already.date)}${already.editedAt?' (edited)':''} - adjust below to correct it</div>`:''}
+    ${header({ ...card, name }, extra)}
+    ${last ? `<div class="card sub" style="margin-top:10px"><div class="lbl">${esc(t("card.lastTime"))} · ${esc(fmtDate(last.date))}</div>
+      <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(last.result || "")}</div></div>`:''}
+    ${already ? loggedLine(already) : ''}
     <div class="grid2" style="margin-top:12px;gap:8px">
       <div><div class="lbl">Distance km</div>${numInput('f-km', kmVal, 'e.g. 8.2')}</div>
       <div><div class="lbl">Time (mm:ss)</div><input type="text" inputmode="numeric" class="f-time tab-num" value="${esc(timeVal)}" placeholder="e.g. 42:30"/></div>
     </div>
     <input type="text" class="f-notes" style="margin-top:8px" placeholder="Notes (optional) - splits, how it felt" value="${esc(notesVal)}"/>
-    <div class="xsmall accent run-error" style="margin-top:6px"></div>
-    ${already
-      ? `<div class="flex-gap" style="margin-top:8px">
-           <button class="btn btn-primary update-run-btn" style="flex:1">Update</button>
-           <button class="btn btn-ghost delete-log-btn" style="flex:0 0 46px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
-         </div>`
-      : `<button class="btn btn-primary log-run-btn" style="margin-top:8px">${ex.isTest ? 'Log Time Trial' : 'Log Run'}</button>`}
+    <div class="xsmall accent run-error" role="alert" style="margin-top:6px"></div>
+    ${actions(already, "log-run-btn", card.isTest ? "Log Time Trial" : "Log Run", "update-run-btn")}
   </div>`;
 }
 
-export function skillCard(ex){
-  register(ex);
-  const already = loggedThisWeek(ex.id);
-  const last = already ? null : lastEntryFor(ex);
-  return `<div class="card ${ex.isTest?'test':''}" data-card="${esc(ex.id)}" data-extype="skill"
+// ---------- Skill and conditioning (a text result) ----------
+export function resultCard(card){
+  register(card);
+  const rx = card.rx;
+  const already = loggedFor(card);
+  const last = already ? null : lastLogFor(STATE.logs, card);
+  const placeholder = card.kind === "skill" ? (card.isTest ? "Max unbroken reps" : "Reps / sets / notes") : (rx.unit === "cal" ? "Calories, time or rounds" : "Time, rounds, or notes");
+  const extra = `<div class="small muted rx-line" style="margin-top:4px">${esc(rx.text || "")}</div>${liftWeekBadge(card)}`;
+  return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="result"
       ${already?`data-logid="${esc(already.id)}"`:''}>
-    <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.name)}</div>
-    <div class="small muted" style="margin-top:4px">${esc(ex.prescription)}</div>
-    ${blockBadge(ex)}
-    ${last ? `<div class="card sub" style="margin-top:10px"><div class="lbl">Last logged</div>
-      <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(last.result)}</div></div>`:''}
-    ${already ? `<div class="xsmall good" style="margin-top:10px">Logged ${fmtDate(already.date)}${already.editedAt?' (edited)':''}</div>`:''}
+    ${header(card, extra)}
+    ${last ? `<div class="card sub" style="margin-top:10px"><div class="lbl">${esc(t("card.lastTime"))} · ${esc(fmtDate(last.date))}</div>
+      <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(last.result || "")}</div></div>`:''}
+    ${already ? loggedLine(already) : ''}
     <input type="text" class="result-input" style="margin-top:12px"
-      value="${esc(draftFor(ex.id).result ?? (already ? already.result : ''))}" placeholder="${ex.isTest?'Max unbroken reps':'Reps / sets / notes'}"/>
+      value="${esc(draftFor(card.key).result ?? (already ? already.result : ''))}" placeholder="${esc(placeholder)}"/>
     <div class="xsmall accent form-error" role="alert"></div>
-    ${already
-      ? `<div class="flex-gap" style="margin-top:12px">
-           <button class="btn btn-primary update-text-btn" style="flex:1">Update</button>
-           <button class="btn btn-ghost delete-log-btn" style="flex:0 0 46px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
-         </div>`
-      : `<button class="btn btn-primary log-text-btn" style="margin-top:12px">${ex.isTest?'Log Test Result':'Log Session'}</button>`}
+    ${actions(already, "log-text-btn", card.isTest ? "Log Test Result" : "Log Result", "update-text-btn")}
   </div>`;
 }
 
-export function conditioningCard(ex){
-  register(ex);
-  const already = loggedThisWeek(ex.id);
-  const last = already ? null : lastEntryFor(ex);
-  return `<div class="card" data-card="${esc(ex.id)}" data-extype="conditioning"
-      ${already?`data-logid="${esc(already.id)}"`:''}>
-    <div class="disp" style="font-size:16px;font-weight:600">${esc(ex.name)}</div>
-    <div class="small muted" style="margin-top:4px">${esc(ex.detail)}</div>
-    ${ex.cap ? `<div class="xsmall accent" style="margin-top:4px">${esc(ex.cap)}</div>`:''}
-    ${last ? `<div class="card sub" style="margin-top:10px"><div class="lbl">Last result</div>
-      <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(last.result)}</div></div>`:''}
-    ${already ? `<div class="xsmall good" style="margin-top:10px">Logged ${fmtDate(already.date)}${already.editedAt?' (edited)':''}</div>`:''}
-    <input type="text" class="result-input" style="margin-top:12px"
-      value="${esc(draftFor(ex.id).result ?? (already ? already.result : ''))}" placeholder="Time, rounds, or notes"/>
-    <div class="xsmall accent form-error" role="alert"></div>
-    ${already
-      ? `<div class="flex-gap" style="margin-top:12px">
-           <button class="btn btn-primary update-text-btn" style="flex:1">Update</button>
-           <button class="btn btn-ghost delete-log-btn" style="flex:0 0 46px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
-         </div>`
-      : `<button class="btn btn-primary log-text-btn" style="margin-top:12px">Log Result</button>`}
-  </div>`;
+// ---------- Note (nothing to log) ----------
+export function noteCard(card){
+  return `<div class="card sub"><div class="small" style="color:#d6d3d1">${esc(card.rx.text || "")}</div></div>`;
 }
+
+export function partCard(card, goal){
+  switch(card.kind){
+    case "lift": return liftCard(card);
+    case "accessory": return accessoryCard(card);
+    case "run": return runCard(card, goal);
+    case "skill": case "conditioning": return resultCard(card);
+    case "note": return noteCard(card);
+    default: return resultCard(card);
+  }
+}
+

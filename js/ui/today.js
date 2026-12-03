@@ -1,16 +1,16 @@
-// Today tab: the selected day's sessions, accessories, runs and WOD.
+// Today tab: the selected day's plan from the program engine
+// (sessionsForDate), one section per session (AM / PM where the day has two
+// bouts), plan banners, day notes, the WOD and Copy workout / Copy plan.
 
-import { STATE, now, render, renderMain, activeProgram, cyclePos, daySessions, dayAccs, dayCond, paces,
-         book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks } from "../state.js";
-import { DAY_ORDER, KIND_LABEL, dayConfig } from "../engine/data.js";
-import { isThisTrainingWeek } from "../engine/dates.js";
-import { testLabel } from "../engine/sessions.js";
+import * as G from "../gen/index.js";
+import { STATE, now, render, renderMain, activeState, activeProgram, engineProfile, dayPlan, weekPlan, position,
+         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks } from "../state.js";
+import { DAY_ORDER } from "../engine/dates.js";
 import { parseTime, fmtPace } from "../engine/paces.js";
 import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
-import { recommendedWeight } from "../engine/loads.js";
 import * as LB from "../engine/logbook.js";
 import { ACCENT, GOOD, ICONS, esc, iconSpan, section } from "./html.js";
-import { CARDS, strengthCard, accessoryCard, runCard, skillCard, conditioningCard, lastEntryFor } from "./cards.js";
+import { CARDS, cardFor, partCard, loggedFor, isLoggable } from "./cards.js";
 import { wodUi, wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
 import { wireNumFields, rawSetRows, showFormErrors, copyToClipboard } from "./components.js";
 import { readSets, parseDecimal } from "../engine/inputs.js";
@@ -18,115 +18,149 @@ import { renderDayNotes, attachDayNotes } from "./day-notes.js";
 import { t } from "./strings.js";
 import { openSheet } from "./sheet.js";
 
-const sec = (key, title, subtitle, bodyHtml) => section(key, title, subtitle, bodyHtml, STATE.open[key]);
+const isOpen = key => STATE.open[key] !== false;
+const sec = (key, title, subtitle, bodyHtml) => section(key, title, subtitle, bodyHtml, isOpen(key));
+const SHORT = d => d.slice(0, 3);
 
-function dayKindLabel(cfg, sessions, syncedPos){
-  if(sessions.some(s => s.role === "test")) return "Test day";
-  if(syncedPos && syncedPos.testWeek) return "Light week";
-  return KIND_LABEL[cfg.kind] || "Strength day";
+// Every loggable card of a day, and how many are logged.
+function dayCards(day){
+  return day.sessions.flatMap(x => x.parts.filter(isLoggable).map(p => cardFor(day, x, p)));
+}
+function dayProgress(day){
+  const cards = dayCards(day);
+  return { total: cards.length, done: cards.filter(c => loggedFor(c)).length };
+}
+
+const sessionTitle = day => day.sessions.map(x => x.label).join(" + ");
+// "Week 3 of 6" for programs on one shared block; per-lift programs show it on each card.
+function weekText(day){
+  const pos = position(day.date);
+  if(!pos || pos.staggered || day.weekIndex == null) return "";
+  return `Week ${day.weekIndex + 1} of ${day.blockWeeks}`;
+}
+
+// The days this week that hold test parts: "Wed: Back Squat, Bench Press".
+function testPlan(week, onlyLifts = null){
+  return week.map(d => {
+    const names = d.sessions.flatMap(x => x.parts.filter(p => p.isTest && (!onlyLifts || onlyLifts.includes(p.lift))).map(p => p.name));
+    return names.length ? `${SHORT(DAY_ORDER[d.weekday])}: ${[...new Set(names)].join(", ")}` : null;
+  }).filter(Boolean).join(" · ");
+}
+
+// At most one plan banner, in the ux §6.1 order: test week, deload, then
+// taper/race. "Not tested this block" goes with the test banner.
+function planBanner(day){
+  const pos = position(day.date);
+  const box = (cls, icon, color, html) => `<div class="card ${cls} plan-banner" style="display:flex;gap:8px;align-items:flex-start">
+      ${iconSpan(icon, 15, color)}<div class="small lh">${html}</div></div>`;
+  const lead = (text, color) => { const i = text.indexOf(". "); return i > 0 ? `<span style="font-weight:600;color:${color}">${esc(text.slice(0, i + 1))}</span>${esc(text.slice(i + 1))}` : esc(text); };
+  const notTested = day.notTestedThisBlock && day.notTestedThisBlock.length
+    ? `<div class="xsmall muted" style="margin-top:6px">${esc(t("today.notTested", { names: [...new Set(day.notTestedThisBlock.map(c => niceName(c)))].join(", ") }))}</div>` : "";
+  if(pos && pos.staggered){
+    const lifts = pos.testLifts || [];
+    if(lifts.length){
+      const names = lifts.map(l => liftName(l));
+      const overdue = lifts.filter(l => pos.perLift[l] && pos.perLift[l].overdue).map(l => liftName(l));
+      const plan = testPlan(weekPlan(day.weekId), lifts) || "Any day this week";
+      return box("test", "trend", GOOD, lead(t("today.test.lifts", { lifts: names.join(", "), plan }), GOOD)
+        + (overdue.length ? `<div class="xsmall accent" style="margin-top:6px">${esc(t("today.test.liftsOverdue", { lifts: overdue.join(", ") }))}</div>` : "") + notTested);
+    }
+    return "";
+  }
+  if(day.weekType === "X"){
+    if(day.overdue) return box("warn", "refresh", ACCENT, lead(t("today.test.overdue"), ACCENT) + notTested);
+    const plan = testPlan(weekPlan(day.weekId)) || "Tests through the week";
+    return box("test", "trend", GOOD, lead(t("today.test", { plan }), GOOD) + notTested);
+  }
+  if(day.weekType === "D") return box("info", "trend", "#7FA7D9", lead(t("today.deload"), "#7FA7D9"));
+  if(day.weekType === "T") return box("info", "trend", "#7FA7D9", lead(t("today.taper"), "#7FA7D9"));
+  if(day.weekType === "R") return box("test", "flame", GOOD, lead(t("today.race"), GOOD));
+  return "";
+}
+function liftName(lift){
+  for(const d of weekPlan()) for(const x of d.sessions) for(const p of x.parts) if(p.lift === lift) return p.name;
+  return lift;
+}
+function niceName(c){
+  if(c.lift) return liftName(c.lift);
+  const prog = activeProgram();
+  const s = c.sessionKey && prog.sessions[c.sessionKey.replace(/~\d+$/, "")];
+  return (s && s.label) || c.sessionKey || c.id;
+}
+
+// Part B seam: the upgrade / onboarding screen clears meta.setupPending.
+function setupCard(){
+  if(!STATE.meta || !STATE.meta.setupPending) return "";
+  return `<div class="card sub setup-card" style="display:flex;justify-content:space-between;align-items:center;gap:10px">
+    <div class="small lh">${esc(t("upg.card"))}</div>
+    <button class="btn btn-ghost" id="setup-continue" style="flex:0 0 auto;width:auto;padding:8px 14px">${esc(t("upg.card.action"))}</button></div>`;
 }
 
 export function renderToday(){
   CARDS.clear();
-  const day = STATE.selectedDay;
-  const prog = activeProgram();
-  const cfg = dayConfig(prog, day);
-  const sessions = daySessions(day);
-  const lifts = sessions.filter(s => s.type !== "run");
-  const runs = sessions.filter(s => s.type === "run");
-  const cond = dayCond(day);
-  const strengthEx = [ ...lifts, ...dayAccs(day), ...(cond ? [cond] : []) ];
-  const syncedPos = prog.syncedTesting ? cyclePos(prog, null) : null;
-  const isTestDay = sessions.some(s => s.role === "test");
-  const hasWork = sessions.length || strengthEx.length;
+  const dayName = STATE.selectedDay;
+  const day = dayPlan(dayName);
+  const week = weekPlan();
+  const goal = runGoal();
 
-  let subtitle;
-  if(!hasWork){
-    subtitle = esc(cfg.focus || "Rest");
-  } else if(sessions.length === 1 && !prog.syncedTesting){
-    const p = sessions[0];
-    subtitle = `${esc(p.name)} - Week ${p.weekInBlock}/${p.totalWeeks} - ${esc(p.blockLabel)}`;
-  } else {
-    const wk = syncedPos ? syncedPos : (sessions[0] || {});
-    subtitle = `${dayKindLabel(cfg, sessions, syncedPos)}${cfg.label && !isTestDay ? ` - ${esc(cfg.label)}` : ""}`
-             + (wk.weekInBlock ? ` - Week ${wk.weekInBlock}/${wk.totalWeeks}` : "");
-  }
+  let html = `<div class="pill-row day-pills">${DAY_ORDER.map((d, i) => {
+    const dp = week[i];
+    const pr = dp.rest ? null : dayProgress(dp);
+    const done = pr && pr.total && pr.done === pr.total;
+    return `<button class="pill ${d===dayName?'active':''} ${dp.rest ? '' : 'train'}" data-day="${esc(d)}" aria-label="${esc(d)}${dp.rest ? ', rest' : ''}${done ? ', all logged' : ''}">${SHORT(d)}${done ? `<span class="pill-done" aria-hidden="true">${ICONS.check}</span>` : ''}</button>`;
+  }).join('')}</div>`;
 
-  let html = `<div class="pill-row">${DAY_ORDER.map(d=>
-    `<button class="pill ${d===day?'active':''}" data-day="${esc(d)}">${d.slice(0,3)}</button>`
-  ).join('')}</div>`;
-
+  const title = day.rest ? "Rest" : sessionTitle(day);
+  const wk = weekText(day);
+  const sub = [title, wk].filter(Boolean).join(" · ");
   html += `<div style="margin-bottom:16px">
-    <div class="disp" style="font-size:24px;text-transform:uppercase;font-weight:600">${day}</div>
-    <div class="small accent">${subtitle}${(sessions.length || syncedPos) && hasWork ? ` <button class="linkbtn" id="change-week-link" style="padding:0 0 0 4px;font-size:11px">change week</button>` : ''}</div></div>`;
+    <div class="disp" style="font-size:24px;text-transform:uppercase;font-weight:600">${esc(dayName)}</div>
+    <div class="small accent day-context">${esc(sub)}${day.rest ? '' : ` <button class="linkbtn" id="change-week-link" style="padding:0 0 0 4px;font-size:11px">${esc(t("today.changeWeek"))}</button>`}</div></div>`;
 
-  // Synced test week: say plainly what's happening and when the tests are.
-  if(syncedPos && syncedPos.testWeek){
-    const plan = Object.entries(prog.testDays||{}).map(([d, ks]) => `${d}: ${ks.map(k => testLabel(prog, k)).join(", ")}`).join(" &middot; ");
-    html += `<div class="card test" style="display:flex;gap:8px;align-items:flex-start">
-      ${iconSpan('trend',15,GOOD)}
-      <div class="small"><span class="good" style="font-weight:600">${syncedPos.complete ? "Test week overdue." : "Test week."}</span>
-      Everything else is light. ${plan}.
-      The next cycle starts the week after you test.</div></div>`;
-  } else {
-    const overdue = sessions.find(s => s.complete);
-    if(overdue){
-      html += `<div class="card warn" style="display:flex;gap:8px;align-items:flex-start">
-        ${iconSpan('refresh',15,ACCENT)}
-        <div class="small"><span class="accent" style="font-weight:600">Test week overdue.</span>
-        Log the ${overdue.testType==="repMax" ? `${overdue.testReps||5}RM` : "1RM"} whenever you get to it -
-        ${esc(overdue.name)} then restarts at week 1 off your new max.</div></div>`;
-    }
-  }
-
-  // Day note: program-specific, except in a test week where the banner says it.
-  if(!isTestDay && !(syncedPos && syncedPos.testWeek)){
-    const note = cfg.note || (cfg.kind === "light" ? "Short session - room for a CrossFit workout after. Log it in the WOD section below." : "");
-    if(note) html += `<div class="xsmall muted" style="margin:-6px 0 12px;line-height:1.45">${esc(note)}</div>`;
-  }
+  html += planBanner(day) || setupCard();
 
   // Warm-up and rehab notes for this weekday, above the work.
-  html += renderDayNotes(day, "today", !!hasWork);
+  html += renderDayNotes(dayName, "today", !day.rest);
 
-  const loggedIds = new Set(STATE.logs.filter(l=>isThisTrainingWeek(l.date, now())).map(l=>l.exerciseId));
-
-  // ----- Strength section -----
-  if(strengthEx.length || !runs.length){
-    const doneCount = strengthEx.filter(e=>loggedIds.has(e.id)).length;
-    const title = lifts.length ? "Strength & Accessories" : (strengthEx.length ? "Core & Accessories" : "Strength & Accessories");
-    html += sec("strength", title,
-      strengthEx.length ? `${doneCount}/${strengthEx.length} logged this week` : (cfg.kind === "open" ? "Open day" : "Rest day"),
-      strengthEx.length === 0
-        ? `<div class="card small muted" style="text-align:center">${cfg.kind === "open" ? "Nothing programmed - your call today." : "Rest day. Recover, hydrate, sleep."}</div>`
-        : strengthEx.map(ex =>
-            ex.type==="strength" ? strengthCard(ex)
-            : ex.type==="skill" ? skillCard(ex)
-            : ex.type==="conditioning" ? conditioningCard(ex)
-            : accessoryCard(ex)
-          ).join('')
-    );
-  }
-
-  // ----- Run section -----
-  if(runs.length){
-    const runDone = runs.filter(r => loggedIds.has(r.id)).length;
-    html += sec("run", "Run", `${runDone}/${runs.length} logged this week`, runs.map(runCard).join(''));
+  if(day.rest){
+    const next = nextSession(day);
+    html += `<div class="card small muted" style="text-align:center">${esc(t("rest.body"))}${next ? `<div class="xsmall" style="margin-top:6px">${esc(t("rest.next", next))}</div>` : ''}</div>`;
+  } else {
+    const bouts = new Set(day.sessions.map(x => x.boutVisit));
+    day.sessions.forEach(x => {
+      const cards = x.parts.map(p => cardFor(day, x, p));
+      const loggable = cards.filter(c => c.kind !== "note");
+      const done = loggable.filter(c => loggedFor(c)).length;
+      const bout = bouts.size > 1 ? `${x.boutVisit === 1 ? t("today.am") : t("today.pm")} · ` : "";
+      const key = `s:${x.entryKey}`;
+      html += sec(key, esc(bout + x.label), esc(loggable.length ? t("today.logged", { done, total: loggable.length }) : ""),
+        cards.map(c => partCard(c, goal)).join(''));
+    });
   }
 
   // ----- WOD section -----
-  const saved = STATE.dayWods[day];
-  const wodSub = saved ? esc(saved.title) : "None added";
-  html += sec("wod", "WOD", wodSub,
-    (saved && !wodUi(day).editing) ? savedWodCard(day, saved) : wodEditor(day, saved));
+  const date = day.date;
+  const saved = STATE.dayWods[date];
+  const wodOpen = STATE.open.wod === true || (STATE.open.wod !== false && !!saved);
+  html += section("wod", "WOD", saved ? esc(saved.title) : "None added",
+    (saved && !wodUi(date).editing) ? savedWodCard(date, saved) : wodEditor(date, saved), wodOpen);
 
   // ----- Copy workout / Copy plan (always available): plain text for any app -----
-  const label = dayHasLogged(day, STATE.logs, STATE.dayWods[day], now()) ? t("copy.workout") : t("copy.plan");
+  const label = dayHasLogged(dayName, STATE.logs, saved, now(), date) ? t("copy.workout") : t("copy.plan");
   html += `<div style="margin-top:24px;display:flex;flex-direction:column;align-items:center;gap:6px">
     <button class="btn-copy-sm" id="copy-workout-btn">
       ${ICONS.copy}<span id="copy-workout-label">${esc(label)}</span></button>
   </div>`;
-
   return html;
+}
+
+// The next training day after a rest day, within the next 7 days.
+function nextSession(day){
+  for(let i = 1; i <= 7; i++){
+    const d = dayPlan(G.addDays(day.date, i));
+    if(!d.rest) return { weekday: DAY_ORDER[d.weekday], session: sessionTitle(d) };
+  }
+  return null;
 }
 
 // Ticks update the row in place rather than re-rendering the whole tab, so a
@@ -136,16 +170,16 @@ function wireSetTicks(){
     box.onchange = () => {
       const card = box.closest('[data-card]');
       if(!card) return;
-      const exId = card.dataset.card;
+      const key = card.dataset.card;
       const rowCount = card.querySelectorAll('.setrow[data-set]').length;
       const idx = parseInt(box.dataset.tickidx,10);
-      const on = toggleSetTick(exId, idx, rowCount);
+      const on = toggleSetTick(key, idx, rowCount);
       box.checked = on;
       const row = card.querySelector('.setrow[data-set="'+idx+'"]');
       if(row) row.classList.toggle('ticked', on);
       const prog = card.querySelector('.tick-progress');
       if(prog){
-        const done = setTicksFor(exId, rowCount).filter(Boolean).length;
+        const done = setTicksFor(key, rowCount).filter(Boolean).length;
         const all = done === rowCount;
         prog.textContent = done ? done+'/'+rowCount+' sets ticked'+(all?' - ready to log':'') : '';
         prog.style.color = all ? GOOD : '#8B8F96';
@@ -156,13 +190,15 @@ function wireSetTicks(){
 
 // Keep what's typed into a card so a re-render doesn't wipe it.
 function saveDraft(card){
-  const id = card.dataset.card, type = card.dataset.extype;
+  const key = card.dataset.card, type = card.dataset.extype;
   const val = sel => { const el = card.querySelector(sel); return el ? el.value : undefined; };
-  if(type === "strength" || type === "accessory") STATE.drafts[id] = { rows: rawSetRows(card) };
-  else if(type === "run") STATE.drafts[id] = { km: val('.f-km'), time: val('.f-time'), notes: val('.f-notes') };
-  else STATE.drafts[id] = { result: val('.result-input') };
+  if(type === "sets") STATE.drafts[key] = { rows: rawSetRows(card) };
+  else if(type === "run") STATE.drafts[key] = { km: val('.f-km'), time: val('.f-time'), notes: val('.f-notes') };
+  else STATE.drafts[key] = { result: val('.result-input') };
 }
-const clearDraft = id => { delete STATE.drafts[id]; };
+const clearDraft = key => { delete STATE.drafts[key]; };
+// The logbook context for a card: its planned date and weekday.
+const cardCtx = c => ({ ...ctx(), day: c.day, date: c.planDate });
 
 export function attachTodayHandlers(){
   wireNumFields();
@@ -174,88 +210,87 @@ export function attachTodayHandlers(){
     });
   });
   const cw = document.getElementById('change-week-link');
-  if(cw) cw.onclick = () => { STATE.tab = "program"; render(); };
+  if(cw) cw.onclick = () => { STATE.tab = "program"; render(); document.getElementById('week-control')?.scrollIntoView({ block: "start" }); };
+  const setup = document.getElementById('setup-continue');
+  if(setup) setup.onclick = () => { STATE.tab = "program"; render(); };
 
   document.querySelectorAll('[data-day]').forEach(b=>{
     b.onclick = () => { STATE.selectedDay = b.dataset.day; STATE.notesEditing = null; renderMain(); };
   });
   attachDayNotes();
   document.querySelectorAll('[data-section]').forEach(h=>{
-    h.onclick = () => { const k=h.dataset.section; STATE.open[k]=!STATE.open[k]; renderMain(); };
+    h.onclick = () => {
+      const k = h.dataset.section;
+      const open = k === "wod" ? !!h.parentElement.querySelector('.section-body') : isOpen(k);
+      STATE.open[k] = !open; renderMain();
+    };
   });
 
-  // Set-based cards: log, update, or delete
-  document.querySelectorAll('[data-card][data-extype="strength"], [data-card][data-extype="accessory"]').forEach(card=>{
-    const ex = CARDS.get(card.dataset.card);
-    if(!ex) return;
-    const isStrength = card.dataset.extype==="strength";
-    const logId = card.dataset.logid;
+  const confirmDelete = (c, what) => confirm(`Delete this ${what || c.name} entry?${c.isTest ? " The max and block position go back to what they were before this test." : ""}`);
 
+  // Set-based cards (lifts and accessories): log, update, or delete
+  document.querySelectorAll('[data-card][data-extype="sets"]').forEach(el=>{
+    const c = CARDS.get(el.dataset.card);
+    if(!c) return;
+    const logId = el.dataset.logid;
+    const repUnit = c.repUnit === "m" || c.repUnit === "s" ? c.repUnit : undefined;
     // Log records only the ticked rows when some (not all) are ticked.
-    const logBtn = card.querySelector('.log-sets-btn');
+    const logBtn = el.querySelector('.log-sets-btn');
     if(logBtn) logBtn.onclick = () => {
-      const rows = rawSetRows(card);
-      const r = readSets(rows, { repUnit: ex.repUnit, ticks: setTicksFor(ex.id, rows.length) });
-      if(r.errors.length) return showFormErrors(card, r.errors);
-      const ok = apply(isStrength ? LB.logStrength(book(), ex, r.sets, ctx()) : LB.logAccessory(book(), ex, r.sets, ctx()));
-      if(ok){ clearDraft(ex.id); clearSetTicks(ex.id); renderMain(); }
+      const rows = rawSetRows(el);
+      const r = readSets(rows, { repUnit, ticks: setTicksFor(c.key, rows.length) });
+      if(r.errors.length) return showFormErrors(el, r.errors);
+      if(apply(LB.logSets(book(), c, r.sets, cardCtx(c)))){ clearDraft(c.key); clearSetTicks(c.key); renderMain(); }
     };
-
-    const updBtn = card.querySelector('.update-sets-btn');
+    const updBtn = el.querySelector('.update-sets-btn');
     if(updBtn && logId) updBtn.onclick = () => {
-      const r = readSets(rawSetRows(card), { repUnit: ex.repUnit });
-      if(r.errors.length) return showFormErrors(card, r.errors);
-      if(apply(LB.updateSetLog(book(), logId, { ...ex, type: card.dataset.extype }, r.sets, ctx()))){ clearDraft(ex.id); renderMain(); }
+      const r = readSets(rawSetRows(el), { repUnit });
+      if(r.errors.length) return showFormErrors(el, r.errors);
+      if(apply(LB.updateSetLog(book(), logId, c, r.sets, cardCtx(c)))){ clearDraft(c.key); renderMain(); }
     };
-
-    const delBtn = card.querySelector('.delete-log-btn');
+    const delBtn = el.querySelector('.delete-log-btn');
     if(delBtn && logId) delBtn.onclick = () => {
-      if(confirm(`Delete this ${ex.name} entry?`)){ apply(LB.deleteLog(book(), logId, ctx())); clearDraft(ex.id); renderMain(); }
+      if(confirmDelete(c)){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); }
     };
   });
 
-  // Text-result cards: log, update, or delete
-  document.querySelectorAll('[data-card][data-extype="skill"], [data-card][data-extype="conditioning"]').forEach(card=>{
-    const ex = CARDS.get(card.dataset.card);
-    if(!ex) return;
-    const input = card.querySelector('.result-input');
-    const logId = card.dataset.logid;
-
+  // Text-result cards (skills, conditioning): log, update, or delete
+  document.querySelectorAll('[data-card][data-extype="result"]').forEach(el=>{
+    const c = CARDS.get(el.dataset.card);
+    if(!c) return;
+    const input = el.querySelector('.result-input');
+    const logId = el.dataset.logid;
     const empty = () => {
       if(input.value.trim()) return false;
-      showFormErrors(card, [{ message: "Enter a result first." }], input);
+      showFormErrors(el, [{ message: "Enter a result first." }], input);
       return true;
     };
-    const logBtn = card.querySelector('.log-text-btn');
+    const logBtn = el.querySelector('.log-text-btn');
     if(logBtn) logBtn.onclick = () => {
       if(empty()) return;
-      if(card.dataset.extype==="skill") apply(LB.logSkill(book(), ex, input.value.trim(), ctx()));
-      else apply(LB.logConditioning(book(), ex, input.value.trim(), ctx()));
-      clearDraft(ex.id); renderMain();
+      if(apply(LB.logResult(book(), c, input.value, cardCtx(c)))){ clearDraft(c.key); renderMain(); }
     };
-
-    const updBtn = card.querySelector('.update-text-btn');
+    const updBtn = el.querySelector('.update-text-btn');
     if(updBtn && logId) updBtn.onclick = () => {
       if(empty()) return;
-      if(apply(LB.updateTextLog(book(), logId, input.value, ctx()))){ clearDraft(ex.id); renderMain(); }
+      if(apply(LB.updateTextLog(book(), logId, input.value, cardCtx(c)))){ clearDraft(c.key); renderMain(); }
     };
-
-    const delBtn = card.querySelector('.delete-log-btn');
+    const delBtn = el.querySelector('.delete-log-btn');
     if(delBtn && logId) delBtn.onclick = () => {
-      if(confirm(`Delete this ${ex.name} entry?`)){ apply(LB.deleteLog(book(), logId, ctx())); clearDraft(ex.id); renderMain(); }
+      if(confirmDelete(c)){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); }
     };
   });
 
-  document.querySelectorAll('[data-card][data-extype="run"]').forEach(card=>{
-    const ex = CARDS.get(card.dataset.card);
-    if(!ex) return;
-    const logId = card.dataset.logid;
-    const err = card.querySelector('.run-error');
+  document.querySelectorAll('[data-card][data-extype="run"]').forEach(el=>{
+    const c = CARDS.get(el.dataset.card);
+    if(!c) return;
+    const logId = el.dataset.logid;
+    const err = el.querySelector('.run-error');
     const read = () => {
-      const kmIn = parseDecimal(card.querySelector('.f-km').value);
+      const kmIn = parseDecimal(el.querySelector('.f-km').value);
       const km = kmIn.valid ? kmIn.value : NaN;
-      const sec = parseTime(card.querySelector('.f-time').value);
-      const notes = card.querySelector('.f-notes').value.trim();
+      const sec = parseTime(el.querySelector('.f-time').value);
+      const notes = el.querySelector('.f-notes').value.trim();
       if(!(km > 0)){ err.textContent = "Enter the distance in km."; return null; }
       if(!sec){ err.textContent = "Enter the time as mm:ss (or h:mm:ss)."; return null; }
       // Anything outside 2:30-15:00 per km is almost certainly a typo (e.g. "4230" for 42:30).
@@ -263,12 +298,12 @@ export function attachTodayHandlers(){
       if(pace < 150 || pace > 900){ err.textContent = `That works out to ${fmtPace(pace)} - check the time is mm:ss, e.g. 42:30.`; return null; }
       return { km, sec, notes };
     };
-    const logBtn = card.querySelector('.log-run-btn');
-    if(logBtn) logBtn.onclick = () => { const v = read(); if(v && apply(LB.logRun(book(), ex, v.km, v.sec, v.notes, ctx()))){ clearDraft(ex.id); renderMain(); } };
-    const updBtn = card.querySelector('.update-run-btn');
-    if(updBtn && logId) updBtn.onclick = () => { const v = read(); if(v && apply(LB.updateRunLog(book(), logId, v.km, v.sec, v.notes, ctx()))){ clearDraft(ex.id); renderMain(); } };
-    const delBtn = card.querySelector('.delete-log-btn');
-    if(delBtn && logId) delBtn.onclick = () => { if(confirm(`Delete this ${ex.isTest ? "time trial" : "run"}?`)){ apply(LB.deleteLog(book(), logId, ctx())); clearDraft(ex.id); renderMain(); } };
+    const logBtn = el.querySelector('.log-run-btn');
+    if(logBtn) logBtn.onclick = () => { const v = read(); if(v && apply(LB.logRun(book(), c, v.km, v.sec, v.notes, cardCtx(c)))){ clearDraft(c.key); renderMain(); } };
+    const updBtn = el.querySelector('.update-run-btn');
+    if(updBtn && logId) updBtn.onclick = () => { const v = read(); if(v && apply(LB.updateRunLog(book(), logId, v.km, v.sec, v.notes, cardCtx(c)))){ clearDraft(c.key); renderMain(); } };
+    const delBtn = el.querySelector('.delete-log-btn');
+    if(delBtn && logId) delBtn.onclick = () => { if(confirmDelete(c, c.isTest ? "time trial" : "run")){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); } };
   });
 
   attachWodHandlers();
@@ -301,47 +336,20 @@ export function attachTodayHandlers(){
 }
 
 // ---------- Copy text ----------
-// "Lower A", "Long Barbell Cycling", "Front Squat + Bench Press", or "Rest".
-function dayTitle(cfg, sessions, strengthEx){
-  if(cfg.label) return cfg.label;
-  if(!sessions.length && !strengthEx.length) return cfg.focus || "Rest";
-  if(cfg.focus) return cfg.focus;
-  return sessions.map(s => s.type === "run" && s.isTest ? "10k Time Trial" : s.name).join(" + ");
-}
-
-// "Hybrid Athlete - Week 4 of 6", with "(test week)" in a test week.
-function dayContext(prog, sessions){
-  const pos = prog.syncedTesting ? cyclePos(prog, null) : (sessions.length === 1 ? sessions[0] : null);
-  if(!pos || !pos.weekInBlock) return prog.name;
-  const test = prog.syncedTesting ? pos.testWeek : sessions.some(s => s.isTest);
-  return `${prog.name} - Week ${pos.weekInBlock} of ${pos.totalWeeks}${test ? " (test week)" : ""}`;
-}
-
-export function dayCopyText(day){
+// Copy workout: what's logged for the day. Copy plan: the engine's planText
+// for the day, plus the pasted WOD and journal notes.
+export function dayCopyText(dayName){
+  const date = dateFor(dayName);
+  const day = dayPlan(dayName);
   const prog = activeProgram();
-  const cfg = dayConfig(prog, day);
-  const sessions = daySessions(day);
-  const lifts = sessions.filter(s => s.type !== "run");
-  const runs = sessions.filter(s => s.type === "run");
-  const cond = dayCond(day);
-  const strengthEx = [ ...lifts, ...dayAccs(day), ...(cond ? [cond] : []) ];
-  // Planned work in the order Today shows it, with the weight the cards suggest.
-  const plan = [...strengthEx, ...runs].map(ex => {
-    if(ex.type === "strength") return { ...ex, kg: recommendedWeight(ex, STATE.oneRMs, STATE.logs) };
-    if(ex.type === "accessory" && !ex.bodyweight){
-      const last = lastEntryFor(ex);
-      const w = last && last.setDetails && last.setDetails[0] ? last.setDetails[0].weight : null;
-      return { ...ex, kg: w };
-    }
-    return ex;
-  });
-  const rest = !sessions.length && !strengthEx.length && cfg.kind !== "open";
-  return buildDayCopyText(day, STATE.logs, STATE.journal, STATE.dayWods[day], {
-    now: now(), plan, paces: paces(),
-    title: dayTitle(cfg, sessions, strengthEx),
-    context: dayContext(prog, sessions),
-    notes: STATE.dayNotes[day] || "",
+  const wk = weekText(day);
+  const plan = G.planText(activeState(), engineProfile(), null, STATE.logs, date, { dayNotes: STATE.dayNotes });
+  return buildDayCopyText(dayName, STATE.logs, STATE.journal, STATE.dayWods[date], {
+    now: now(), date, plan,
+    title: day.rest ? "Rest" : sessionTitle(day),
+    context: `${prog.name}${wk ? ` - ${wk}` : ""}${day.weekType !== "W" && G.WEEK_LABEL[day.weekType] ? ` (${G.WEEK_LABEL[day.weekType]})` : ""}`,
+    notes: STATE.dayNotes[dayName] || "",
     notesHeader: t("notes.copyHeader"),
-    emptyText: rest ? t("rest.body") : "",
   });
 }
+

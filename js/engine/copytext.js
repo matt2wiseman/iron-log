@@ -1,7 +1,6 @@
 // Log formatting and the plain-text "Copy workout" / "Copy plan" builder.
 
 import { isThisTrainingWeek } from "./dates.js";
-import { fillPaces } from "./paces.js";
 
 export function setsSummary(sd){
   if(!sd || !sd.length) return "";
@@ -17,7 +16,7 @@ export function logLine(l){
     // Pull-up loads are added weight, so show them as +kg.
     if(l.setDetails && l.setDetails.length){
       const t = setsSummary(l.setDetails);
-      return l.lift === "weightedPullup" ? t.replace(/@ ?(?=\d)/g, m => m + "+") : t;
+      return l.lift === "weightedPullup" || l.exercise === "weighted-pull-up" ? t.replace(/@ ?(?=\d)/g, m => m + "+") : t;
     }
     if(l.reps == null) return "No sets recorded";
     return `${l.sets ?? 1} x ${l.reps}${l.weight?` @ ${l.weight}kg`:""}`;
@@ -69,101 +68,67 @@ export function asciiSafe(text){
              .replace(/[–—]/g,"-").replace(/·/g,"-").replace(/[^\x00-\x7F\n]/g,"");
 }
 
-// ---------- Planned work ----------
-const kgText = kg => `${Math.round(kg * 10) / 10}kg`;
-
-// The prescription for one planned exercise, as plain text. `ex` has the
-// shape js/engine/sessions.js returns; `ex.kg` is the weight the app suggests
-// (worked out by the caller, may be missing) and `paces` fills run paces.
-export function planPrescription(ex, paces){
-  if(!ex) return "";
-  const kg = ex.kg > 0 ? ex.kg : null;
-  if(ex.type === "run") return fillPaces(ex.prescription, paces);
-  if(ex.type === "skill") return String(ex.prescription || "");
-  if(ex.type === "conditioning") return [ex.detail, ex.cap].filter(Boolean).join(". ");
-  if(ex.type === "strength"){
-    if(ex.isTest){
-      if(ex.loadMode === "progression") return `Max added weight for 1 rep${kg ? ` - aim for +${kgText(kg)}` : ""}`;
-      if(ex.testType === "repMax") return `${ex.testReps || 5}RM test${kg ? ` @ ${kgText(kg)}` : ""}`;
-      return `1RM test${kg ? ` - aim for ${kgText(kg)}` : ""}`;
-    }
-    const base = `${ex.sets} x ${ex.reps}`;
-    if(ex.loadMode === "progression") return kg ? `${base} @ +${kgText(kg)}` : base;
-    if(kg) return `${base} @ ${kgText(kg)}`;
-    return ex.pct ? `${base} @ ${Math.round(ex.pct * 100)}%` : base;
-  }
-  // Accessory
-  const unit = ex.repUnit === "s" ? " sec" : ex.repUnit === "m" ? "m" : "";
-  return `${ex.sets} x ${ex.reps}${unit}${ex.perSide ? " each side" : ""}${kg ? ` @ ${kgText(kg)}` : ""}`;
-}
-
-export function planName(ex){
-  if(ex && ex.type === "run" && ex.isTest) return "10k Time Trial";
-  return (ex && typeof ex.name === "string" && ex.name.trim()) ? ex.name : "Untitled";
-}
-
-// "Back Squat - 3 x 5 @ 70kg (planned)"
-export function planLine(ex, paces){
-  const rx = planPrescription(ex, paces);
-  return `${planName(ex)}${rx ? ` - ${rx}` : ""} (planned)`;
-}
-
-// This week's logs for a weekday.
-export function dayLogsThisWeek(day, logs, now = new Date()){
-  return (logs || []).filter(l => l.day===day && isThisTrainingWeek(l.date, now));
+// The logs for one day of this training week. New logs carry the date they
+// were planned for (planDate); older ones match on the weekday they were
+// logged under, within the week.
+export function dayLogsThisWeek(day, logs, now = new Date(), date = null){
+  return (logs || []).filter(l => date && l.planDate ? l.planDate === date : (l.day===day && isThisTrainingWeek(l.date, now)));
 }
 
 // Whether anything is logged for the day this week (a set, a run, a result,
 // or a WOD with a result). Decides "Copy workout" over "Copy plan".
-export function dayHasLogged(day, logs, dayWod, now = new Date()){
-  if(dayLogsThisWeek(day, logs, now).length) return true;
+export function dayHasLogged(day, logs, dayWod, now = new Date(), date = null){
+  if(dayLogsThisWeek(day, logs, now, date).length) return true;
   return !!(dayWod && typeof dayWod.result === "string" && dayWod.result.trim());
 }
 
 // Plain-text summary of one day, for pasting into any notes or tracking app.
 //
 //   Monday Workout - Lower A              <- opts.title
-//   Hybrid Athlete - Week 4 of 6          <- opts.context
+//   Hybrid - Week 4 of 6                  <- opts.context
 //
 //   Warm-up & rehab:                      <- opts.notes, the day's notes, always first
 //   5 min easy bike
 //
-//   Clean - 3 x 2 @ 60kg                  <- what's logged this week, or with nothing
-//   ...                                      logged, opts.plan as "(planned)" lines
+//   Clean - 3 x 2 @ 60kg                  <- what's logged this week
+//   ...
 //
 //   Notes:                                <- journal notes for the day this week
 //   Knee fine on squats.
 //
-// Without opts.plan it returns null when nothing is logged (the old
-// behaviour). With opts.plan (even empty) it always returns text: a rest day
-// gets opts.emptyText. Plain Unicode by default; opts.ascii strips it to ASCII.
+// opts.plan is the engine's plan text for the day (js/gen planText: header,
+// notes and "(planned)" lines). With nothing logged, "Copy plan" is that
+// text plus the day's pasted WOD and journal notes. Without opts.plan it
+// returns null when nothing is logged. opts.date (YYYY-MM-DD) matches new
+// logs by the date they were planned for. Plain Unicode by default;
+// opts.ascii strips it to ASCII.
 export function buildDayCopyText(day, logs, journal, dayWod, opts = {}){
   const now = opts.now || new Date();
   const ascii = !!opts.ascii;
-  const dayLogs = dayLogsThisWeek(day, logs, now);
+  const dayLogs = dayLogsThisWeek(day, logs, now, opts.date);
   const wod = dayWod && dayWod.result !== undefined ? dayWod : null;
-  const planMode = Array.isArray(opts.plan) && !dayHasLogged(day, logs, dayWod, now);
-  if(!Array.isArray(opts.plan) && dayLogs.length===0 && !wod) return null;
+  const hasPlan = typeof opts.plan === "string";
+  const planMode = hasPlan && !dayHasLogged(day, logs, dayWod, now, opts.date);
+  if(!hasPlan && dayLogs.length===0 && !wod) return null;
 
-  let lines;
+  const jToday = (journal || []).filter(j => j.day===day && isThisTrainingWeek(j.date, now));
+  const journalPart = jToday.length ? `Notes:\n${jToday.map(j=>j.text).join("\n")}` : null;
+  let parts;
   if(planMode){
-    lines = opts.plan.filter(Boolean).map(ex => planLine(ex, opts.paces));
-    if(dayWod) lines.push(wodBlock(dayWod, { planned: true }));
-    if(!lines.length && opts.emptyText) lines.push(opts.emptyText);
+    parts = [opts.plan.trim()];
+    if(dayWod) parts.push(wodBlock(dayWod, { planned: true }));
   } else {
-    lines = dayLogs.slice().reverse()
+    const lines = dayLogs.slice().reverse()
       .filter(l => l.type !== "customWod")
       .map(l => `${logName(l)} - ${logLine(l)}`);
     if(wod) lines.push(wodBlock(wod));
+    const head = `${day} Workout${opts.title ? ` - ${opts.title}` : ""}${opts.context ? `\n${opts.context}` : ""}`;
+    parts = [head];
+    const notes = typeof opts.notes === "string" ? opts.notes.trim() : "";
+    if(notes) parts.push(`${opts.notesHeader || "Warm-up & rehab:"}\n${notes}`);
+    if(lines.length) parts.push(lines.join("\n"));
   }
-
-  const head = `${day} Workout${opts.title ? ` - ${opts.title}` : ""}${opts.context ? `\n${opts.context}` : ""}`;
-  const parts = [head];
-  const notes = typeof opts.notes === "string" ? opts.notes.trim() : "";
-  if(notes) parts.push(`${opts.notesHeader || "Warm-up & rehab:"}\n${notes}`);
-  if(lines.length) parts.push(lines.join("\n"));
-  const jToday = (journal || []).filter(j => j.day===day && isThisTrainingWeek(j.date, now));
-  if(jToday.length) parts.push(`Notes:\n${jToday.map(j=>j.text).join("\n")}`);
+  if(journalPart) parts.push(journalPart);
   const text = parts.join("\n\n");
   return ascii ? asciiSafe(text) : text;
 }

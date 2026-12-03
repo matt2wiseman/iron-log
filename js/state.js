@@ -1,37 +1,39 @@
 // In-memory app state, derived getters, persistence and startup loading.
-// UI modules read STATE and change it through apply()/persist*().
+// UI modules read STATE and change it through apply()/persist*() and the
+// plan actions below.
+//
+// Schema 2 (js/gen, D31): only what the person did or chose is stored - logs,
+// journal, settings and each program's events. The plan for a date, the
+// block position, training maxes, PRs and paces are folds over that, worked
+// out when needed (and memoised until the next change).
 
 import { store } from "./store.js";
-import { DEFAULT_ONE_RMS, DEFAULT_PROGRAM_KEY, DEFAULT_BLOCK_WEEKS, PROGRAMS, DAY_ORDER, getProgram, clampBlockWeeks } from "./engine/data.js";
-import { todayName, weekBoundary, localDateKey } from "./engine/dates.js";
-import { cyclePosition, seedProgramSlots, realignSlotsAfterTests } from "./engine/cycle.js";
-import { buildDaySessions, dayAccessories, dayConditioning } from "./engine/sessions.js";
-import { runPaces, tenKEquivalent } from "./engine/paces.js";
-import { migrateLegacy, correctInflatedSingles } from "./engine/migrations.js";
+import * as G from "./gen/index.js";
+import { DAY_ORDER } from "./engine/dates.js";
+import { programDef, ensureProgram, addEventToAll } from "./programs.js";
 
 export const STATE = {
   tab: "today",
-  selectedDay: todayName(),
-  oneRMs: DEFAULT_ONE_RMS,
+  selectedDay: DAY_ORDER[G.weekdayOf(G.planDateKey(new Date()))],   // a weekday of the current training week; its date is dateFor(day)
+  // ---- stored (schema 2, see store.js) ----
+  profile: {},           // the person and their programs' settings; profile.activeProgram is the plan
+  programStates: {},     // { programKey: { events, swaps, layoutOverrides } }
   logs: [],
   journal: [],
-  prs: [],
-  programKey: DEFAULT_PROGRAM_KEY,
-  blockWeeks: DEFAULT_BLOCK_WEEKS,
-  run10k: null,          // current 10k time in seconds - drives run paces
-  slotState: {},         // { programKey: { slot: {...} } } - namespaced per program
-  dayWods: {},           // { Monday: {..wod..}, ... } - cleared each Sunday 23:00
-  setTicks: {},          // { exerciseId: [bool,...] } - working state during a session
+  dayWods: {},           // { "YYYY-MM-DD": {..wod..} } - this training week's pasted WODs
+  setTicks: {},          // { cardKey: [bool,...] } - this training week only
+  dayNotes: {},          // { Monday: "warm-up and rehab text", ... } - shared by every program
+  legacyPrs: [],         // PRs the old app recorded, shown in PR history
+  meta: {},              // schema, origin, setupPending (part B's upgrade/onboarding screen)
+  // ---- screen state ----
   loaded: false,
-  open: { strength: true, run: true, wod: false },   // collapsible section state
+  open: {},              // collapsible section state, by section key (default open)
   editingLift: null,
   editingJournal: null,  // id of the journal note being edited on the Log tab
   logSearch: "",
   logSubTab: "history",
-  wod: {},               // { day: { parsing, error, draft, editing, raw, result } } - WOD editor state per day
-  drafts: {},            // { cardId: { rows, result, km, time, notes } } - typed but not yet logged
-  profile: {},           // bodyweight, sex, training history, equipment, run goal (see store.js)
-  dayNotes: {},          // { Monday: "warm-up and rehab text", ... } - shared by every program
+  wod: {},               // { dateKey: { parsing, error, draft, editing, raw, result } } - WOD editor state per day
+  drafts: {},            // { cardKey: { rows, result, km, time, notes } } - typed but not yet logged
   notesEditing: null,    // "Monday@today" / "Monday@program" - the day-notes editor that's open
   notesShowAll: {},      // { Monday: true } - long notes expanded on Today
   settingsOpen: null,    // the Settings row being edited ("bodyweight", "sex", "runGoal", "gym"...)
@@ -42,78 +44,93 @@ export const hooks = { render(){}, renderMain(){} };
 export function render(){ hooks.render(); }
 export function renderMain(){ hooks.renderMain(); }
 
-// ---------- Clock ----------
+// ---------- Clock and dates ----------
 export function now(){ return new Date(); }
+// The plan date "today" shows (from Sunday 23:00 that is Monday).
+export const todayKey = () => G.planDateKey(now());
+export const thisWeekId = () => G.weekIdAt(now());
+// The date of a weekday in the current training week.
+export const dateFor = (day, weekId = thisWeekId()) => G.addDays(weekId, Math.max(0, DAY_ORDER.indexOf(day)));
+export const dayOfDate = key => DAY_ORDER[G.weekdayOf(key)];
+export const todayDay = () => dayOfDate(todayKey());
 
-// ---------- Derived ----------
-export function activeProgram(){ return getProgram(STATE.programKey); }
-export function blockWeekCount(){ return clampBlockWeeks(STATE.blockWeeks); }
-export function slotsFor(programKey){ return (STATE.slotState && STATE.slotState[programKey]) || {}; }
-export function cyclePos(prog, slot){ return cyclePosition(prog, slot, slotsFor(prog.key), blockWeekCount(), now()); }
-export function daySessions(day){ const p = activeProgram(); return buildDaySessions(p, day, slotsFor(p.key), blockWeekCount(), now()); }
-export function dayAccs(day){ const p = activeProgram(); return dayAccessories(p, day, slotsFor(p.key), blockWeekCount(), now()); }
-export function dayCond(day){ return dayConditioning(activeProgram(), day); }
-export function paces(){ return runPaces(STATE.run10k, goal10kSec()); }
+// ---------- Derived (memoised until the next change) ----------
+let memo = new Map();
+const cached = (key, fn) => { if(!memo.has(key)) memo.set(key, fn()); return memo.get(key); };
+export function invalidate(){ memo = new Map(); }
 
-// Run goal: the profile's goal, else the program's default (a 10k).
-export const RUN_GOAL_DEFAULT_SEC = 45*60;
+// The program the person follows now, its settings, state and definition.
+export const activeKey = () => STATE.profile.activeProgram;
+export const activeState = () => STATE.programStates[activeKey()];
+export const settingsFor = (key = activeKey()) => (STATE.profile.programs || {})[key] || {};
+export const activeProgram = () => programDef(activeKey());
+
+// Run goal: the profile's goal, else a 45:00 10k (paces need something).
+export const DEFAULT_RUN_GOAL = Object.freeze({ distanceM: 10000, timeSec: 45 * 60 });
 export function runGoal(){
   const g = STATE.profile && STATE.profile.runGoal;
-  if(g) return { distanceM: g.distanceM, timeSec: g.timeSec, isDefault: false };
-  return { distanceM: 10000, timeSec: activeProgram().goal10k || RUN_GOAL_DEFAULT_SEC, isDefault: true };
+  return g ? { distanceM: g.distanceM, timeSec: g.timeSec, isDefault: false } : { ...DEFAULT_RUN_GOAL, isDefault: true };
 }
-// The goal as a 10k time, which is what the current pace code works from.
-export function goal10kSec(){
-  const g = runGoal();
-  return Math.round(tenKEquivalent(g.distanceM / 1000, g.timeSec));
+// The profile as the engine sees it: with the default goal filled in.
+export function engineProfile(){
+  return STATE.profile.runGoal ? STATE.profile : { ...STATE.profile, runGoal: { ...DEFAULT_RUN_GOAL } };
+}
+
+// sessionsForDate for a weekday of this week (or a date key).
+export function dayPlan(dayOrDate){
+  const date = DAY_ORDER.includes(dayOrDate) ? dateFor(dayOrDate) : dayOrDate;
+  return cached(`day|${date}`, () => G.sessionsForDate(activeState(), engineProfile(), null, STATE.logs, date, { dayNotes: STATE.dayNotes }));
+}
+export function weekPlan(weekId = thisWeekId()){ return DAY_ORDER.map((_, i) => dayPlan(G.addDays(weekId, i))); }
+
+// Block position of the active program at a date (default today).
+export function position(at = todayKey()){
+  return cached(`pos|${at}`, () => G.positionAt(activeState(), STATE.logs, at, { settings: settingsFor() }));
+}
+
+// Training maxes { exercise: { kg, source, at, estimate, ... } } for the active program.
+export function maxes(at = todayKey()){
+  return cached(`tm|${at}`, () => G.trainingMaxes(activeState(), STATE.logs, at, { ctxFor: G.tmCtxFor(activeProgram()) }));
+}
+
+// Training paces from the latest time trial, else the goal. null when neither works.
+export function currentPaces(){
+  return cached("paces", () => {
+    const tt = G.latestTimeTrial(STATE.logs, todayKey());
+    const p = G.paces(runGoal(), tt, { hyroxGoalSec: settingsFor("hyrox")?.hyrox?.goalSec ?? null });
+    return p.rejected ? null : p;
+  });
 }
 
 // Where a stored data set (this phone's, a backup's or a file's) sits, for
-// summaries: "Hybrid Athlete · Week 3 of 6". Programs whose lifts each run
-// their own block just give the program name. Never throws.
+// summaries: "Hybrid · Week 3 of 6". Programs whose lifts each run their own
+// block, and beginners, just give the program name. Never throws.
+const V1_PROGRAM_NAMES = { crossfit: "CrossFit", athlete: "Hybrid Athlete", powerlifting: "Powerlifting" };
 export function planPositionOf(data, at = now()){
   try{
-    const settings = (data && data.settings) || {};
-    const prog = getProgram(settings.programKey);
-    if(!prog.syncedTesting) return prog.name;
-    const slots = (data.slotState && data.slotState[prog.key]) || {};
-    const pos = cyclePosition(prog, null, slots, clampBlockWeeks(settings.blockWeeks), at);
-    return `${prog.name} · Week ${pos.weekInBlock} of ${pos.totalWeeks}`;
+    if(!data.programStates) return V1_PROGRAM_NAMES[data.settings && data.settings.programKey] || V1_PROGRAM_NAMES.crossfit;
+    const p = data.profile, key = p.activeProgram, def = programDef(key);
+    if(!def) return "-";
+    const pos = G.positionAt(data.programStates[key], data.logs || [], G.planDateKey(at), { settings: p.programs[key] });
+    if(!pos || pos.staggered || pos.weekIndex == null || !pos.blockWeeks) return def.name;
+    return `${def.name} · Week ${pos.weekIndex + 1} of ${pos.blockWeeks}`;
   }catch{ return "-"; }
 }
 
-// Training days a week in a program's layout.
-export function trainingDayCount(prog = activeProgram()){
-  return DAY_ORDER.filter(d => isTrainingDay(prog, d)).length;
-}
-export function isTrainingDay(prog, day){
-  const c = prog.days[day];
-  return !!(c && ((c.sessions || []).length || (c.accessories || []).length || c.conditioning));
-}
-
 // The data a logbook operation works on, and its context.
-export function book(){
-  return { logs: STATE.logs, oneRMs: STATE.oneRMs, prs: STATE.prs, slotState: STATE.slotState,
-           run10k: STATE.run10k, journal: STATE.journal };
-}
-export function ctx(){
-  return { day: STATE.selectedDay, now: now(), prog: activeProgram(), total: blockWeekCount() };
-}
+export function book(){ return { logs: STATE.logs, journal: STATE.journal }; }
+export function ctx(){ return { now: now(), day: STATE.selectedDay, date: dateFor(STATE.selectedDay) }; }
 
 // ---------- Persistence ----------
-function saveKey(key, value){ return store.set(key, value); }
+function save(key, value){ invalidate(); return store.set(key, value); }
 
-export function saveSettings(){
-  saveKey("settings", { programKey: STATE.programKey, blockWeeks: STATE.blockWeeks, run10k: STATE.run10k || null });
-}
-export function persistLogs(next){ STATE.logs = next; saveKey("logs", next); autoBackup(); }
-export function persistOneRMs(next){ STATE.oneRMs = next; saveKey("oneRMs", next); }
-export function persistJournal(next){ STATE.journal = next; saveKey("journal", next); }
-export function persistPrs(next){ STATE.prs = next; saveKey("prs", next); }
-export function persistDayWods(next){ STATE.dayWods = next; saveKey("dayWods", next); }
-export function persistSlotState(next){ STATE.slotState = next; saveKey("slotState", next); }
-export function persistProfile(next){ STATE.profile = next; saveKey("profile", next); }
-export function persistDayNotes(next){ STATE.dayNotes = next; saveKey("dayNotes", next); }
+export function persistLogs(next){ STATE.logs = next; save("logs", next); autoBackup(); }
+export function persistJournal(next){ STATE.journal = next; save("journal", next); }
+export function persistDayWods(next){ STATE.dayWods = next; save("dayWods", next); }
+export function persistProfile(next){ STATE.profile = next; save("profile", next); }
+export function persistProgramStates(next){ STATE.programStates = next; save("programStates", next); }
+export function persistDayNotes(next){ STATE.dayNotes = next; save("dayNotes", next); }
+export function persistMeta(next){ STATE.meta = next; save("meta", next); }
 // Set one weekday's note; an empty note is removed rather than stored.
 export function setDayNote(day, text){
   const next = { ...STATE.dayNotes };
@@ -128,50 +145,74 @@ export function setDayNote(day, text){
 export function apply(patch){
   if(!patch) return false;
   if("logs" in patch) persistLogs(patch.logs);
-  if("oneRMs" in patch) persistOneRMs(patch.oneRMs);
-  if("prs" in patch) persistPrs(patch.prs);
   if("journal" in patch) persistJournal(patch.journal);
-  if("slotState" in patch) persistSlotState(patch.slotState);
-  if("run10k" in patch){ STATE.run10k = patch.run10k; saveSettings(); }
+  if("programStates" in patch) persistProgramStates(patch.programStates);
+  if("profile" in patch) persistProfile(patch.profile);
   return true;
 }
 
-// ---------- Set ticks ----------
+// ---------- Plan actions ----------
+// A max typed in by the person: a tmSet event in every program, so it counts
+// whichever program is followed and stays derivable (deleting a later test
+// never loses it).
+export function setMax(exercise, kg){
+  persistProgramStates(addEventToAll(STATE.programStates, { type: "tmSet", at: now().toISOString(), exercise, kg, source: "user" }));
+}
+
+// "I'm in week n" (Program > change week). weekIndex is 0-based; `lift` for
+// programs whose lifts each run their own block.
+export function setWeek(weekIndex, lift = null){
+  const key = activeKey(), st = activeState();
+  const ev = { type: "setWeek", at: now().toISOString(), weekId: thisWeekId(), weekIndex, ...(lift ? { lift } : {}), source: "user" };
+  persistProgramStates({ ...STATE.programStates, [key]: { ...st, events: [...(st.events || []), ev] } });
+}
+
+// Follow another program. Its settings and state are created the first time
+// (first block starts this week, every known max carried over); a program
+// followed before picks up where it was.
+export function switchProgram(key){
+  if(key === activeKey()) return false;
+  const r = ensureProgram({ profile: STATE.profile, programStates: STATE.programStates }, key, { now: now() });
+  if(r.created) persistProgramStates(r.programStates);
+  persistProfile({ ...r.profile, activeProgram: key });
+  return true;
+}
+
+// A plan change through the engine (block length, level, days, race date,
+// run goal, template set): dated event plus new settings.
+// TODO(part B): the Program-tab editor shows previewPlanChange() first.
+export function changePlan(change){
+  const r = G.applyPlanChange(activeState(), STATE.profile, change, { now: now(), logs: STATE.logs });
+  persistProgramStates({ ...STATE.programStates, [activeKey()]: r.state });
+  persistProfile(r.profile);
+}
+
+// ---------- Set ticks (this training week only) ----------
 export function persistSetTicks(next){
   STATE.setTicks = next;
-  saveKey("setTicks", { weekStart: weekBoundary(now()).toISOString(), ticks: next });
+  store.set("setTicks", { weekId: thisWeekId(), ticks: next });
 }
-export function setTicksFor(exId, count){
-  const t = STATE.setTicks[exId] || [];
-  return Array.from({length:count}, (_,i)=> !!t[i]);
+export function setTicksFor(cardKey, count){
+  const t = STATE.setTicks[cardKey] || [];
+  return Array.from({ length: count }, (_, i) => !!t[i]);
 }
-export function toggleSetTick(exId, index, count){
-  const cur = setTicksFor(exId, count);
+export function toggleSetTick(cardKey, index, count){
+  const cur = setTicksFor(cardKey, count);
   cur[index] = !cur[index];
-  persistSetTicks({ ...STATE.setTicks, [exId]: cur });
+  persistSetTicks({ ...STATE.setTicks, [cardKey]: cur });
   return cur[index];
 }
-export function clearSetTicks(exId){
+export function clearSetTicks(cardKey){
   const next = { ...STATE.setTicks };
-  delete next[exId];
+  delete next[cardKey];
   persistSetTicks(next);
 }
 
-// Re-derive block start dates from completed tests and persist the result.
-export function refreshSlotAlignment(){
-  const r = realignSlotsAfterTests(STATE.slotState, STATE.logs, activeProgram(), blockWeekCount());
-  if(r.changed) persistSlotState(r.slotState);
-}
-
-export function seedActiveProgram(){
-  const r = seedProgramSlots(STATE.slotState, STATE.programKey, blockWeekCount(), now());
-  if(r.changed) persistSlotState(r.slotState);
-}
-
 // ---------- Startup ----------
-// Load (validated, repaired) data from the store into STATE.
+// Load (validated, repaired, upgraded once) data from the store into STATE.
+// Throws when old data can't be upgraded (error.code "upgrade-failed").
 export async function loadState(){
-  const { data } = await store.load();
+  const { data } = await store.load({ now: now() });
   initFromData(data);
 }
 
@@ -179,52 +220,27 @@ export async function loadState(){
 export function reloadFromStore(){ initFromData(store.snapshot().data); }
 
 export function initFromData(data){
-  const { oneRMs: rms, logs: l, journal: j, prs: p, slotState: storedSlotState, dayWods, setTicks: storedTicks, settings, profile, dayNotes } = data;
-  STATE.oneRMs = { ...DEFAULT_ONE_RMS, ...rms };
-  // Carry the live app's per-day block state and old exercise ids across to
-  // the per-program layout, so nothing already in progress gets reset.
-  const mig = migrateLegacy(storedSlotState, l);
-  STATE.logs = mig.logs; STATE.journal = j; STATE.prs = p;
-  const infl = correctInflatedSingles(STATE.oneRMs, STATE.prs);
-  if(infl.changed){
-    STATE.oneRMs = infl.oneRMs; STATE.prs = infl.prs;
-    saveKey("oneRMs", STATE.oneRMs); saveKey("prs", STATE.prs);
-  }
-  if(mig.logsChanged) saveKey("logs", STATE.logs);
-  if(mig.slotsChanged) saveKey("slotState", mig.slotState);
-
-  STATE.programKey = (settings && PROGRAMS[settings.programKey]) ? settings.programKey : DEFAULT_PROGRAM_KEY;
-  STATE.blockWeeks = (settings && settings.blockWeeks) ? settings.blockWeeks : DEFAULT_BLOCK_WEEKS;
-  STATE.run10k = (settings && settings.run10k) ? settings.run10k : null;
-  STATE.profile = profile || {};
-  STATE.dayNotes = dayNotes || {};
+  invalidate();
+  STATE.profile = data.profile;
+  STATE.programStates = data.programStates;
+  STATE.logs = data.logs;
+  STATE.journal = data.journal;
+  STATE.dayNotes = data.dayNotes || {};
+  STATE.legacyPrs = data.legacyPrs || [];
+  STATE.meta = data.meta || {};
   STATE.notesEditing = null;
 
-  // Drop any WOD saved before the current training week began.
-  const boundary = weekBoundary(now());
-  const freshWods = {};
-  Object.entries(dayWods||{}).forEach(([day,w])=>{
-    if(w && w.savedAt && new Date(w.savedAt) >= boundary) freshWods[day] = w;
-  });
-  STATE.dayWods = freshWods;
-  if(Object.keys(freshWods).length !== Object.keys(dayWods||{}).length) saveKey("dayWods", freshWods);
+  // WODs and set ticks belong to the current training week.
+  const week = thisWeekId();
+  const wods = Object.fromEntries(Object.entries(data.dayWods || {}).filter(([date]) => date >= week));
+  STATE.dayWods = wods;
+  if(Object.keys(wods).length !== Object.keys(data.dayWods || {}).length) store.set("dayWods", wods);
+  const t = data.setTicks || {};
+  if(t.weekId === week) STATE.setTicks = t.ticks || {};
+  else { STATE.setTicks = {}; if(Object.keys(t).length) store.set("setTicks", { weekId: week, ticks: {} }); }
 
-  // Set ticks are working state for the current week only.
-  if(storedTicks && storedTicks.weekStart === boundary.toISOString()){
-    STATE.setTicks = storedTicks.ticks || {};
-  } else {
-    STATE.setTicks = {};
-    saveKey("setTicks", { weekStart: boundary.toISOString(), ticks: {} });
-  }
-
-  STATE.slotState = mig.slotState || {};
   STATE.drafts = {};
   STATE.wod = {};
-  seedActiveProgram();
-
-  // Catch up on any test already completed - including one done late, which
-  // is what would otherwise leave two lifts testing in the same week.
-  refreshSlotAlignment();
   STATE.loaded = true;
 }
 
@@ -237,15 +253,13 @@ const dayChangeListeners = new Set();
 export function onDayChange(fn){ dayChangeListeners.add(fn); }
 
 export function markSeen(){
-  const n = now();
-  seen = { day: localDateKey(n), week: weekBoundary(n).getTime(), today: todayName(n) };
+  seen = { day: G.localDateKey(now()), week: thisWeekId(), today: todayDay() };
 }
 
 // Drop WODs and set ticks that belong to an earlier training week.
 export function refreshWeekScoped(){
-  const boundary = weekBoundary(now());
-  const fresh = {};
-  Object.entries(STATE.dayWods || {}).forEach(([day, w]) => { if(w && w.savedAt && new Date(w.savedAt) >= boundary) fresh[day] = w; });
+  const week = thisWeekId();
+  const fresh = Object.fromEntries(Object.entries(STATE.dayWods || {}).filter(([date]) => date >= week));
   if(Object.keys(fresh).length !== Object.keys(STATE.dayWods || {}).length) persistDayWods(fresh);
   persistSetTicks({});
   STATE.wod = {};
@@ -254,10 +268,10 @@ export function refreshWeekScoped(){
 // Returns true when the calendar day or training week changed since last seen.
 export function rollover(){
   if(!seen){ markSeen(); return false; }
-  const n = now();
-  const day = localDateKey(n), week = weekBoundary(n).getTime();
+  const day = G.localDateKey(now()), week = thisWeekId();
   if(day === seen.day && week === seen.week) return false;
-  if(STATE.selectedDay === seen.today) STATE.selectedDay = todayName(n);
+  invalidate();
+  if(STATE.selectedDay === seen.today) STATE.selectedDay = todayDay();
   if(week !== seen.week) refreshWeekScoped();
   STATE.drafts = {};      // typed values belong to the day they were typed on
   dayChangeListeners.forEach(fn => fn());

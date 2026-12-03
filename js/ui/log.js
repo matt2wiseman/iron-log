@@ -75,7 +75,7 @@ export function attachLogHandlers(){
       res.querySelectorAll('.hist-del-btn').forEach(b=>{
         b.onclick = () => {
           const entry = STATE.logs.find(l=>l.id===b.dataset.logid);
-          if(entry && confirm(`Delete this ${logName(entry)} entry?`)){ apply(LB.deleteLog(book(), b.dataset.logid, ctx())); paint(); }
+          if(entry && confirm(`Delete this ${logName(entry)} entry?${entry.isTest ? " The max and block position go back to what they were before this test." : ""}`)){ apply(LB.deleteLog(book(), b.dataset.logid)); paint(); }
         };
       });
     };

@@ -1,16 +1,41 @@
 // Logbook operations as pure state transitions.
 //
-// Each operation takes a `book` ({ logs, oneRMs, prs, slotState, run10k,
-// journal }) and a context ({ day, now, prog, total }) and returns a patch
-// holding only the keys that changed, or null when the input is rejected.
-// The caller persists the patch.
+// Each operation takes a `book` ({ logs, journal }) and a context
+// ({ now, day, date }) and returns a patch holding only the keys that
+// changed, or null when the input is rejected. The caller persists the patch.
+//
+// Training maxes, PRs, paces and the block position are folds over the logs
+// (js/gen, D31), so logging, editing or deleting an entry is all it takes:
+// deleting a test log brings back the max and the block position from
+// before it, with nothing to restore by hand.
+//
+// A card (what Today logs against) is one part of one planned session:
+//   { slotId, exercise, name, kind, lift, role, programKey, sessionKey, partId,
+//     planDate, weekId, blockId, weekType, isTest, testProtocol, sets, reps,
+//     estimate, repUnit, addedLoad }
+// Log ids, exercise ids (slotIds) and keys never contain a weekday (§a.3);
+// `day` is kept as a display field only.
 
-import { slugify } from "./data.js";
-import { applyPrIfBeaten, revertPrsForLog } from "./loads.js";
-import { realignSlotsAfterTests, restoreSlotsAfterTestDelete } from "./cycle.js";
+import { weekdayOf, weekIdAt } from "../gen/index.js";
+import { DAY_ORDER } from "./dates.js";
 import { tenKEquivalent, runResult } from "./paces.js";
 import { setsSummary } from "./copytext.js";
 import { wodLogFields } from "./wod.js";
+
+// The card for one part of one planned session (`day` is a sessionsForDate
+// result, `session` one of its sessions). Its key is `${planDate}|${slotId}`.
+export function cardFor(day, session, part){
+  const rx = part.prescription || {};
+  return {
+    key: `${day.date}|${part.slotId}`, slotId: part.slotId, exercise: part.exercise, name: part.name,
+    kind: part.kind, lift: part.lift, role: part.isTest ? "test" : part.role, programKey: day.program,
+    sessionKey: session.sessionKey, partId: part.partId, planDate: day.date, day: DAY_ORDER[weekdayOf(day.date)],
+    weekId: day.weekId, blockId: day.blockId, weekType: rx.deload ? "D" : rx.taper ? "T" : day.weekType,
+    isTest: !!part.isTest, testProtocol: rx.testProtocol || (part.kind === "run" && part.isTest ? "timeTrial" : undefined),
+    sets: rx.sets, reps: rx.reps, estimate: !!rx.estimated, repUnit: rx.repUnit, perSide: !!rx.perSide,
+    rx, swapped: part.swapped || null, part,
+  };
+}
 
 // Monotonic unique id. A timestamp alone collides when two entries are saved
 // in the same millisecond, which would make delete-by-id remove both.
@@ -19,177 +44,104 @@ export function uid(now = new Date()){ _uidSeq = (_uidSeq + 1) % 100000; return 
 
 function nowOf(ctx){ return ctx && ctx.now ? new Date(ctx.now) : new Date(); }
 
-function prPatch(book, next){
-  return next === book || (next.oneRMs === book.oneRMs && next.prs === book.prs) ? {} : { oneRMs: next.oneRMs, prs: next.prs };
-}
+const repsTarget = r => Array.isArray(r) ? r[0] : r;
+const has = v => v !== undefined && v !== null && v !== "";
 
-// Re-derive block start dates from completed tests.
-export function realignPatch(slotState, logs, ctx){
-  const r = realignSlotsAfterTests(slotState, logs, ctx.prog, ctx.total);
-  return r.changed ? { slotState: r.slotState } : {};
-}
-
-// Log a strength lift from per-set detail rows.
-export function logStrength(book, ex, setDetails, ctx){
-  const valid = setDetails.filter(s => s.reps > 0);
-  if(!valid.length) return null;
+// The fields every planned-work log carries (engine.md §a.4).
+function baseEntry(card, ctx, type){
   const now = nowOf(ctx);
-  const topWeight = Math.max(...valid.map(s=>s.weight||0));
-  const topSet = valid.find(s => (s.weight||0) === topWeight) || valid[0];
-  const hitTarget = valid.length >= ex.sets && valid.every(s => s.reps >= ex.reps);
-  const logId = (ctx && ctx.id) || uid(now);
-  const entry = {
-    id: logId, date:now.toISOString(), day:ctx.day, type:"strength",
-    exerciseId:ex.id, exerciseName:ex.name, lift:ex.lift, movement: ex.movement || slugify(ex.name),
-    programKey: ex.programKey || null, slot: ex.slot || null, role: ex.role || null,
-    setDetails: valid, sets: valid.length, reps: ex.reps, weight: topWeight, hitTarget,
-    isTest: ex.isTest||false,
+  const e = {
+    id: (ctx && ctx.id) || uid(now), schema: 2, date: now.toISOString(), day: ctx && ctx.day, type,
+    exercise: card.exercise || undefined, exerciseId: card.slotId, exerciseName: card.name,
+    programKey: card.programKey || null, role: card.role || null,
+    sessionKey: card.sessionKey, partId: card.partId,
+    planDate: card.planDate || (ctx && ctx.date), weekId: card.weekId, blockId: card.blockId || undefined, weekType: card.weekType,
+    isTest: !!card.isTest,
   };
-  const logs = [entry, ...book.logs];
-  let patch = { logs };
-  // Added-load lifts only take a new max from a genuine test single.
-  if(!ex.prFromTestOnly || ex.isTest){
-    patch = { ...patch, ...prPatch(book, applyPrIfBeaten(book, logId, ex.lift, topWeight, topSet.reps, entry.date)) };
-  }
-  if(ex.isTest) patch = { ...patch, ...realignPatch(book.slotState, logs, ctx) };
-  return patch;
+  if(card.lift){ e.lift = card.lift; e.slot = card.lift; }
+  if(card.isTest && card.testProtocol) e.testProtocol = card.testProtocol;
+  if(card.estimate) e.estimate = true;
+  for(const k of Object.keys(e)) if(e[k] === undefined) delete e[k];
+  return e;
 }
 
-export function logAccessory(book, ex, setDetails, ctx){
-  const valid = setDetails.filter(s => s.reps > 0);
+function setFields(card, valid){
+  const topWeight = Math.max(...valid.map(s => s.weight || 0));
+  const target = repsTarget(card.reps);
+  return {
+    setDetails: valid, sets: valid.length, reps: target ?? valid[0].reps, weight: topWeight || 0,
+    hitTarget: valid.length >= (card.sets || 0) && valid.every(s => s.reps >= (target || 0)),
+  };
+}
+
+// Log a lift or an accessory from per-set rows ({ reps, weight }).
+export function logSets(book, card, setDetails, ctx){
+  const valid = (setDetails || []).filter(s => s.reps > 0);
   if(!valid.length) return null;
-  const now = nowOf(ctx);
-  const topWeight = Math.max(...valid.map(s=>s.weight||0));
-  const topSet = valid.find(s => (s.weight||0) === topWeight) || valid[0];
-  const logId = (ctx && ctx.id) || uid(now);
-  const logs = [{
-    id:logId, date:now.toISOString(), day:ctx.day,
-    exerciseId:ex.id, exerciseName:ex.name, movement: ex.movement || slugify(ex.name),
-    programKey: ex.programKey || null,
-    type:"accessory",
-    setDetails: valid, sets: valid.length, reps: ex.reps,
-    weight: topWeight || null,
-    result: setsSummary(valid),
-  }, ...book.logs];
-  let patch = { logs };
-  // Accessories carry an estimated max too. It is never used to prescribe
-  // loads - high-rep estimates are too unreliable for that - but it lets
-  // progress on assistance work be tracked alongside the main lifts.
-  // A carry over 40m isn't 40 reps - estimating a max from it produced nonsense.
-  if(accessoryEstimates(ex, topWeight)){
-    patch = { ...patch, ...prPatch(book, applyPrIfBeaten(book, logId, accessoryKey(ex), topWeight, topSet.reps, now.toISOString(), { estimated:true, label: ex.name })) };
-  }
-  return patch;
+  const type = card.kind === "lift" ? "strength" : "accessory";
+  const entry = { ...baseEntry(card, ctx, type), ...setFields(card, valid) };
+  if(type === "accessory"){ entry.result = setsSummary(valid); if(!entry.weight) entry.weight = null; }
+  if(card.repUnit && card.repUnit !== "reps") entry.repUnit = card.repUnit;
+  return { logs: [entry, ...book.logs] };
 }
-
-const accessoryKey = ex => ex.movement || slugify(ex.name);
-const accessoryEstimates = (ex, topWeight) => topWeight > 0 && !ex.noEstimate && !ex.repUnit;
 
 // Overwrite an existing set-based log in place, keeping its position in history.
-export function updateSetLog(book, logId, ex, setDetails, ctx){
-  const valid = setDetails.filter(s => s.reps > 0);
-  if(!valid.length) return null;
+export function updateSetLog(book, logId, card, setDetails, ctx){
+  const valid = (setDetails || []).filter(s => s.reps > 0);
+  if(!valid.length || !book.logs.some(l => l.id === logId)) return null;
   const now = nowOf(ctx);
-  const reverted = revertPrsForLog(book, logId);
-  const topWeight = Math.max(...valid.map(s=>s.weight||0));
-  const topSet = valid.find(s => (s.weight||0) === topWeight) || valid[0];
-  const isStrength = ex.type === "strength";
-  const logs = book.logs.map(l => l.id !== logId ? l : {
-    ...l,
-    setDetails: valid,
-    sets: valid.length,
-    weight: topWeight || (isStrength ? 0 : null),
-    hitTarget: valid.length >= ex.sets && valid.every(s => s.reps >= ex.reps),
-    result: isStrength ? l.result : setsSummary(valid),
-    editedAt: now.toISOString(),
-  });
-  let pr = reverted;
-  if(isStrength && (!ex.prFromTestOnly || ex.isTest)) pr = applyPrIfBeaten(pr, logId, ex.lift, topWeight, topSet.reps, now.toISOString());
-  // Accessories re-apply their estimated max exactly as logAccessory does.
-  if(!isStrength && accessoryEstimates(ex, topWeight)){
-    pr = applyPrIfBeaten(pr, logId, accessoryKey(ex), topWeight, topSet.reps, now.toISOString(), { estimated:true, label: ex.name });
-  }
-  return { logs, ...prPatch(book, pr) };
+  return { logs: book.logs.map(l => {
+    if(l.id !== logId) return l;
+    const f = setFields({ ...card, reps: card.reps ?? l.reps }, valid);
+    const n = { ...l, ...f, editedAt: now.toISOString() };
+    if(l.type === "accessory"){ n.result = setsSummary(valid); if(!n.weight) n.weight = null; }
+    return n;
+  }) };
 }
 
 export function updateTextLog(book, logId, result, ctx){
-  if(!result.trim()) return null;
+  if(!String(result || "").trim() || !book.logs.some(l => l.id === logId)) return null;
   const now = nowOf(ctx);
-  return { logs: book.logs.map(l => l.id !== logId ? l : { ...l, result: result.trim(), editedAt:now.toISOString() }) };
+  return { logs: book.logs.map(l => l.id !== logId ? l : { ...l, result: result.trim(), editedAt: now.toISOString() }) };
 }
 
-export function deleteLog(book, logId, ctx){
-  const pr = revertPrsForLog(book, logId);
-  const entry = book.logs.find(l => l.id === logId);
-  const logs = book.logs.filter(l => l.id !== logId);
-  let patch = { logs, ...prPatch(book, pr) };
-  if(entry && entry.type === "run" && entry.isTest && book.run10k === entry.newRun10k){
-    patch.run10k = entry.prevRun10k || null;
-  }
-  // If this test restarted a cycle, put the cycle back exactly where it was,
-  // then let realignment pick up any other test still standing (e.g. deleting
-  // Wednesday's max while Friday's remains).
-  if(entry && entry.isTest){
-    const restored = restoreSlotsAfterTestDelete(book.slotState, logId);
-    const base = restored.touched ? restored.slotState : book.slotState;
-    const r = realignSlotsAfterTests(base, logs, ctx.prog, ctx.total);
-    if(restored.touched || r.changed) patch.slotState = r.slotState;
-  }
-  return patch;
+// Delete any log. Maxes, PRs, paces and the block position are recomputed
+// from what's left, so a deleted test takes its effects with it.
+export function deleteLog(book, logId){
+  if(!book.logs.some(l => l.id === logId)) return null;
+  return { logs: book.logs.filter(l => l.id !== logId) };
 }
 
-// A time trial resets your current 10k (and so every pace). The previous value
-// is kept on the log so deleting it restores the old paces exactly.
-export function logRun(book, ex, km, sec, notes, ctx){
+// A run. A time trial (card.isTest) sets paces through latestTimeTrial().
+export function logRun(book, card, km, sec, notes, ctx){
   if(!(km > 0) || !(sec > 0)) return null;
-  const now = nowOf(ctx);
-  const entry = {
-    id: (ctx && ctx.id) || uid(now), date: now.toISOString(), day: ctx.day, type:"run",
-    exerciseId: ex.id, exerciseName: ex.isTest ? "10k Time Trial" : ex.name, movement: ex.movement,
-    programKey: ex.programKey || null, slot: ex.slot || null, role: ex.role || null,
-    km, sec, notes: notes || "", isTest: !!ex.isTest, result: runResult(km, sec, notes),
-  };
-  const patch = {};
-  if(ex.isTest){
-    entry.prevRun10k = book.run10k || null;
-    entry.newRun10k = Math.round(tenKEquivalent(km, sec));
-    patch.run10k = entry.newRun10k;
-  }
-  patch.logs = [entry, ...book.logs];
-  if(ex.isTest) Object.assign(patch, realignPatch(book.slotState, patch.logs, ctx));
-  return patch;
+  const entry = { ...baseEntry(card, ctx, "run"), exercise: "run", km, sec, notes: notes || "", result: runResult(km, sec, notes) };
+  if(card.isTest){ entry.testProtocol = "timeTrial"; entry.tenK = Math.round(tenKEquivalent(km, sec)); }
+  return { logs: [entry, ...book.logs] };
 }
 
 export function updateRunLog(book, logId, km, sec, notes, ctx){
-  if(!(km > 0) || !(sec > 0)) return null;
+  if(!(km > 0) || !(sec > 0) || !book.logs.some(l => l.id === logId)) return null;
   const now = nowOf(ctx);
-  let reset = null;
-  const logs = book.logs.map(l=>{
+  return { logs: book.logs.map(l => {
     if(l.id !== logId) return l;
     const n = { ...l, km, sec, notes: notes || "", result: runResult(km, sec, notes), editedAt: now.toISOString() };
-    if(l.isTest){ n.newRun10k = Math.round(tenKEquivalent(km, sec)); reset = n.newRun10k; }
+    if(l.isTest) n.tenK = Math.round(tenKEquivalent(km, sec));
     return n;
-  });
-  return reset ? { logs, run10k: reset } : { logs };
+  }) };
 }
 
-export function logConditioning(book, ex, result, ctx){
-  const now = nowOf(ctx);
-  return { logs: [{ id:(ctx && ctx.id) || uid(now), date:now.toISOString(), day:ctx.day,
-    exerciseId:ex.id, exerciseName:ex.name, type:"conditioning", result }, ...book.logs] };
-}
-
-export function logSkill(book, ex, result, ctx){
-  const now = nowOf(ctx);
-  const logs = [{ id:(ctx && ctx.id) || uid(now), date:now.toISOString(), day:ctx.day,
-    exerciseId:ex.id, exerciseName:ex.name, type:"skill", result, isTest:ex.isTest||false }, ...book.logs];
-  return ex.isTest ? { logs, ...realignPatch(book.slotState, logs, ctx) } : { logs };
+// A text result: a skill, a conditioning piece or a note part.
+export function logResult(book, card, result, ctx){
+  if(!String(result || "").trim()) return null;
+  const type = card.kind === "skill" ? "skill" : "conditioning";
+  return { logs: [{ ...baseEntry(card, ctx, type), result: String(result).trim() }, ...book.logs] };
 }
 
 export function addJournal(book, text, ctx){
-  if(!text.trim()) return null;
+  if(!String(text || "").trim()) return null;
   const now = nowOf(ctx);
-  return { journal: [{ id:(ctx && ctx.id) || uid(now), date:now.toISOString(), day:ctx.day, text }, ...book.journal] };
+  return { journal: [{ id: (ctx && ctx.id) || uid(now), date: now.toISOString(), day: ctx && ctx.day, text }, ...book.journal] };
 }
 
 export function updateJournal(book, id, text, ctx){
@@ -207,7 +159,9 @@ export function deleteJournal(book, id){
 export function logWod(book, w, ctx){
   const now = nowOf(ctx);
   const id = (ctx && ctx.id) || uid(now);
-  return { id, patch: { logs: [{ id, date: now.toISOString(), day: ctx.day, type: "customWod", ...wodLogFields(w) }, ...book.logs] } };
+  const entry = { id, schema: 2, date: now.toISOString(), day: ctx && ctx.day, type: "customWod", ...wodLogFields(w) };
+  if(ctx && ctx.date) entry.planDate = ctx.date;
+  return { id, patch: { logs: [entry, ...book.logs] } };
 }
 
 // Bring an existing WOD history entry in line with an edited day WOD.
@@ -215,4 +169,31 @@ export function updateWodLog(book, logId, w, ctx){
   const now = nowOf(ctx);
   if(!book.logs.some(l => l.id === logId)) return null;
   return { logs: book.logs.map(l => l.id !== logId ? l : { ...l, ...wodLogFields(w), editedAt: now.toISOString() }) };
+}
+
+// ---------- Which log belongs to a card ----------
+// A log is "this card's entry" when it was logged against the same slot for
+// the same planned date. Old logs (no planDate) match on the weekday they
+// were logged under, within the same training week.
+export function logForCard(logs, card, { weekOf = weekIdAt } = {}){
+  const ids = new Set([card.slotId, card.slotId.replace(/:test$/, ""), `${card.slotId.replace(/:test$/, "")}:test`]);
+  let legacy = null;
+  for(const l of logs){
+    if(!ids.has(l.exerciseId)) continue;
+    if(l.planDate){ if(l.planDate === card.planDate) return l; continue; }
+    if(!legacy && weekOf && l.day === card.day && weekOf(l.date) === card.weekId) legacy = l;
+  }
+  return legacy;
+}
+
+// The most recent earlier log of the same exercise (any program), for "Last time".
+// Prefers this exact slot, so a light day compares with the last light day.
+export function lastLogFor(logs, card, excludeId){
+  const byDate = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
+  const base = card.slotId.replace(/:test$/, "");
+  const prior = logs.filter(l => l.id !== excludeId && l.type !== "customWod");
+  const same = prior.filter(l => l.exerciseId && l.exerciseId.replace(/:test$/, "") === base && !l.isTest).sort(byDate)[0];
+  if(same) return same;
+  if(!has(card.exercise) || card.exercise === "run") return null;
+  return prior.filter(l => l.exercise === card.exercise && !l.isTest).sort(byDate)[0] || null;
 }

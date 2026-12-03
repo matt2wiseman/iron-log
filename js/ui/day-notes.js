@@ -5,7 +5,7 @@
 // its text to other days.
 
 import { STATE, setDayNote } from "../state.js";
-import { DAY_ORDER } from "../engine/data.js";
+import { DAY_ORDER } from "../engine/dates.js";
 import { DAY_NOTE_MAX } from "../store.js";
 import { ICONS, esc } from "./html.js";
 import { t } from "./strings.js";

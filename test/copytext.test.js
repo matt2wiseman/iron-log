@@ -1,93 +1,84 @@
-// "Copy workout" / "Copy plan" text: header, day notes first, logged or
-// planned lines, journal notes last.
+// "Copy workout" / "Copy plan" text. Copy plan is the engine's planText for
+// the day plus the pasted WOD and journal notes; Copy workout is what's
+// logged, matched to the day by its plan date (old logs: weekday + week).
+process.env.TZ = "Europe/London";
+
 import test from "node:test";
 import assert from "node:assert/strict";
-import { planLine, planPrescription, buildDayCopyText, dayHasLogged } from "../js/engine/copytext.js";
-import { runPaces } from "../js/engine/paces.js";
+import { buildDayCopyText, dayHasLogged, dayLogsThisWeek } from "../js/engine/copytext.js";
+
+const S = await import("../js/store.js");
+const G = await import("../js/gen/index.js");
+const { NOW, oldData } = await import("./fixtures/old-data.js");
 
 const now = new Date(2026, 11, 2, 12);            // Wednesday
 const at = h => new Date(2026, 11, 2, h).toISOString();
 const lastWeek = new Date(2026, 10, 25, 9).toISOString();
+const PLAN = "Wednesday Workout - Lower B\nHybrid Athlete - Week 4 of 6\n\nBack Squat - 3 x 5 @ 70kg (planned)";
 
-const squat = { type: "strength", name: "Back Squat", lift: "squat", sets: 3, reps: 5, pct: 0.7, kg: 70 };
-const rdl = { type: "accessory", name: "Romanian Deadlift", sets: 2, reps: 8, kg: 80 };
-const carry = { type: "accessory", name: "Suitcase Carry", sets: 3, reps: 30, repUnit: "m", perSide: true };
-const run = { type: "run", name: "Interval Run", prescription: "10 min easy, then 5 x 800m @ {I} with 2 min easy jog" };
-
-test("planned lines: strength, accessory, run, skill, conditioning and tests", () => {
-  assert.equal(planLine(squat), "Back Squat - 3 x 5 @ 70kg (planned)");
-  assert.equal(planLine({ ...squat, kg: 0 }), "Back Squat - 3 x 5 @ 70% (planned)", "no max yet: show the percentage");
-  assert.equal(planLine({ ...squat, kg: 72.53 }), "Back Squat - 3 x 5 @ 72.5kg (planned)");
-  assert.equal(planLine(rdl), "Romanian Deadlift - 2 x 8 @ 80kg (planned)");
-  assert.equal(planLine(carry), "Suitcase Carry - 3 x 30m each side (planned)");
-  assert.equal(planLine({ type: "accessory", name: "Side Plank", sets: 3, reps: 30, repUnit: "s" }), "Side Plank - 3 x 30 sec (planned)");
-  assert.equal(planLine(run, runPaces(2700, 2700)), "Interval Run - 10 min easy, then 5 x 800m @ 4:20/km with 2 min easy jog (planned)");
-  assert.equal(planLine(run, null), "Interval Run - 10 min easy, then 5 x 800m @ hard (3-5k race effort) with 2 min easy jog (planned)");
-  assert.equal(planLine({ type: "run", isTest: true, name: "Long Run", prescription: "10km all-out" }), "10k Time Trial - 10km all-out (planned)");
-  assert.equal(planLine({ type: "skill", name: "Handstand", prescription: "5 x 20s holds" }), "Handstand - 5 x 20s holds (planned)");
-  assert.equal(planLine({ type: "conditioning", name: "Barbell Complex", detail: "6-8 rounds", cap: "Log rounds" }), "Barbell Complex - 6-8 rounds. Log rounds (planned)");
-  assert.equal(planPrescription({ ...squat, isTest: true, kg: 142.5 }), "1RM test - aim for 142.5kg");
-  assert.equal(planPrescription({ ...squat, isTest: true, testType: "repMax", testReps: 5, kg: 0 }), "5RM test");
-  assert.equal(planPrescription({ ...squat, loadMode: "progression", kg: 10 }), "3 x 5 @ +10kg");
-  assert.equal(planPrescription({ ...squat, loadMode: "progression", isTest: true, kg: null }), "Max added weight for 1 rep");
-  assert.equal(planLine({ type: "strength", sets: 3, reps: 5 }), "Untitled - 3 x 5 (planned)", "never prints undefined");
-});
-
-test("Copy plan: header, notes first, every planned exercise, journal last", () => {
+test("Copy plan: the engine's plan text, then journal notes", () => {
   const journal = [{ id: "j", date: at(8), day: "Wednesday", text: "Knee fine." }];
-  const text = buildDayCopyText("Wednesday", [], journal, null, {
-    now, plan: [squat, rdl], title: "Lower B", context: "Hybrid Athlete - Week 4 of 6",
-    notes: "5 min easy bike\n90/90 hip switches 2 x 8\n", notesHeader: "Warm-up & rehab:",
-  });
-  assert.equal(text, [
-    "Wednesday Workout - Lower B",
-    "Hybrid Athlete - Week 4 of 6",
-    "",
-    "Warm-up & rehab:",
-    "5 min easy bike",
-    "90/90 hip switches 2 x 8",
-    "",
-    "Back Squat - 3 x 5 @ 70kg (planned)",
-    "Romanian Deadlift - 2 x 8 @ 80kg (planned)",
-    "",
-    "Notes:",
-    "Knee fine.",
-  ].join("\n"));
+  const text = buildDayCopyText("Wednesday", [], journal, null, { now, plan: PLAN, date: "2026-12-02" });
+  assert.equal(text, `${PLAN}\n\nNotes:\nKnee fine.`);
 });
 
-test("Copy workout: only what's logged, notes still first, unlogged plan left out", () => {
+test("Copy plan from the engine for the upgraded data: header, week, planned lines, no undefined", () => {
+  const data = S.upgradeV1(oldData(), { now: new Date(NOW) }).data;
+  const key = data.profile.activeProgram;
+  const profile = { ...data.profile, runGoal: data.profile.runGoal || { distanceM: 10000, timeSec: 2700 } };
+  for(let i = 0; i < 7; i++){
+    const date = G.addDays("2026-11-30", i);
+    const plan = G.planText(data.programStates[key], profile, null, data.logs, date, { dayNotes: data.dayNotes });
+    const text = buildDayCopyText("x", [], [], null, { now: new Date(NOW), plan, date });
+    assert.match(text, /^\w+day Workout/);
+    assert.match(text, /Week \d+ of 6/);
+    assert.ok(!/undefined|NaN|null/.test(text), text);
+  }
+});
+
+test("Copy workout: only what's logged for that date, unlogged plan left out", () => {
   const logs = [
-    { id: "a", date: at(9), day: "Wednesday", type: "strength", exerciseName: "Back Squat", setDetails: [{ reps: 5, weight: 70 }, { reps: 5, weight: 70 }] },
-    { id: "b", date: lastWeek, day: "Wednesday", type: "strength", exerciseName: "Old Squat", setDetails: [{ reps: 5, weight: 60 }] },
-    { id: "c", date: at(9), day: "Tuesday", type: "strength", exerciseName: "Bench", setDetails: [{ reps: 5, weight: 60 }] },
+    { id: "a", date: at(9), day: "Wednesday", planDate: "2026-12-02", type: "strength", exerciseName: "Back Squat", setDetails: [{ reps: 5, weight: 70 }, { reps: 5, weight: 70 }] },
+    { id: "b", date: lastWeek, day: "Wednesday", planDate: "2026-11-25", type: "strength", exerciseName: "Old Squat", setDetails: [{ reps: 5, weight: 60 }] },
+    { id: "c", date: at(9), day: "Tuesday", planDate: "2026-12-01", type: "strength", exerciseName: "Bench", setDetails: [{ reps: 5, weight: 60 }] },
   ];
-  const text = buildDayCopyText("Wednesday", logs, [], null, { now, plan: [squat, rdl], title: "Lower B", notes: "Bike 5 min" });
+  const text = buildDayCopyText("Wednesday", logs, [], null, { now, plan: PLAN, date: "2026-12-02", title: "Lower B", notes: "Bike 5 min" });
   assert.equal(text, "Wednesday Workout - Lower B\n\nWarm-up & rehab:\nBike 5 min\n\nBack Squat - 2 x 5 @ 70kg");
-  assert.ok(!/planned|Romanian/.test(text));
+  assert.ok(!/planned/.test(text));
 });
 
-test("Copy plan on a rest day is never empty, and notes alone are enough", () => {
-  assert.equal(buildDayCopyText("Sunday", [], [], null, { now, plan: [], title: "Rest", emptyText: "Rest day. Recover, eat, sleep." }),
-    "Sunday Workout - Rest\n\nRest day. Recover, eat, sleep.");
-  assert.equal(buildDayCopyText("Sunday", [], [], null, { now, plan: [], notes: "Foam roll", notesHeader: "Warm-up & rehab:" }),
-    "Sunday Workout\n\nWarm-up & rehab:\nFoam roll");
-  assert.equal(buildDayCopyText("Sunday", [], [], null, { now, plan: [], notes: "   " }), "Sunday Workout", "blank notes add nothing");
-  assert.equal(buildDayCopyText("Sunday", [], [], null, { now }), null, "without a plan it still returns null when nothing is logged");
+test("a missed Tuesday done on Thursday stays Tuesday's; old logs match by weekday", () => {
+  const thu = new Date(2026, 11, 3, 18).toISOString();
+  const logs = [
+    { id: "t", date: thu, day: "Tuesday", planDate: "2026-12-01", type: "skill", exerciseName: "Handstand", result: "5 x 20s" },
+    { id: "o", date: at(9), day: "Wednesday", type: "skill", exerciseName: "Old log", result: "done" },
+  ];
+  assert.deepEqual(dayLogsThisWeek("Tuesday", logs, now, "2026-12-01").map(l => l.id), ["t"]);
+  assert.deepEqual(dayLogsThisWeek("Thursday", logs, now, "2026-12-03").map(l => l.id), []);
+  assert.deepEqual(dayLogsThisWeek("Wednesday", logs, now, "2026-12-02").map(l => l.id), ["o"], "no planDate: weekday this week");
+  assert.equal(dayHasLogged("Tuesday", logs, null, now, "2026-12-01"), true);
+});
+
+test("without a plan it returns null when nothing is logged", () => {
+  assert.equal(buildDayCopyText("Sunday", [], [], null, { now }), null);
 });
 
 test("a WOD with a result counts as logged; a pasted one without is part of the plan", () => {
   const wod = { title: "Fran", format: "For Time", movements: [{ scheme: "21-15-9", name: "Thrusters", load: "42.5" }], result: "" };
   assert.equal(dayHasLogged("Wednesday", [], wod, now), false);
-  assert.equal(buildDayCopyText("Wednesday", [], [], wod, { now, plan: [squat] }),
-    "Wednesday Workout\n\nBack Squat - 3 x 5 @ 70kg (planned)\nFran (For Time)\n  21-15-9 Thrusters @ 42.5kg");
+  assert.equal(buildDayCopyText("Wednesday", [], [], wod, { now, plan: PLAN }),
+    `${PLAN}\n\nFran (For Time)\n  21-15-9 Thrusters @ 42.5kg`);
   const done = { ...wod, result: "5:12" };
   assert.equal(dayHasLogged("Wednesday", [], done, now), true);
-  assert.equal(buildDayCopyText("Wednesday", [], [], done, { now, plan: [squat] }),
+  assert.equal(buildDayCopyText("Wednesday", [], [], done, { now, plan: PLAN }),
     "Wednesday Workout\n\nFran (For Time)\n  21-15-9 Thrusters @ 42.5kg\n  Result: 5:12");
   assert.equal(dayHasLogged("Wednesday", [{ id: "x", date: lastWeek, day: "Wednesday", type: "skill" }], null, now), false, "last week doesn't count");
 });
 
 test("ASCII option also cleans the day notes", () => {
-  const text = buildDayCopyText("Monday", [], [], null, { now, plan: [], notes: "90/90 hips 2 × 8 – easy", ascii: true });
-  assert.equal(text, "Monday Workout\n\nWarm-up & rehab:\n90/90 hips 2  8 - easy");
+  const logs = [{ id: "a", date: at(9), day: "Monday", type: "skill", exerciseName: "Handstand", result: "ok" }];
+  const text = buildDayCopyText("Monday", logs, [], null, { now: new Date(2026, 11, 7, 12), notes: "90/90 hips 2 × 8 – easy", ascii: true });
+  assert.equal(text, null, "last week's Monday log isn't this week's");
+  const t2 = buildDayCopyText("Wednesday", logs.map(l => ({ ...l, day: "Wednesday" })), [], null, { now, notes: "90/90 hips 2 × 8 – easy", ascii: true });
+  assert.equal(t2, "Wednesday Workout\n\nWarm-up & rehab:\n90/90 hips 2  8 - easy\n\nHandstand - ok");
 });

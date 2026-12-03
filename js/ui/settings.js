@@ -5,8 +5,7 @@
 // The top of this screen is reserved for a future Account group (sign-in and
 // sync). The spec says it isn't shown until it exists, so nothing renders here.
 
-import { STATE, now, render, renderMain, activeProgram, blockWeekCount, trainingDayCount,
-         persistProfile, runGoal } from "../state.js";
+import { STATE, now, render, renderMain, activeProgram, settingsFor, persistProfile, runGoal } from "../state.js";
 import { BODYWEIGHT_MIN, BODYWEIGHT_MAX } from "../store.js";
 import { parseDecimal } from "../engine/inputs.js";
 import { fmtTime, parseTime } from "../engine/paces.js";
@@ -65,9 +64,10 @@ function errorLine(key){
 // ---------- Groups ----------
 function planGroup(){
   const prog = activeProgram();
+  const s = settingsFor();
   return `<div class="grp-t">Your plan</div>
   <div class="list"><div class="li li-plan">
-    <div><div class="k">${esc(prog.name)}</div><div class="sub2">${esc(`${trainingDayCount(prog)} days · ${blockWeekCount()}-week blocks`)}</div></div>
+    <div><div class="k">${esc(prog.name)}</div><div class="sub2">${esc(`${s.daysPerWeek} days · ${s.blockWeeks}-week blocks`)}</div></div>
     <button class="linkbtn link-accent" id="plan-change">${esc(t("set.plan.change"))}${ICONS.chevron}</button>
   </div></div>`;
 }

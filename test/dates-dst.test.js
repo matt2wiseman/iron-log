@@ -5,9 +5,8 @@ process.env.TZ = "America/New_York";
 import test from "node:test";
 import assert from "node:assert/strict";
 
-const { weekBoundary, weekAnchor, addWeeks, weeksBetween, isThisTrainingWeek } = await import("../js/engine/dates.js");
-const { cyclePosition, seedProgramSlots, realignSlotsAfterTests, projectedTestWeek } = await import("../js/engine/cycle.js");
-const { PROGRAMS } = await import("../js/engine/data.js");
+const { weekBoundary, isThisTrainingWeek } = await import("../js/engine/dates.js");
+const G = await import("../js/gen/index.js");
 
 test("the zone really has DST here", () => {
   assert.equal(new Date(2026, 0, 15).getTimezoneOffset(), 300);
@@ -27,34 +26,26 @@ test("boundary on the fall-back Sunday (Nov 1 2026)", () => {
   assert.equal(weekBoundary(new Date(2026, 10, 2, 8)).getTime(), new Date(2026, 10, 1, 23).getTime());
 });
 
-test("adding weeks across DST keeps Sunday 00:00", () => {
-  const a = addWeeks(new Date(2026, 2, 15), -1);                  // back across spring-forward
-  assert.equal(a.getDay(), 0); assert.equal(a.getHours(), 0); assert.equal(a.getDate(), 8);
-  const b = addWeeks(new Date(2026, 10, 1), 1);                   // forward across fall-back
-  assert.equal(b.getDay(), 0); assert.equal(b.getHours(), 0); assert.equal(b.getDate(), 8);
-  assert.equal(weeksBetween(new Date(2026, 1, 22), new Date(2026, 2, 15)), 3);
-  assert.equal(weeksBetween(new Date(2026, 9, 25), new Date(2026, 10, 8)), 2);
+test("engine week ids step one week at a time across both changes", () => {
+  assert.equal(G.weekIdAt(new Date(2026, 2, 8, 22)), "2026-03-02");
+  assert.equal(G.weekIdAt(new Date(2026, 2, 8, 23, 30)), "2026-03-09");
+  assert.equal(G.weekIdAt(new Date(2026, 10, 1, 22)), "2026-10-26");
+  assert.equal(G.weekIdAt(new Date(2026, 10, 1, 23, 30)), "2026-11-02");
+  assert.equal(G.addDays("2026-03-02", 7), "2026-03-09");
+  assert.equal(G.addDays("2026-10-26", 7), "2026-11-02");
 });
 
-test("seeding after spring-forward staggers lifts one week apart", () => {
-  const now = new Date(2026, 2, 18, 12);                           // Wednesday after the change
-  const prog = PROGRAMS.crossfit;
-  const s = seedProgramSlots({}, "crossfit", 6, now).slotState.crossfit;
-  const weeks = ["frontSquat", "bench", "hipThrust", "ohp", "deadlift"].map(k => cyclePosition(prog, k, s, 6, now).weekInBlock);
-  assert.deepEqual(weeks, [1, 2, 3, 4, 5]);
-  Object.values(s).forEach(st => { const d = new Date(st.startDate); assert.equal(d.getDay(), 0); assert.equal(d.getHours(), 0); });
-  assert.equal(new Date(projectedTestWeek(s.bench.startDate, 6)).getDay(), 0);
-});
-
-test("a test logged the week of fall-back restarts the next week", () => {
-  const prog = PROGRAMS.powerlifting;
-  const slots = { powerlifting: { __cycle: { startDate: new Date(2026, 8, 27).toISOString(), lastTestLogId: null } } };
-  assert.equal(cyclePosition(prog, null, slots.powerlifting, 6, new Date(2026, 10, 4)).weekInBlock, 6);
-  const logs = [{ id: "t", date: new Date(2026, 10, 4, 18).toISOString(), isTest: true, programKey: "powerlifting", slot: "bench" }];
-  const r = realignSlotsAfterTests(slots, logs, prog, 6).slotState.powerlifting.__cycle;
-  assert.equal(r.testedWeek, new Date(2026, 10, 1).toISOString());
-  assert.equal(r.startDate, new Date(2026, 10, 8).toISOString());
-  assert.equal(cyclePosition(prog, null, { __cycle: r }, 6, new Date(2026, 10, 11)).weekInBlock, 1);
-  assert.equal(cyclePosition(prog, null, { __cycle: r }, 6, new Date(2026, 10, 8, 22)).justTested, true, "Sunday 22:00 is still the test week");
-  assert.equal(weekAnchor(new Date(2026, 10, 8, 23, 30)).getTime(), new Date(2026, 10, 8).getTime());
+test("a test logged the week of fall-back restarts the block the next week", () => {
+  const settings = { ...G.defaultProgramSettings("powerlifting", "intermediate"), blockWeeks: 6 };
+  const state = G.newProgramState("powerlifting", { now: new Date(2026, 8, 30, 12) });   // week of Sep 28
+  const before = G.positionAt(state, [], "2026-11-04", { settings });
+  assert.equal(before.weekIndex, 5);
+  assert.equal(before.weekType, "X");
+  const logs = [{ id: "t", type: "strength", date: new Date(2026, 10, 4, 18).toISOString(), isTest: true,
+    programKey: "powerlifting", slot: "bench", lift: "bench", exercise: "bench-press", sets: [{ weight: 100, reps: 1 }] }];
+  const after = G.positionAt(state, logs, "2026-11-11", { settings });
+  assert.equal(after.weekIndex, 0, "week 1 after the test");
+  assert.equal(after.startWeekId, "2026-11-09");
+  assert.equal(G.positionAt(state, logs, new Date(2026, 10, 8, 22), { settings }).weekIndex, 5, "Sunday 22:00 is still the test week");
+  assert.equal(G.positionAt(state, logs, new Date(2026, 10, 8, 23, 30), { settings }).weekIndex, 0, "23:30 is week 1");
 });

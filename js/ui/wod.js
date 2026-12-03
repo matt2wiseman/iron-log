@@ -1,23 +1,25 @@
 // The WOD section on the Today tab: paste, parse, save and log a workout.
+// Saved WODs are kept by date ("YYYY-MM-DD") for the current training week.
 
-import { STATE, now, renderMain, persistDayWods, book, ctx, apply } from "../state.js";
+import { STATE, now, renderMain, persistDayWods, book, ctx, apply, dateFor, dayOfDate } from "../state.js";
 import * as LB from "../engine/logbook.js";
 import { needsWeight, findWodHistoryLog } from "../engine/wod.js";
 import { isThisTrainingWeek } from "../engine/dates.js";
 import { parseWod, MAX_WOD_CHARS } from "../api.js";
 import { esc, iconSpan, numInput } from "./html.js";
 
-// Per-day editor state, so a parse started on Monday lands on Monday even if
+// Per-date editor state, so a parse started on Monday lands on Monday even if
 // you've moved to Tuesday, and each day has its own button and error.
 //   { parsing, error, draft, editing, raw, result }
-export function wodUi(day){
-  if(!STATE.wod[day]) STATE.wod[day] = { parsing:false, error:null, draft:null, editing:false, raw:null, result:null };
-  return STATE.wod[day];
+export function wodUi(date){
+  if(!STATE.wod[date]) STATE.wod[date] = { parsing:false, error:null, draft:null, editing:false, raw:null, result:null };
+  return STATE.wod[date];
 }
-function resetWodUi(day){ delete STATE.wod[day]; }
+function resetWodUi(date){ delete STATE.wod[date]; }
 
-export function wodEditor(day, existing){
-  const st = wodUi(day);
+export function wodEditor(date, existing){
+  const day = dayOfDate(date);
+  const st = wodUi(date);
   const draft = st.draft;
   const raw = st.raw ?? (existing ? existing.rawText || '' : '');
   const result = st.result ?? (draft ? draft.result || '' : existing ? existing.result || '' : '');
@@ -56,7 +58,7 @@ export function wodEditor(day, existing){
   return html;
 }
 
-export function savedWodCard(day, w){
+export function savedWodCard(date, w){
   let html = `<div class="card">
     <div style="display:flex;justify-content:space-between;align-items:flex-start">
       <div>
@@ -83,7 +85,7 @@ export function savedWodCard(day, w){
       <button class="btn btn-ghost" id="wod-edit-btn" style="flex:1">Edit</button>
       <button class="btn btn-ghost" id="wod-clear-btn" style="flex:0 0 44px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
     </div>
-    ${historyLogFor(day, w)
+    ${historyLogFor(date, w)
       ? `<div class="xsmall good" style="text-align:center;margin-top:8px">Saved to history - edits update it</div>`
       : `<button class="btn btn-primary" id="wod-history-btn" style="margin-top:8px">Save to History</button>`}
   </div>`;
@@ -91,13 +93,14 @@ export function savedWodCard(day, w){
 }
 
 // The saved WOD's history entry, if it has one that still exists.
-function historyLogFor(day, w){
-  return findWodHistoryLog(STATE.logs, day, w, d => isThisTrainingWeek(d, now()));
+function historyLogFor(date, w){
+  return findWodHistoryLog(STATE.logs, dayOfDate(date), w, d => isThisTrainingWeek(d, now()));
 }
 
 export function attachWodHandlers(){
   const day = STATE.selectedDay;
-  const st = wodUi(day);
+  const date = dateFor(day);
+  const st = wodUi(date);
   const parseBtn = document.getElementById('wod-parse-btn');
   const rawEl = document.getElementById('wod-raw');
   const resultEl = document.getElementById('wod-result');
@@ -122,7 +125,7 @@ export function attachWodHandlers(){
       renderMain();
       const r = await parseWod(raw, undefined, { sex: STATE.profile && STATE.profile.sex });
       // The result belongs to the day the parse started on, wherever you are now.
-      const cur = wodUi(day);
+      const cur = wodUi(date);
       cur.parsing = false;
       if(r.wod){
         cur.draft = { ...r.wod, rawText: raw };
@@ -138,8 +141,8 @@ export function attachWodHandlers(){
   if(skipBtn && rawEl){
     skipBtn.onclick = () => {
       if(!rawEl.value.trim()){ st.error = "Paste a workout first."; renderMain(); return; }
-      const existing = STATE.dayWods[day];
-      saveDayWod(day, { title: (existing && existing.title) || "Custom WOD", format:null, timeCap:null, movements:[],
+      const existing = STATE.dayWods[date];
+      saveDayWod(date, { title: (existing && existing.title) || "Custom WOD", format:null, timeCap:null, movements:[],
                         rawText: rawEl.value, result: resultEl ? resultEl.value : "" });
     };
   }
@@ -152,49 +155,49 @@ export function attachWodHandlers(){
         const row = document.querySelector(`.setrow[data-move="${i}"] .f-load`);
         return { ...m, load: row ? row.value : (m.load||'') };
       });
-      saveDayWod(day, { ...d, movements:moves, result: resultEl ? resultEl.value : "" });
+      saveDayWod(date, { ...d, movements:moves, result: resultEl ? resultEl.value : "" });
     };
   }
 
   const editBtn = document.getElementById('wod-edit-btn');
   if(editBtn) editBtn.onclick = () => {
-    const w = STATE.dayWods[day];
-    resetWodUi(day);
-    const fresh = wodUi(day);
+    const w = STATE.dayWods[date];
+    resetWodUi(date);
+    const fresh = wodUi(date);
     fresh.draft = w && (w.movements||[]).length ? { ...w, movements: w.movements.map(m => ({ ...m })) } : null;
     fresh.editing = true;
     renderMain();
   };
   const cancelBtn = document.getElementById('wod-cancel-edit');
-  if(cancelBtn) cancelBtn.onclick = () => { resetWodUi(day); renderMain(); };
+  if(cancelBtn) cancelBtn.onclick = () => { resetWodUi(date); renderMain(); };
 
   const clearBtn = document.getElementById('wod-clear-btn');
   if(clearBtn) clearBtn.onclick = () => {
-    const next = { ...STATE.dayWods }; delete next[day];
-    persistDayWods(next); resetWodUi(day); renderMain();
+    const next = { ...STATE.dayWods }; delete next[date];
+    persistDayWods(next); resetWodUi(date); renderMain();
   };
 
   const histBtn = document.getElementById('wod-history-btn');
   if(histBtn) histBtn.onclick = () => {
-    const w = STATE.dayWods[day]; if(!w) return;
-    const { id, patch } = LB.logWod(book(), w, ctx());
+    const w = STATE.dayWods[date]; if(!w) return;
+    const { id, patch } = LB.logWod(book(), w, { ...ctx(), day, date });
     apply(patch);
-    persistDayWods({ ...STATE.dayWods, [day]: { ...w, savedToHistory:true, historyLogId:id } });
+    persistDayWods({ ...STATE.dayWods, [date]: { ...w, savedToHistory:true, historyLogId:id } });
     renderMain();
   };
 }
 
 // Save the day's WOD. If the previous version was already in the history,
 // that entry is updated in place rather than left stale or duplicated.
-export function saveDayWod(day, wod){
-  const prev = STATE.dayWods[day];
-  const linked = historyLogFor(day, prev);
+export function saveDayWod(date, wod){
+  const prev = STATE.dayWods[date];
+  const linked = historyLogFor(date, prev);
   const { savedToHistory, historyLogId, editing, ...clean } = wod;
   let next = { ...clean, savedAt: now().toISOString(), savedToHistory:false };
   if(linked && apply(LB.updateWodLog(book(), linked.id, next, ctx()))){
     next = { ...next, savedToHistory:true, historyLogId: linked.id };
   }
-  persistDayWods({ ...STATE.dayWods, [day]: next });
-  resetWodUi(day);
+  persistDayWods({ ...STATE.dayWods, [date]: next });
+  resetWodUi(date);
   renderMain();
 }
