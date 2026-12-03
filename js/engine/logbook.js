@@ -95,9 +95,17 @@ export function updateSetLog(book, logId, card, setDetails, ctx){
     if(l.id !== logId) return l;
     const f = setFields({ ...card, reps: card.reps ?? l.reps }, valid);
     const n = { ...l, ...f, editedAt: now.toISOString() };
+    delete n.tmConfirmed;   // new numbers: the max check asks again (audit S2)
     if(l.type === "accessory"){ n.result = setsSummary(valid); if(!n.weight) n.weight = null; }
     return n;
   }) };
+}
+
+// "Use it" on the max check (audit S2): a test far from the current max
+// only sets the max once the user confirms it. The log itself is unchanged.
+export function confirmTestMax(book, logId){
+  if(!book.logs.some(l => l.id === logId && l.isTest)) return null;
+  return { logs: book.logs.map(l => l.id !== logId ? l : { ...l, tmConfirmed: true }) };
 }
 
 export function updateTextLog(book, logId, result, ctx){

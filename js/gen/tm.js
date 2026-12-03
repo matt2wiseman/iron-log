@@ -22,15 +22,24 @@ export function bodyHalfOf(exercise, { data, bodyHalf } = {}) {
 const setValue = (s, rir) => s.weight / loadPct(s.reps, rir);
 const validSet = (s) => s && s.weight > 0 && s.reps >= 1;
 
-// RIR of a test set: logged, else 0 (AMRAP / single), 1 for a rep max.
-function testRir(s, log) {
+// RIR of a test set: logged, else what the test asked for. An AMRAP (and a
+// true max) goes to failure, RIR 0; a rep max stops with 1 rep left; a top
+// single or triple is prescribed at RPE 9 (audit S2: a single logged without
+// an RPE is the prescribed single, not a max).
+export function testRir(s, log) {
   const r = setRir(s);
   if (r != null) return r;
-  return log.testProtocol === "repMax" ? 1 : 0;
+  return log.testProtocol === "amrap" || log.testProtocol === "true1RM" ? 0 : 1;
 }
 
+// A test result more than this far from the current max is held until the
+// user confirms it (audit S2): a typo (1500 for 150) or a bad day should not
+// set next block's loads on its own. The log is kept either way.
+export const CONFIRM_BAND = 0.15;
+export const needsConfirm = (proposed, current) => current > 0 && Math.abs(proposed / current - 1) > CONFIRM_BAND;
+
 // One step of the fold. tm = { kg, window, budgetWeek, budgetLeft } (kg may be null).
-// ctx = { half: "lower"|"upper", testsOnly, estimateMax }. Returns { tm, change: { reason, from, to } }.
+// ctx = { half: "lower"|"upper", testsOnly, estimateMax, noConfirm }. Returns { tm, change: { reason, from, to } }.
 export function updateTrainingMax(tm, item, ctx = {}) {
   const state = { kg: null, window: [], budgetWeek: null, budgetLeft: 0, ...(tm || {}) };
   const before = state.kg;
@@ -42,6 +51,10 @@ export function updateTrainingMax(tm, item, ctx = {}) {
     const sets = (item.setDetails || []).filter(validSet);
     if (sets.length) {
       const best = Math.max(...sets.map((s) => setValue(s, testRir(s, item))));
+      if (state.kg != null && !ctx.noConfirm && needsConfirm(best, state.kg) && !item.tmConfirmed) {
+        reason = "needsConfirm";
+        return { tm: state, change: { reason, from: round1(before), to: round1(before), proposed: round1(best), needsConfirm: true } };
+      }
       state.kg = best; state.window = []; reason = "test";
     } else reason = "invalidTest";
   } else if (QUALIFYING_ROLES.includes(item.role) && !item.estimate && !ctx.testsOnly && ctx.estimateMax !== false) {
@@ -80,16 +93,18 @@ export function trainingMaxFold(exercise, seeds, logs, ctx = {}) {
     ...seeds.map((e) => ({ ...e, kind: "seed", date: dateKeyOf(e.date ?? e.at), ts: stampOf(e.at ?? e.date) })),
     ...logs.filter((l) => l.exercise === exercise).map((l) => ({ ...l, kind: "log", date: dateKeyOf(l.date), ts: stampOf(l.date) })),
   ].sort(byDateThenTime);
-  let tm = null, estimate = false, source = null, updatedAt = null;
+  let tm = null, estimate = false, source = null, updatedAt = null, pendingConfirm = null;
   const trail = [];
   for (const it of items) {
     const r = updateTrainingMax(tm, it, ctx);
     tm = r.tm;
-    if (r.change.reason === "seed") { estimate = !!it.estimate; source = it.source ?? "user"; updatedAt = it.date; }
+    if (r.change.reason === "seed") { estimate = !!it.estimate; source = it.source ?? "user"; updatedAt = it.date; pendingConfirm = null; }
     else if (["test", "raise", "capped", "fall"].includes(r.change.reason)) { estimate = false; source = r.change.reason === "test" ? "test" : "training"; updatedAt = it.date; }
-    trail.push({ date: it.date, id: it.id, reason: r.change.reason, from: r.change.from, to: r.change.to });
+    if (r.change.reason === "test") pendingConfirm = null;
+    if (r.change.needsConfirm) pendingConfirm = { logId: it.id, date: it.date, kg: r.change.proposed, from: r.change.from, pct: Math.round((r.change.proposed / r.change.from - 1) * 100) };
+    trail.push({ date: it.date, id: it.id, reason: r.change.reason, from: r.change.from, to: r.change.to, ...(r.change.needsConfirm ? { proposed: r.change.proposed } : {}) });
   }
-  return { tm: tm?.kg == null ? null : round1(tm.kg), estimate, source, updatedAt, trail };
+  return { tm: tm?.kg == null ? null : round1(tm.kg), estimate, source, updatedAt, trail, pendingConfirm };
 }
 
 // Weighted calisthenics (§d.6): the max is system mass, bodyweight + added.
@@ -134,9 +149,12 @@ export function trainingMaxes(state, logs = [], at = null, { data, ctxFor, bodyw
     const ctx = { half: bodyHalfOf(ex, { data }), estimateMax: lib?.estimateMax !== false, ...(ctxFor?.(ex) || {}) };
     const added = isAddedLoad(lib);
     const src = added && bw ? toSystemMass(seedsBy[ex] || [], logsBy[ex] || [], bw) : { seeds: seedsBy[ex] || [], logs: logsBy[ex] || [] };
-    const r = trainingMaxFold(ex, src.seeds, src.logs, ctx);
+    // Added kg alone (no bodyweight) is too small a number for a % check.
+    const r = trainingMaxFold(ex, src.seeds, src.logs, added && !bw ? { ...ctx, noConfirm: true } : ctx);
     if (r.tm == null) continue;
     out[ex] = { kg: r.tm, source: r.source, estimate: r.estimate, updatedAt: r.updatedAt, history: r.trail };
+    // A test far from the max waits for "Use it" (audit S2); the UI asks.
+    if (r.pendingConfirm) out[ex].pendingConfirm = r.pendingConfirm;
     if (added) Object.assign(out[ex], bw ? { basis: "systemKg", bodyweightKg: bw, addedKg: round1(r.tm - bw) } : { basis: "addedKg", needsBodyweight: true });
   }
   return out;

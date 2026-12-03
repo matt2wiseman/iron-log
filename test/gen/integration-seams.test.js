@@ -13,11 +13,12 @@ test("a max typed in after a same-day test wins; one typed before it loses", () 
   const seed = (at, kg) => ({ type: "tmSet", at, exercise: "back-squat", kg, source: "user" });
   const after = G.trainingMaxes({ events: [seed("2026-12-03T10:00:00.000Z", 145)] }, [test1], "2026-12-03");
   assert.equal(after["back-squat"].kg, 145);
+  // A single logged with no RPE is the prescribed single at RPE 9 (audit S2): 150 / pct(1 + 1).
   const before = G.trainingMaxes({ events: [seed("2026-12-03T08:00:00.000Z", 145)] }, [test1], "2026-12-03");
-  assert.equal(before["back-squat"].kg, 150);
+  assert.equal(before["back-squat"].kg, 157.1);
   // A log stored with a bare date has no time: seeds stay first on that day.
   const bare = G.trainingMaxes({ events: [seed("2026-12-03T10:00:00.000Z", 145)] }, [{ ...test1, date: "2026-12-03" }], "2026-12-03");
-  assert.equal(bare["back-squat"].kg, 150);
+  assert.equal(bare["back-squat"].kg, 157.1);
 });
 
 test("a time trial logged today counts for today's paces", () => {

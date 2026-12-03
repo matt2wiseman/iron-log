@@ -50,7 +50,8 @@ test("planText: notes first, (planned) lines, plain ASCII", () => {
 });
 
 test("deleting a test log restores the training max and the block position", () => {
-  const test1 = { id: "t1", date: "2027-01-06", programKey: "powerlifting", isTest: true, type: "strength", slot: "squat", exercise: "back-squat", role: "test", testProtocol: "e1rmTopSingle", setDetails: [{ weight: 160, reps: 1, rir: 1 }] };
+  // +20% on a 140 max: confirmed with "Use it" (audit S2), so it sets the max.
+  const test1 = { id: "t1", date: "2027-01-06", programKey: "powerlifting", isTest: true, type: "strength", slot: "squat", exercise: "back-squat", role: "test", testProtocol: "e1rmTopSingle", setDetails: [{ weight: 160, reps: 1, rir: 1 }], tmConfirmed: true };
   const withTest = G.sessionsForDate(plState(), plProfile, null, [test1], "2027-01-11");
   const without = G.sessionsForDate(plState(), plProfile, null, [], "2027-01-11");
   assert.equal(withTest.weekIndex, 0, "the test ended the block");

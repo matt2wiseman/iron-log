@@ -48,6 +48,12 @@ export const STRINGS = {
   "today.taper": "Taper week. Less volume at the same weights, so you're fresh for test week.",
   "today.race": "Race week. Keep it short and sharp, then race. Good luck.",
   "today.taper.race": "Taper week. Less volume at the same weights, so you're fresh for race week.",
+  // Max check after a test far from the current max (audit S2).
+  "today.maxCheck.title": "Check this result",
+  "today.maxCheck.above": "That's {pct}% above your current max of {tm} kg. Use {kg} kg?",
+  "today.maxCheck.below": "That's {pct}% below your current max of {tm} kg. Use {kg} kg?",
+  "today.maxCheck.use": "Use it",
+  "today.maxCheck.fix": "Fix it",
   // Beginners: a check-in, not a test (ux §6.4).
   "today.checkin": "Check-in week. One hard set on each main lift to see how far you've come. {plan}. Then you keep adding weight each session.",
   "today.checkin.overdue": "Check-in overdue. Do it whenever you get to it. Then you keep adding weight each session.",

@@ -60,3 +60,52 @@ test("S1: with no max, the volume track starts from the heavy track's weight (ab
   assert.ok(vol.prescription.kg >= 80 && vol.prescription.kg <= 90, `${vol.prescription.text}: 100 x pct(10 + 3) / pct(5 + 3) = 87.4`);
   assert.ok(!vol.prescription.find);
 });
+
+test("S2: a test far from the max waits for confirmation; the log still ends the block", () => {
+  const state = { events: [{ type: "tmSet", at: AT, exercise: "back-squat", kg: 160, source: "user" }] };
+  const log = (weight, extra = {}) => ({ id: "t", date: "2027-01-06", exercise: "back-squat", isTest: true, role: "test", testProtocol: "e1rmTopSingle", setDetails: [{ weight, reps: 1, rir: 1 }], ...extra });
+  const typo = G.trainingMaxes(state, [log(1500)], "2027-01-10")["back-squat"];
+  assert.equal(typo.kg, 160, "1500 for 150 does not set the max");
+  assert.equal(typo.pendingConfirm.logId, "t");
+  assert.equal(typo.pendingConfirm.kg, 1570.7);
+  assert.equal(typo.pendingConfirm.pct, 882);
+  assert.equal(G.trainingMaxes(state, [log(1500, { tmConfirmed: true })], "2027-01-10")["back-squat"].kg, 1570.7, "Use it sets it");
+  const bad = G.trainingMaxes(state, [log(130, { setDetails: [{ weight: 130, reps: 1, rir: 0 }] })], "2027-01-10")["back-squat"];
+  assert.equal(bad.kg, 160, "a bad day (-19%) asks first");
+  assert.equal(bad.pendingConfirm.pct, -19);
+  const ok = G.trainingMaxes(state, [log(160)], "2027-01-10")["back-squat"];
+  assert.equal(ok.kg, 167.5, "+5% needs no confirmation");
+  assert.equal(ok.pendingConfirm, undefined);
+  // The block position still moves on: the log is saved either way.
+  const cfg = setup("powerlifting", "intermediate", { days: 4, L: 4 });
+  const xDay = daysOf(3).find((d) => partsOn(cfg, [], d).some((p) => p.isTest && p.lift === "squat"));
+  const t = { ...log(1500), date: xDay, programKey: "powerlifting", lift: "squat", slot: "squat" };
+  assert.equal(G.sessionsForDate(cfg.state, cfg.profile, null, [t], G.addWeeks(START, 4)).weekIndex, 0);
+});
+
+test("S2: a single logged with no RPE reads as the prescribed RPE 9, an AMRAP as RIR 0", () => {
+  const state = { events: [{ type: "tmSet", at: AT, exercise: "back-squat", kg: 160, source: "user" }] };
+  const single = { id: "s", date: "2027-01-06", exercise: "back-squat", isTest: true, testProtocol: "e1rmTopSingle", setDetails: [{ weight: 150, reps: 1 }] };
+  assert.equal(G.trainingMaxes(state, [single], "2027-01-10")["back-squat"].kg, 157.1);
+  const amrap = { ...single, testProtocol: "amrap", setDetails: [{ weight: 130, reps: 5 }] };
+  assert.equal(G.trainingMaxes(state, [amrap], "2027-01-10")["back-squat"].kg, Math.round(130 / G.loadPct(5, 0) * 10) / 10);
+});
+
+test("S2: weights over 500 kg are rejected where sets are typed", async () => {
+  const { checkWeight, readSets } = await import("../../js/engine/inputs.js");
+  assert.ok(checkWeight("1500").error);
+  assert.equal(checkWeight("500").value, 500);
+  assert.equal(readSets([{ reps: "1", weight: "1500" }]).errors.length, 1);
+});
+
+test("S2: Use it marks the test log; editing the numbers asks again", async () => {
+  const LB = await import("../../js/engine/logbook.js");
+  const logs = [{ id: "t", isTest: true, date: AT, exercise: "back-squat", setDetails: [{ weight: 1500, reps: 1 }] }, { id: "x", date: AT }];
+  const ok = LB.confirmTestMax({ logs, journal: [] }, "t");
+  assert.equal(ok.logs[0].tmConfirmed, true);
+  assert.equal(ok.logs[1], logs[1]);
+  assert.equal(LB.confirmTestMax({ logs, journal: [] }, "x"), null, "only test logs");
+  const card = { kind: "lift", exercise: "back-squat", isTest: true, sets: 1, reps: 1 };
+  const edited = LB.updateSetLog({ logs: ok.logs, journal: [] }, "t", card, [{ weight: 150, reps: 1 }], { now: new Date(AT) });
+  assert.equal(edited.logs[0].tmConfirmed, undefined);
+});

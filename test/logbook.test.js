@@ -60,7 +60,8 @@ test("logging then deleting a test restores the max and the block position", () 
   assert.ok(!WEEKDAY.test(entry.id) && !WEEKDAY.test(entry.exerciseId) && !WEEKDAY.test(entry.sessionKey), "no weekday in any id");
 
   const tmAfter = maxes(patch.logs, nextWeek);
-  assert.equal(tmAfter[card.exercise].kg, old + 5, "the test sets the max");
+  // A single logged with no RPE reads as the prescribed RPE 9 (audit S2).
+  assert.equal(tmAfter[card.exercise].kg, Math.round((old + 5) / G.loadPct(1, 1) * 10) / 10, "the test sets the max");
   assert.equal(tmAfter[card.exercise].source, "test");
   const posAfter = pos(patch.logs, nextWeek);
   assert.equal(posAfter.weekIndex, 0, "the week after the test starts a new block");
@@ -81,7 +82,7 @@ test("an edited test log moves the max; the plan shows the card as logged", () =
   assert.equal(LB.logForCard(p1.logs, card).id, id);
   const p2 = LB.updateSetLog({ logs: p1.logs, journal: [] }, id, card, [{ reps: 1, weight: 152.5 }], ctxAt(card.planDate, card, 19));
   assert.equal(p2.logs.length, p1.logs.length);
-  assert.equal(maxes(p2.logs, G.addDays(card.planDate, 7))[card.exercise].kg, 152.5);
+  assert.equal(maxes(p2.logs, G.addDays(card.planDate, 7))[card.exercise].kg, 159.7, "152.5 x 1 at the prescribed RPE 9");
 });
 
 test("logForCard: same slot on another date is a different card; old logs match by weekday in the same week", () => {

@@ -4,7 +4,7 @@
 
 import * as G from "../gen/index.js";
 import { STATE, now, render, renderMain, activeState, activeProgram, engineProfile, dayPlan, weekPlan, position,
-         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta, settingsFor } from "../state.js";
+         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta, settingsFor, maxes } from "../state.js";
 import { DAY_ORDER } from "../engine/dates.js";
 import { parseTime, fmtPace } from "../engine/paces.js";
 import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
@@ -288,13 +288,14 @@ export function attachTodayHandlers(){
       const rows = rawSetRows(el);
       const r = readSets(rows, { repUnit, ticks: setTicksFor(c.key, rows.length) });
       if(r.errors.length) return showFormErrors(el, r.errors);
-      if(apply(LB.logSets(book(), c, r.sets, cardCtx(c)))){ clearDraft(c.key); clearSetTicks(c.key); renderMain(); }
+      const patch = LB.logSets(book(), c, r.sets, cardCtx(c));
+      if(apply(patch)){ clearDraft(c.key); clearSetTicks(c.key); renderMain(); checkTestMax(c, patch.logs[0].id); }
     };
     const updBtn = el.querySelector('.update-sets-btn');
     if(updBtn && logId) updBtn.onclick = () => {
       const r = readSets(rawSetRows(el), { repUnit });
       if(r.errors.length) return showFormErrors(el, r.errors);
-      if(apply(LB.updateSetLog(book(), logId, c, r.sets, cardCtx(c)))){ clearDraft(c.key); renderMain(); }
+      if(apply(LB.updateSetLog(book(), logId, c, r.sets, cardCtx(c)))){ clearDraft(c.key); renderMain(); checkTestMax(c, logId); }
     };
     const delBtn = el.querySelector('.delete-log-btn');
     if(delBtn && logId) delBtn.onclick = () => {
@@ -381,6 +382,24 @@ export function attachTodayHandlers(){
       }
     };
   }
+}
+
+// The max check after a test is logged (audit S2): a result more than 15%
+// from the current max waits for "Use it". The log is kept either way;
+// "Fix it" goes back to the card to correct the numbers.
+function checkTestMax(c, logId){
+  if(!c.isTest || c.kind !== "lift" || !c.exercise) return;
+  const p = (maxes()[c.exercise] || {}).pendingConfirm;
+  if(!p || p.logId !== logId) return;
+  const kg = n => `${Math.round(n * 10) / 10}`;
+  openSheet({ title: t("today.maxCheck.title"),
+    body: `<p class="small lh" style="margin:0">${esc(t(p.pct >= 0 ? "today.maxCheck.above" : "today.maxCheck.below", { pct: Math.abs(p.pct), tm: kg(p.from), kg: kg(p.kg) }))}</p>`,
+    actions: [
+      { label: t("today.maxCheck.fix"), kind: "ghost", onClick: () => {
+        setTimeout(() => { const input = document.querySelector(`[data-card="${CSS.escape(c.key)}"] input`); if(input) input.focus(); }, 0);
+      } },
+      { label: t("today.maxCheck.use"), kind: "primary", onClick: () => { if(apply(LB.confirmTestMax(book(), logId))) renderMain(); } },
+    ] });
 }
 
 // ---------- Copy text ----------
