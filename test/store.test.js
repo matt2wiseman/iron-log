@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { repairData, createStore, memoryBackend, parseImport, buildExport, summarize, exportFilename,
-         createBackups, memoryBackupAdapter, DATA_KEYS, BACKUPS_KEPT, SAFETY_BACKUPS_KEPT } from "../js/store.js";
+         createBackups, memoryBackupAdapter, DATA_KEYS, BACKUPS_KEPT, SAFETY_BACKUPS_KEPT, DAY_NOTE_MAX } from "../js/store.js";
 import { SCHEMA_VERSION } from "../js/engine/migrations.js";
 
 const D = "2026-12-01T09:00:00.000Z";
@@ -21,7 +21,16 @@ const validData = () => ({
   dayWods: { Monday: { title: "Cindy", format: "AMRAP 20", timeCap: null, movements: [], rawText: "", result: "", savedAt: D, savedToHistory: false } },
   setTicks: { weekStart: "2026-11-29T23:00:00.000Z", ticks: { x: [true, false] } },
   settings: { programKey: "athlete", blockWeeks: 6, run10k: 2850 },
+  profile: { bodyweightKg: 82.5, bodyweightAt: D, sex: "male", trainingHistory: "1to3",
+             equipment: ["barbell", "rack", "dumbbell"], gymPreset: "home", runGoal: { distanceM: 10000, timeSec: 2700 } },
+  dayNotes: { Monday: "5 min bike\n90/90 hips 2 x 8", Thursday: "Left knee: Spanish squat holds" },
 });
+
+// The shape every build before profile and day notes wrote.
+const oldFormatData = () => {
+  const { profile, dayNotes, ...old } = validData();
+  return old;
+};
 
 test("valid data passes through unchanged (repair is idempotent)", () => {
   const v = validData();
@@ -45,10 +54,47 @@ test("wrong top-level shapes are reset and reported", () => {
     assert.deepEqual(r.data.logs, []); assert.deepEqual(r.data.prs, []); assert.deepEqual(r.data.journal, []);
     assert.equal(r.repairs.length, 3, JSON.stringify(bad));
   }
-  const r = repairData({ oneRMs: [], slotState: null, dayWods: [], settings: "x", setTicks: null });
+  const r = repairData({ oneRMs: [], slotState: null, dayWods: [], settings: "x", setTicks: null, profile: 7, dayNotes: null });
   assert.deepEqual(r.data.oneRMs, {}); assert.deepEqual(r.data.slotState, {});
   assert.deepEqual(r.data.dayWods, {}); assert.deepEqual(r.data.settings, {}); assert.deepEqual(r.data.setTicks, {});
-  assert.equal(r.changed.size, 5);
+  assert.deepEqual(r.data.profile, {}); assert.deepEqual(r.data.dayNotes, {});
+  assert.equal(r.changed.size, 7);
+});
+
+test("old-format data without profile or day notes loads with empty defaults", () => {
+  const r = repairData(oldFormatData());
+  assert.deepEqual(r.repairs, []);
+  assert.deepEqual(r.data.profile, {});
+  assert.deepEqual(r.data.dayNotes, {});
+  assert.deepEqual(r.data.logs, validData().logs);
+});
+
+test("profile: bad values are cleared, numeric strings converted, unknown fields kept", () => {
+  const r = repairData({ profile: { bodyweightKg: "80.5", bodyweightAt: "nope", sex: "other", trainingHistory: 3,
+    equipment: ["barbell", 5, "", "barbell", "rack"], gymPreset: "castle", runGoal: { distanceM: "5000", timeSec: "1500" }, futureField: { a: 1 } } });
+  assert.deepEqual(r.data.profile, { bodyweightKg: 80.5, bodyweightAt: null, sex: null, trainingHistory: null,
+    equipment: ["barbell", "rack"], gymPreset: null, runGoal: { distanceM: 5000, timeSec: 1500 }, futureField: { a: 1 } });
+  assert.equal(r.repairs.length, 7);
+  assert.deepEqual(repairData(r.data).repairs, [], "repair is idempotent");
+  for(const bw of [10, 300, "abc", -1]) assert.equal(repairData({ profile: { bodyweightKg: bw } }).data.profile.bodyweightKg, null, String(bw));
+  for(const goal of [{ distanceM: 42195, timeSec: 10800 }, { distanceM: 10000, timeSec: 0 }, { distanceM: 10000 }, "45:00", []])
+    assert.equal(repairData({ profile: { runGoal: goal } }).data.profile.runGoal, null, JSON.stringify(goal));
+  assert.equal(repairData({ profile: { equipment: "barbell" } }).data.profile.equipment, null);
+  assert.deepEqual(repairData({ profile: { equipment: [] } }).data.profile.equipment, [], "an empty gym is kept");
+  assert.deepEqual(repairData({ profile: { sex: null, equipment: null, runGoal: null } }).repairs, [], "null means not set");
+  assert.deepEqual(repairData({ profile: [] }).data.profile, {});
+});
+
+test("day notes: only weekdays, text only, at most 1000 characters", () => {
+  const long = "x".repeat(DAY_NOTE_MAX + 50);
+  const r = repairData({ dayNotes: { Monday: "warm up", Funday: "x", Tuesday: 42, Wednesday: null, Thursday: { a: 1 }, Friday: long, Saturday: "" } });
+  assert.deepEqual(r.data.dayNotes, { Monday: "warm up", Tuesday: "42", Friday: "x".repeat(DAY_NOTE_MAX), Saturday: "" });
+  assert.equal(r.repairs.length, 5);
+  assert.deepEqual(repairData(r.data).repairs, []);
+  assert.deepEqual(repairData({ dayNotes: "notes" }).data.dayNotes, {});
+  assert.deepEqual(repairData({ dayNotes: ["a"] }).data.dayNotes, {});
+  const lines = "line 1\nline 2\n\nline 4";
+  assert.equal(repairData({ dayNotes: { Sunday: lines } }).data.dayNotes.Sunday, lines, "line breaks are kept");
 });
 
 test("bad log entries are dropped or fixed", () => {
@@ -161,6 +207,34 @@ test("store.set reports failed writes until a later write succeeds", async () =>
   assert.ok(events.includes("recovered"));
 });
 
+test("store.retry writes the failed keys again", async () => {
+  const backend = memoryBackend();
+  const store = createStore({ backend, logger: quiet });
+  await store.load();
+  assert.ok(store.lastSavedAt instanceof Date, "freshly loaded data counts as saved");
+  backend.failWrites = true;
+  await store.set("dayNotes", { Monday: "bike" });
+  await store.set("profile", { bodyweightKg: 80 });
+  assert.equal(store.saveFailing, true);
+  assert.equal(store.lastSavedAt, null);
+  assert.equal(store.retry(), false, "still failing");
+  backend.failWrites = false;
+  assert.equal(store.retry(), true);
+  assert.equal(store.saveFailing, false);
+  assert.equal(backend.map.dayNotes, JSON.stringify({ Monday: "bike" }));
+  assert.equal(backend.map.profile, JSON.stringify({ bodyweightKg: 80 }));
+});
+
+test("store.load of old-format storage leaves the new keys unwritten", async () => {
+  const backend = memoryBackend(Object.fromEntries(Object.entries(oldFormatData()).map(([k, v]) => [k, JSON.stringify(v)])));
+  const store = createStore({ backend, logger: quiet });
+  const { data, repairs } = await store.load();
+  assert.deepEqual(repairs, []);
+  assert.deepEqual(data.profile, {});
+  assert.deepEqual(data.dayNotes, {});
+  assert.ok(!("profile" in backend.map) && !("dayNotes" in backend.map));
+});
+
 test("export -> clear -> import round-trips exactly", async () => {
   const backend = memoryBackend(Object.fromEntries(Object.entries(validData()).map(([k, v]) => [k, JSON.stringify(v)])));
   const store = createStore({ backend, logger: quiet });
@@ -182,6 +256,22 @@ test("export -> clear -> import round-trips exactly", async () => {
   await store2.replaceAll(parsed.data);
   assert.equal(store2.exportData(now).json, json);
   for(const k of DATA_KEYS) assert.equal(fresh.map[k], backend.map[k], k);
+  assert.deepEqual(JSON.parse(fresh.map.profile), validData().profile);
+  assert.deepEqual(JSON.parse(fresh.map.dayNotes), validData().dayNotes);
+  assert.equal(parsed.exportedAt, now.toISOString());
+});
+
+test("an old-format backup imports, and replaces this phone's profile and notes", async () => {
+  const backend = memoryBackend(Object.fromEntries(Object.entries(validData()).map(([k, v]) => [k, JSON.stringify(v)])));
+  const store = createStore({ backend, logger: quiet });
+  await store.load();
+  const parsed = parseImport(JSON.stringify({ app: "iron-log", schemaVersion: 1, exportedAt: D, data: oldFormatData() }));
+  assert.ok(parsed.ok);
+  assert.deepEqual(parsed.repairs, []);
+  await store.replaceAll(parsed.data);
+  assert.deepEqual(await store.get("profile"), {});
+  assert.deepEqual(await store.get("dayNotes"), {});
+  assert.equal((await store.get("logs")).length, 2);
 });
 
 test("parseImport rejects bad files with friendly messages", () => {
@@ -190,6 +280,9 @@ test("parseImport rejects bad files with friendly messages", () => {
   assert.match(parseImport(JSON.stringify({ app: "other", data: { logs: [] } })).error, /different app/);
   assert.match(parseImport(JSON.stringify({ hello: 1 })).error, /no Iron Log data/);
   assert.match(parseImport(JSON.stringify({ app: "iron-log", schemaVersion: SCHEMA_VERSION + 1, data: { logs: [] } })).error, /newer version/);
+  assert.equal(parseImport(JSON.stringify({ app: "iron-log", schemaVersion: SCHEMA_VERSION + 1, data: { logs: [] } })).code, "newer");
+  for(const bad of ["{nope", "null", JSON.stringify({ hello: 1 }), JSON.stringify({ app: "other", data: { logs: [] } })])
+    assert.equal(parseImport(bad).code, "invalid", bad);
   // A bare object of keys (no wrapper) is accepted.
   assert.ok(parseImport(JSON.stringify({ logs: [], oneRMs: { squat: 100 } })).ok);
 });

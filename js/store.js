@@ -14,11 +14,17 @@ import { PROGRAMS, DAY_ORDER, DEFAULT_PROGRAM_KEY, DEFAULT_BLOCK_WEEKS, MIN_BLOC
 import { localDateKey } from "./engine/dates.js";
 
 export const PREFIX = "ironlog:";
-export const DATA_KEYS = ["oneRMs", "logs", "journal", "prs", "slotState", "dayWods", "setTicks", "settings"];
+export const DATA_KEYS = ["oneRMs", "logs", "journal", "prs", "slotState", "dayWods", "setTicks", "settings", "profile", "dayNotes"];
 export const MAX_ONE_RM = 500;
+export const BODYWEIGHT_MIN = 30, BODYWEIGHT_MAX = 250;
+export const DAY_NOTE_MAX = 1000;
+export const SEXES = ["female", "male"];                     // null = not given / prefer not to say
+export const TRAINING_HISTORY = ["lt1", "1to3", "3plus", "compete"];
+export const GYM_PRESETS = ["full", "box", "home", "minimal"];
+export const RUN_GOAL_DISTANCES = [5000, 10000, 21097.5];  // 5k, 10k, half marathon (metres)
 export const BACKUPS_KEPT = 7;          // daily ("auto") backups
 export const SAFETY_BACKUPS_KEPT = 3;   // before-import / restore / repair, kept separately
-const EMPTY = { oneRMs: {}, logs: [], journal: [], prs: [], slotState: {}, dayWods: {}, setTicks: {}, settings: {} };
+const EMPTY = { oneRMs: {}, logs: [], journal: [], prs: [], slotState: {}, dayWods: {}, setTicks: {}, settings: {}, profile: {}, dayNotes: {} };
 
 // ============================================================
 // Validation and repair
@@ -252,8 +258,65 @@ function repairSettings(v, note){
   return n;
 }
 
+// Profile: facts about the person, kept for the coming program engine.
+//   bodyweightKg   number 30-250 or null      bodyweightAt  ISO date of the last edit
+//   sex            "female" | "male" | null   (null = not given or "prefer not to say")
+//   trainingHistory "lt1" | "1to3" | "3plus" | "compete" | null
+//   equipment      string[] of library gear/equipment ids, or null = not chosen (treat as a full gym)
+//   gymPreset      "full" | "box" | "home" | "minimal" | null (the preset the list started from)
+//   runGoal        { distanceM: 5000 | 10000 | 21097.5, timeSec } or null (= the program's default goal)
+// Unknown fields are kept as they are, so a newer engine can add its own.
+function repairProfile(v, note){
+  if(!isObj(v)){ note(`profile: expected an object, got ${kind(v)} - reset`); return {}; }
+  let n = v;
+  const set = (k, val) => { if(n === v) n = { ...v }; n[k] = val; };
+  if("bodyweightKg" in v && v.bodyweightKg != null){
+    const bw = toNumber(v.bodyweightKg);
+    if(!(finite(bw) && bw >= BODYWEIGHT_MIN && bw <= BODYWEIGHT_MAX)){ set("bodyweightKg", null); note(`profile.bodyweightKg: invalid ${JSON.stringify(v.bodyweightKg)} - cleared`); }
+    else if(bw !== v.bodyweightKg){ set("bodyweightKg", bw); note(`profile.bodyweightKg: converted`); }
+  }
+  if("bodyweightAt" in v && v.bodyweightAt != null && !validDate(v.bodyweightAt)){ set("bodyweightAt", null); note(`profile.bodyweightAt: cleared invalid date`); }
+  const oneOf = (k, allowed) => {
+    if(k in v && v[k] != null && !allowed.includes(v[k])){ set(k, null); note(`profile.${k}: unknown ${JSON.stringify(v[k])} - cleared`); }
+  };
+  oneOf("sex", SEXES);
+  oneOf("trainingHistory", TRAINING_HISTORY);
+  oneOf("gymPreset", GYM_PRESETS);
+  if("equipment" in v && v.equipment != null){
+    if(!Array.isArray(v.equipment)){ set("equipment", null); note(`profile.equipment: expected a list - cleared`); }
+    else {
+      const clean = [...new Set(v.equipment.filter(x => typeof x === "string" && x.trim()))];
+      if(clean.length !== v.equipment.length){ set("equipment", clean); note(`profile.equipment: dropped invalid or repeated items`); }
+    }
+  }
+  if("runGoal" in v && v.runGoal != null){
+    const g = v.runGoal;
+    const dist = isObj(g) ? toNumber(g.distanceM) : NaN, sec = isObj(g) ? toNumber(g.timeSec) : NaN;
+    if(!RUN_GOAL_DISTANCES.includes(dist) || !(finite(sec) && sec > 0 && sec <= 6*3600)){ set("runGoal", null); note(`profile.runGoal: invalid ${JSON.stringify(g)} - cleared`); }
+    else if(dist !== g.distanceM || sec !== g.timeSec){ set("runGoal", { ...g, distanceM: dist, timeSec: sec }); note(`profile.runGoal: converted`); }
+  }
+  return n;
+}
+
+// Day notes: free text per weekday name ("Monday"...), shared by every
+// program, at most DAY_NOTE_MAX characters each.
+function repairDayNotes(v, note){
+  if(!isObj(v)){ note(`dayNotes: expected an object, got ${kind(v)} - reset`); return {}; }
+  let n = v;
+  const edit = () => { if(n === v) n = { ...v }; return n; };
+  Object.entries(v).forEach(([day, text]) => {
+    if(!DAY_ORDER.includes(day)){ delete edit()[day]; note(`dayNotes.${day}: dropped (not a day)`); return; }
+    const t = textOrNull(text);
+    if(t === null){ delete edit()[day]; note(`dayNotes.${day}: dropped ${kind(text)}`); return; }
+    if(t.length > DAY_NOTE_MAX){ edit()[day] = t.slice(0, DAY_NOTE_MAX); note(`dayNotes.${day}: cut to ${DAY_NOTE_MAX} characters`); }
+    else if(t !== text){ edit()[day] = t; note(`dayNotes.${day}: fixed type`); }
+  });
+  return n;
+}
+
 const REPAIRERS = { oneRMs: repairOneRMs, logs: repairLogs, journal: repairJournal, prs: repairPrs,
-  slotState: repairSlotState, dayWods: repairDayWods, setTicks: repairSetTicks, settings: repairSettings };
+  slotState: repairSlotState, dayWods: repairDayWods, setTicks: repairSetTicks, settings: repairSettings,
+  profile: repairProfile, dayNotes: repairDayNotes };
 
 function kind(v){ return v === null ? "null" : Array.isArray(v) ? "a list" : typeof v; }
 
@@ -299,19 +362,22 @@ export function buildExport(data, now = new Date()){
 }
 
 // Parse and validate a backup file. Never throws.
-// Returns { ok:true, data, summary, repairs, schemaVersion } or { ok:false, error }.
+// Returns { ok:true, data, summary, repairs, schemaVersion, exportedAt } or
+// { ok:false, code, error }, where code is "invalid" or "newer".
 export function parseImport(text){
+  const bad = error => ({ ok:false, code:"invalid", error });
   let obj;
-  try{ obj = JSON.parse(text); }catch{ return { ok:false, error:"That file isn't valid JSON - is it an Iron Log backup?" }; }
-  if(!isObj(obj)) return { ok:false, error:"That file isn't an Iron Log backup." };
+  try{ obj = JSON.parse(text); }catch{ return bad("That file isn't valid JSON - is it an Iron Log backup?"); }
+  if(!isObj(obj)) return bad("That file isn't an Iron Log backup.");
   // Accept both the export wrapper and a bare { oneRMs, logs, ... } object.
   const body = isObj(obj.data) ? obj.data : obj;
-  if(obj.app !== undefined && obj.app !== "iron-log") return { ok:false, error:"That file is from a different app." };
-  if(!DATA_KEYS.some(k => k in body)) return { ok:false, error:"That file has no Iron Log data in it." };
+  if(obj.app !== undefined && obj.app !== "iron-log") return bad("That file is from a different app.");
+  if(!DATA_KEYS.some(k => k in body)) return bad("That file has no Iron Log data in it.");
   const version = finite(obj.schemaVersion) ? obj.schemaVersion : 0;
-  if(version > SCHEMA_VERSION) return { ok:false, error:"That backup is from a newer version of Iron Log. Update the app and try again." };
+  if(version > SCHEMA_VERSION) return { ok:false, code:"newer", error:"That backup is from a newer version of Iron Log. Update the app and try again." };
   const { data, repairs } = repairData(body);
-  return { ok:true, data, repairs, schemaVersion: version, summary: summarize(data) };
+  const exportedAt = validDate(obj.exportedAt) ? obj.exportedAt : null;
+  return { ok:true, data, repairs, schemaVersion: version, exportedAt, summary: summarize(data) };
 }
 
 // ============================================================
@@ -348,12 +414,14 @@ export function createStore({ backend = localStorageBackend(), backups = null, l
   const failing = new Set();
   let lastRepairs = [];
   let storedVersion = 0;
+  let lastSavedAt = null;   // when this device last held everything saved
 
   const emit = ev => subs.forEach(fn => { try{ fn(ev); }catch(e){ logger.error(e); } });
 
   function writeRaw(key, value){
     try{
       backend.write(key, JSON.stringify(value));
+      lastSavedAt = new Date();
       const was = failing.delete(key);
       // Storage works again: retry anything that failed earlier.
       if(failing.size) [...failing].forEach(k => {
@@ -399,6 +467,7 @@ export function createStore({ backend = localStorageBackend(), backups = null, l
       changed.forEach(k => writeRaw(k, data[k]));
       unreadable.forEach(k => { if(!changed.has(k)) writeRaw(k, data[k]); });
       if(version < SCHEMA_VERSION) writeRaw("schemaVersion", SCHEMA_VERSION);
+      if(!failing.size) lastSavedAt = new Date();
       return { data: { ...cache }, repairs, schemaVersion: version };
     },
     async get(key){ return cache[key]; },
@@ -417,10 +486,16 @@ export function createStore({ backend = localStorageBackend(), backups = null, l
       emit({ type:"replaced" });
       return ok;
     },
+    // Write every key that failed to save again ("Try again"). True when all saved.
+    retry(){
+      [...failing].forEach(k => writeRaw(k, k === "schemaVersion" ? SCHEMA_VERSION : cache[k]));
+      return failing.size === 0;
+    },
     subscribe(fn){ subs.add(fn); return () => subs.delete(fn); },
     snapshot(){ const data = {}; DATA_KEYS.forEach(k => { data[k] = cache[k]; }); return { schemaVersion: SCHEMA_VERSION, data }; },
     exportData(now = new Date()){ return { filename: exportFilename(now), json: JSON.stringify(buildExport(api.snapshot().data, now), null, 2) }; },
     get saveFailing(){ return failing.size > 0; },
+    get lastSavedAt(){ return failing.size ? null : lastSavedAt; },
     get repairs(){ return lastRepairs; },
     get storedSchemaVersion(){ return storedVersion; },
     backups,
