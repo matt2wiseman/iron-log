@@ -138,7 +138,7 @@ input[type=number] { -moz-appearance: textfield; }
 input.invalid { box-shadow: inset 0 0 0 1px #E4572E; background: #2A1E1B; }
 
 /* ---------- Shared pieces added with Settings, day notes and Copy workout ---------- */
-.btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.btn { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; gap: 8px; overflow-wrap: normal; }
 .btn svg { width: 16px; height: 16px; flex-shrink: 0; }
 .btn.auto { width: auto; padding: 0 14px; font-size: 12px; flex-shrink: 0; }
 .btn-danger { background: transparent; color: var(--accent-text); box-shadow: inset 0 0 0 1.5px var(--accent); }
@@ -165,8 +165,8 @@ input.invalid { box-shadow: inset 0 0 0 1px #E4572E; background: #2A1E1B; }
 .banner .banner-row { display: flex; gap: 10px; align-items: flex-start; }
 .banner .banner-row > span:first-child { margin-top: 1px; flex-shrink: 0; }
 .banner b { font-weight: 600; }
-.banner .acts { display: flex; gap: 8px; margin-top: 10px; }
-.banner .acts .btn-primary { flex: 1; }
+.banner .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.banner .acts .btn { flex: 1 1 auto; white-space: nowrap; }
 
 /* Settings lists */
 .grp-t { font-size: 11px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 22px 4px 8px; font-weight: 600; }
@@ -174,8 +174,8 @@ input.invalid { box-shadow: inset 0 0 0 1px #E4572E; background: #2A1E1B; }
 .li { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 52px; padding: 10px 8px 10px 14px; border-top: 1px solid var(--sub); }
 .list > .li:first-child, .list > .li-wrap:first-child > .li { border-top: 0; }
 .li-wrap + .li-wrap > .li { border-top: 1px solid var(--sub); }
-.li .k { font-size: 14px; color: var(--text); text-align: left; }
-.li .v { font-size: 13px; color: var(--muted2); text-align: right; display: inline-flex; align-items: center; gap: 2px; min-width: 0; }
+.li .k { font-size: 14px; color: var(--text); text-align: left; flex-shrink: 0; overflow-wrap: normal; }
+.li .v { font-size: 13px; color: var(--muted2); text-align: right; display: inline-flex; align-items: center; gap: 2px; min-width: 0; overflow-wrap: normal; }
 .li .v.warnc { color: var(--warn); }
 .li .sub2, .sub2 { font-size: 12px; color: var(--muted2); margin-top: 2px; }
 .li-btn { width: 100%; background: none; border: 0; border-top: 1px solid var(--sub); font-family: 'Inter', sans-serif; cursor: pointer; }

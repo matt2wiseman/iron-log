@@ -14,6 +14,9 @@ const VISIBLE_DAILY = 4;
 let showAllDaily = false;
 let dataMessage = null;   // { text, bad } shown under the buttons until the next render of another tab
 
+// "1 session", not "1 sessions".
+const one = (text, n) => n === 1 ? text.replace(/\b1 sessions\b/, "1 session") : text;
+
 function saveStatus(){
   const failing = store.saveFailing;
   const saved = store.lastSavedAt;
@@ -72,10 +75,20 @@ export async function downloadExport(){
 }
 
 // ---------- Restore (file or automatic backup) ----------
+// A session is one day's training: every log on the same date counts once.
+function sessionCount(logs){
+  if(!Array.isArray(logs)) return 0;
+  const days = new Set();
+  for(const l of logs){
+    const d = new Date(l && l.date);
+    days.add(isNaN(d) ? `?${l && l.id}` : `${d.getFullYear()}-${d.getMonth()}-${d.getDate()}`);
+  }
+  return days.size;
+}
 function counts(data){
   const arr = k => Array.isArray(data && data[k]) ? data[k].length : 0;
   const maxes = data && data.oneRMs && typeof data.oneRMs === "object" ? Object.values(data.oneRMs).filter(v => v > 0).length : 0;
-  return { logs: arr("logs"), prs: arr("prs"), journal: arr("journal"), maxes };
+  return { logs: sessionCount(data && data.logs), prs: arr("prs"), journal: arr("journal"), maxes };
 }
 
 // Typed but unlogged values on Today, or ticked sets not yet logged.
@@ -121,7 +134,7 @@ async function replaceWith(data, reason){
   reloadFromStore();
   dataMessage = null;
   render();
-  snackbar(t("imp.done", { n: counts(data).logs }), { label: t("common.undo"), onClick: async () => {
+  snackbar(one(t("imp.done", { n: counts(data).logs }), counts(data).logs), { label: t("common.undo"), onClick: async () => {
     if(store.backups) await store.backups.add(store.snapshot(), "before-restore", now());
     await store.replaceAll(before.data);
     reloadFromStore();
@@ -146,10 +159,10 @@ async function paintBackups(){
   const at = now();
   const row = (b, title) => {
     const rec = recs.get(b.id);
-    const n = (b.summary && b.summary.logs) || 0;
+    const n = rec ? sessionCount(rec.data && rec.data.logs) : ((b.summary && b.summary.logs) || 0);
     const position = rec ? planPositionOf(rec.data, new Date(b.createdAt)) : "-";
     return `<div class="li bak-row">
-      <div><div class="small">${esc(title)}</div><div class="sub2 tab-num">${esc(`${n} sessions · ${position}`)}</div></div>
+      <div><div class="small">${esc(title)}</div><div class="sub2 tab-num">${esc(one(`${n} sessions · ${position}`, n))}</div></div>
       <button class="btn btn-ghost auto restore-btn" data-backup="${esc(b.id)}">${ICONS.refresh}<span>${esc(t("bak.restore"))}</span></button>
     </div>`;
   };
