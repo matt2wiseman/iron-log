@@ -139,6 +139,10 @@ function liftWeekBadge(card){
   const pos = position(card.planDate);
   const lp = pos && pos.staggered && card.lift ? pos.perLift && pos.perLift[card.lift] : null;
   if(!lp || lp.weekIndex == null) return '';
+  // Beginners have no blocks: only a check-in shows (ux §6.4).
+  if(G.isLinear(STATE.profile && STATE.profile.programs && STATE.profile.programs[card.programKey])){
+    return card.isTest ? `<div class="xsmall" style="text-transform:uppercase;letter-spacing:0.03em;color:${GOOD};margin-top:4px">${esc(t("today.checkin.label"))}</div>` : '';
+  }
   const label = card.isTest ? " · test" : lp.overdue ? " · test overdue" : lp.weekType === "D" ? " · deload" : "";
   return `<div class="xsmall" style="text-transform:uppercase;letter-spacing:0.03em;color:${card.isTest ? GOOD : '#8B8F96'};margin-top:4px">Week ${lp.weekIndex + 1} of ${lp.blockWeeks}${label}</div>`;
 }

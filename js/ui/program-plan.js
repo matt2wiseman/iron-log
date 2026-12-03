@@ -5,7 +5,7 @@
 // stays, before anything is saved; the snackbar's Undo puts it back.
 
 import * as G from "../gen/index.js";
-import { STATE, activeKey, activeProgram, settingsFor, position, thisWeekId, todayKey, setWeek, weekSettings,
+import { STATE, activeKey, activeProgram, settingsFor, position, weekPlan, thisWeekId, todayKey, setWeek, weekSettings,
          changePlan, changeProgram, previewChange, planSnapshot, templateOfferNow, dismissTemplateOffer, acceptTemplateOffer } from "../state.js";
 import { PROGRAM_KEYS, programDef } from "../programs.js";
 import { ICONS, esc } from "./html.js";
@@ -22,7 +22,7 @@ const loggedThisWeek = key => STATE.logs.some(l => (!l.programKey || l.programKe
 // ---------------------------------------------------------------- summary
 export function renderSummary(ctx){
   const p = ctx.program, s = settingsFor();
-  const line = s.tier === "beginner" && !(ctx.pos && ctx.pos.blockWeeks)
+  const line = G.isLinear(s)
     ? tp("prog.summary.beginner", { n: ctx.n })
     : tp("prog.summary", { level: tierName(ctx.s.tier), n: ctx.n, weeks: ctx.s.blockWeeks });
   return `<div class="prog-sum">
@@ -33,9 +33,10 @@ export function renderSummary(ctx){
 
 // One dimmed line in place of the summary and block card while moving.
 export function renderMoveHeader(ctx){
-  const pos = ctx.pos;
-  const at = pos && !pos.staggered && pos.weekIndex != null ? tp("prog.moveDim", { program: ctx.program.name, w: pos.weekIndex + 1, total: pos.blockWeeks }) : ctx.program.name;
-  const chip = pos && !pos.staggered && pos.weekType !== "W" && M.CELL[pos.weekType] ? `<span class="chip info">${esc(G.WEEK_LABEL[pos.weekType] || M.CELL[pos.weekType].word)}</span>` : "";
+  const pos = ctx.pos, linear = G.isLinear(ctx.s);
+  const at = pos && !pos.staggered && pos.weekIndex != null && !linear ? tp("prog.moveDim", { program: ctx.program.name, w: pos.weekIndex + 1, total: pos.blockWeeks }) : ctx.program.name;
+  const word = pos && (linear && pos.weekType === "X" ? tp("prog.checkin.week") : G.WEEK_LABEL[pos.weekType] || (M.CELL[pos.weekType] || {}).word);
+  const chip = pos && !pos.staggered && pos.weekType !== "W" && M.CELL[pos.weekType] ? `<span class="chip info">${esc(word)}</span>` : "";
   return `<div class="card dim prog-movehdr" inert><span class="small">${esc(at)}</span>${chip}</div>`;
 }
 
@@ -51,16 +52,38 @@ function strip(pos){
 }
 
 // A lift's name ("Front Squat" for frontSquat), from the exercise it trains.
+// Else the name it has in this week's plan (a level's own lift blocks).
 const liftName = lift => {
-  const ex = (activeProgram().lifts || {})[lift]?.exercise || lift;
-  try{ return G.exerciseName(G.defaultData().library, ex) || lift; }catch{ return lift; }
+  const ex = (activeProgram().lifts || {})[lift]?.exercise;
+  try{ if(ex) return G.exerciseName(G.defaultData().library, ex) || lift; }catch{}
+  for(const d of weekPlan()) for(const x of d.sessions) for(const p of x.parts) if(p.lift === lift && p.name) return p.name;
+  return lift;
 };
+
+// Beginners: a Progress card in place of the block card (ux §3.1): weight
+// added each session, the run of clean sessions and when the check-in is.
+function progressCard(ctx){
+  const pos = ctx.pos;
+  const n = G.cleanSessionStreak(STATE.logs, ctx.key);
+  let h = `<div class="prog-block-h"><span class="disp prog-block-t">${esc(tp("prog.progress"))}</span></div>`;
+  h += `<p class="small prog-status">${esc(n > 1 ? tp("prog.beginner.card", { n }) : tp(n === 1 ? "prog.beginner.card.one" : "prog.beginner.card.none"))}</p>`;
+  if(!pos.staggered){
+    const status = M.blockStatus(pos, { linear: true });
+    if(status) h += `<p class="small prog-status">${esc(status)}</p>`;
+  } else for(const [lift, lp] of Object.entries(pos.perLift || {})){
+    const left = (lp.layout || "").indexOf("X") - lp.weekIndex, name = liftName(lift);
+    const line = lp.weekType === "X" || lp.overdue ? tp("prog.checkin.liftNow", { lift: name }) : left === 1 ? tp("prog.checkin.liftNext", { lift: name }) : left > 1 ? tp("prog.checkin.lift", { lift: name, n: left }) : "";
+    if(line) h += `<p class="small prog-status">${esc(line)}</p>`;
+  }
+  return h;
+}
 
 export function renderBlock(ctx){
   const pos = ctx.pos;
   if(!pos) return "";
   let h = `<div class="card prog-block" id="prog-block">`;
-  if(!pos.staggered){
+  if(G.isLinear(ctx.s)) h += progressCard(ctx);
+  else if(!pos.staggered){
     h += `<div class="prog-block-h"><span class="disp prog-block-t">${esc(tp("prog.block", { b: Math.max(1, (pos.block ?? 0) + 1), w: pos.weekIndex + 1, total: pos.blockWeeks }))}</span></div>`;
     h += strip(pos);
     const status = M.blockStatus(pos);
@@ -75,7 +98,7 @@ export function renderBlock(ctx){
   const race = ctx.s.raceDate;
   if(race && race >= todayKey()){
     const weeks = G.weeksBetween(thisWeekId(), G.weekIdAt(race));
-    h += `<p class="small prog-status">${esc(weeks > 0 ? tp("prog.race", { n: weeks, date: M.fmtDateKey(race) }) : tp("prog.race.week", { date: M.fmtDateKey(race) }))}
+    h += `<p class="small prog-status">${esc(tp(weeks > 1 ? "prog.race" : weeks === 1 ? "prog.race.next" : "prog.race.week", { n: weeks, date: M.fmtDateKey(race) }))}
       <button class="linkbtn link-accent prog-race-edit" aria-label="${esc(tp("prog.race.edit"))}">${esc(tp("common.edit"))}</button></p>`;
   }
   h += `<button class="linkbtn link-accent prog-changeweek">${esc(tp("prog.block.changeWeek"))}</button>`;
@@ -92,7 +115,7 @@ function openChangeWeek(ctx){
       <div class="prog-pills" role="group" aria-label="${esc(lift ? liftName(lift) : tp("prog.block.sheet"))}">
       ${[...(lp.layout || "")].map((c, i) => {
         const on = st.pick ? st.pick.lift === lift && st.pick.w === i + 1 : i === lp.weekIndex;
-        const word = c === "W" ? "" : ` ${(M.CELL[c] || M.CELL.W).word}`;
+        const word = c === "W" ? "" : ` ${M.cellWord(c, G.isLinear(ctx.s))}`;
         return `<button class="pill ${on ? "active" : ""}" data-pickweek="${i + 1}" data-lift="${esc(lift || "")}" aria-pressed="${on}">${i + 1}${esc(word)}</button>`;
       }).join("")}</div></div>`).join("") +
     (st.pick ? `<p class="small lh prog-pick-body">${esc(tp("prog.block.setWeek.body", { w: st.pick.w, total: st.pick.total }))}</p>` : "");
@@ -162,7 +185,7 @@ export function renderPlanSettings(ctx){
   } else h += row("tier", tp("settings.row.level"), tierName(s.tier));
   const days = M.layoutDays(ctx.layout);
   h += row("days", tp("settings.row.days"), tp("plan.row.days.value", { n: days.length, days: M.dayListShort(days) }));
-  h += row("block", tp("settings.row.block"), tp("plan.row.block.value", { n: s.blockWeeks }));
+  if(!G.isLinear(s)) h += row("block", tp("settings.row.block"), tp("plan.row.block.value", { n: s.blockWeeks }));
   if(key === "crossfit" || key === "crossfitClass") h += row("mode", tp("settings.row.mode"), tp(key === "crossfit" ? "plan.mode.full" : "plan.mode.class"));
   return h + `</div></section>`;
 }

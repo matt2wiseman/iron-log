@@ -17,4 +17,5 @@ export { sessionsForDate, stillToDo, planText, unitOptions, testWeekPlan, tmCtxF
 export { defaultProfile, defaultProgramSettings, newProgramState, suggestLevel, HISTORY_LEVEL, HISTORY_CAP, startingMax, estimateEvent, templateOffer, dismissOffer,
   acceptTemplateOffer, previewPlanChange, applyPlanChange, saveLayout, resetLayout, dayNoteFor, pauseProgram, resumeProgram, RESUME_WITHIN_WEEKS, effectiveWeekFor } from "./profile.js";
 export { migrate, isMigrated, ARCHIVE_KEY } from "./migrate.js";
+export { isLinear, cleanSessionStreak } from "./progress.js";
 export { GEAR_CHECKLIST, GEAR_IDS, ALWAYS_AVAILABLE, NOT_ON_CHECKLIST, isFullGym, expandEquipment, missingEquipment, checklistFor } from "./equipment.js";

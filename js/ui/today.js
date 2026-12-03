@@ -4,7 +4,7 @@
 
 import * as G from "../gen/index.js";
 import { STATE, now, render, renderMain, activeState, activeProgram, engineProfile, dayPlan, weekPlan, position,
-         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta } from "../state.js";
+         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta, settingsFor } from "../state.js";
 import { DAY_ORDER } from "../engine/dates.js";
 import { parseTime, fmtPace } from "../engine/paces.js";
 import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
@@ -38,7 +38,7 @@ const sessionTitle = day => [...new Set(day.sessions.map(x => x.label))].join(" 
 // "Week 3 of 6" for programs on one shared block; per-lift programs show it on each card.
 function weekText(day){
   const pos = position(day.date);
-  if(!pos || pos.staggered || day.weekIndex == null) return "";
+  if(!pos || pos.staggered || day.weekIndex == null || G.isLinear(settingsFor())) return "";
   return `Week ${day.weekIndex + 1} of ${day.blockWeeks}`;
 }
 
@@ -50,10 +50,21 @@ function testPlan(week, onlyLifts = null){
   }).filter(Boolean).join(" · ");
 }
 
+// Beginners see check-in words in the same banners (ux §6.4: no tests), and a
+// race block's taper leads to the race, not a test week.
+const CHECKIN = { "today.test": "today.checkin", "today.test.overdue": "today.checkin.overdue", "today.test.lifts": "today.checkin.lifts",
+  "today.test.liftsOverdue": "today.checkin.liftsOverdue", "today.notTested": "today.notCheckedIn" };
+function bannerWords(pos){
+  const linear = G.isLinear(settingsFor()), race = !!(pos && /R/.test(pos.layout || ""));
+  return (key, vars) => t(linear && CHECKIN[key] ? CHECKIN[key] : race && key === "today.taper" ? "today.taper.race" : key, vars);
+}
+const weekLabel = type => type === "X" && G.isLinear(settingsFor()) ? t("today.checkin.label") : G.WEEK_LABEL[type];
+
 // At most one plan banner, in the ux §6.1 order: test week, deload, then
 // taper/race. "Not tested this block" goes with the test banner.
 function planBanner(day){
   const pos = position(day.date);
+  const t = bannerWords(pos);
   const box = (cls, icon, color, html) => `<div class="card ${cls} plan-banner" style="display:flex;gap:8px;align-items:flex-start">
       ${iconSpan(icon, 15, color)}<div class="small lh">${html}</div></div>`;
   const lead = (text, color) => { const i = text.indexOf(". "); return i > 0 ? `<span style="font-weight:600;color:${color}">${esc(text.slice(0, i + 1))}</span>${esc(text.slice(i + 1))}` : esc(text); };
@@ -384,7 +395,7 @@ export function dayCopyText(dayName){
   return buildDayCopyText(dayName, STATE.logs, STATE.journal, STATE.dayWods[date], {
     now: now(), date, plan,
     title: day.rest ? "Rest" : sessionTitle(day),
-    context: `${prog.name}${wk ? ` - ${wk}` : ""}${day.weekType !== "W" && G.WEEK_LABEL[day.weekType] ? ` (${G.WEEK_LABEL[day.weekType]})` : ""}`,
+    context: `${prog.name}${wk ? ` - ${wk}` : ""}${day.weekType !== "W" && weekLabel(day.weekType) ? ` (${weekLabel(day.weekType)})` : ""}`,
     notes: STATE.dayNotes[dayName] || "",
     notesHeader: t("notes.copyHeader"),
   });

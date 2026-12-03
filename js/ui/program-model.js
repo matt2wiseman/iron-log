@@ -147,18 +147,25 @@ export const CELL = { W: { cls: "b", txt: null, word: "building" }, D: { cls: "d
   T: { cls: "tp", txt: "TP", word: "taper" }, X: { cls: "t", txt: "T", word: "test" }, R: { cls: "t", txt: "R", word: "race" } };
 
 // Status line under the strip (§3.1).
-export function blockStatus(pos){
+// Beginners (linear) get the check-in words instead of test ones. A race
+// block has no test: the race line says when it is.
+export function blockStatus(pos, { linear = false } = {}){
   if(!pos || pos.staggered) return "";
-  if(pos.overdue) return tp("prog.block.overdue");
+  const k = linear ? "prog.checkin" : "prog.block";
+  if(pos.overdue) return tp(`${k}.overdue`);
   const lay = pos.layout || "";
-  if(pos.weekType === "X" || pos.weekType === "R") return tp("prog.block.testNow");
-  const x = lay.indexOf("X") >= 0 ? lay.indexOf("X") : lay.length - 1;
-  if(pos.weekType === "D") return tp("prog.block.deloadNow", { t: x + 1 });
+  if(pos.weekType === "R") return "";
+  if(pos.weekType === "X") return tp(`${k}.${linear ? "now" : "testNow"}`);
+  if(lay.indexOf("X") < 0) return pos.weekType === "D" ? tp("prog.block.deloadOnly") : "";
+  const x = lay.indexOf("X");
+  if(pos.weekType === "D") return tp(`${k}.deloadNow`, { t: x + 1 });
   const left = x - pos.weekIndex;
-  if(left === 1) return tp("prog.block.testNext");
-  if(left > 1) return tp("prog.block.testIn", { n: left });
+  if(left === 1) return tp(`${k}.${linear ? "next" : "testNext"}`);
+  if(left > 1) return tp(`${k}.${linear ? "in" : "testIn"}`, { n: left });
   return "";
 }
+// A cell's word in the week picker ("6 check-in" for beginners).
+export const cellWord = (c, linear = false) => c === "X" && linear ? tp("prog.checkin.word") : (CELL[c] || CELL.W).word;
 
 // The week the next block starts (for "From the next block"), never before next Monday.
 export function nextBlockWeek(pos, thisWeek){
