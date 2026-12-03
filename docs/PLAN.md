@@ -46,6 +46,14 @@ Branch: `claude/practical-lovelace-aj74tz`. `main` stays live on Vercel until th
 - [x] Phase 2 foundation: modules, store, backups, 15 bug fixes, 60 tests (d34e26e)
 - [x] Phase 3 UX spec: `docs/spec/ux.md`, `ux-mock.html`
 - [x] Phase 4 engine spec: `docs/spec/engine.md` (D1-D40), `program-data/`, validator clean, `engine-vectors.json`
-- [ ] Phase 5 build: 5a engine `js/gen/` done (125 tests, all vectors); 5b Settings/day notes/copy done; 5c-A integration done (storage schema 2 under `ironlog:v2:*` + one-time upgrade with backup first and old keys untouched; Today, Lifts, Program read-only from `js/gen`; old engine and golden tests removed); 5c-B running as two agents: B1 (Program day editor, plan changes with preview, classic offer) and B2 (swap sheet, onboarding/upgrade, profile settings, weighted pull-up bodyweight fix)
+- [ ] Phase 5 build: 5a engine `js/gen/` done (125 tests, all vectors); 5b Settings/day notes/copy done; 5c-A integration done (storage schema 2 under `ironlog:v2:*` + one-time upgrade with backup first and old keys untouched; Today, Lifts, Program read-only from `js/gen`; old engine and golden tests removed); 5c-B1 Program tab done (36f7f78: day editor, preview-first plan changes, program pause/resume, classic offer; 160 tests; 101 seeds x 2 widths clean); 5c-B2 (swap sheet, onboarding/upgrade, profile settings) running; independent programming audit running → `docs/qa/programming-audit.md`
 - [ ] Phase 6 QA
 - [x] Phase 7 API hardening: claude-haiku-5-5, structured outputs, 20s timeout, vercel.json maxDuration 30 (needs one live test on a preview)
+
+## Departures from the spec found during the build (to settle in QA)
+- Beginners get a block card and max tests from the engine, but the UX spec says they get neither. For now the card shows at every level.
+- A level change can apply "from the next block" (the UX default) or "from next Monday" (the engine default). The sheet offers both. Risk: if a test is never logged, the old block stays overdue and the new level's block never starts.
+- CrossFit Mode (full or class) is a switch between programs, so each mode keeps its own block position. The spec says Mode keeps the position.
+- Every level allows 4-12 week blocks. There is no per-level range.
+- Switching program has no guided level → days → which-days setup; the user changes those rows right after.
+- Logs from before the upgrade, made in the week of the upgrade, still match by weekday only.
