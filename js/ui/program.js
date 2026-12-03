@@ -14,9 +14,10 @@ export function renderProgram(){
   last = ctx;
   const moving = isMoving();
   let h = `<div id="prog-root" class="prog ${moving ? "is-moving" : ""}">`;
-  h += moving ? renderMoveHeader(ctx) : renderSummary(ctx) + renderBlock(ctx) + renderOffer(ctx);
+  // #week-control and #plan-settings are the anchors Today and Settings link to.
+  h += moving ? renderMoveHeader(ctx) : renderSummary(ctx) + `<div id="week-control">${renderBlock(ctx)}</div>` + renderOffer(ctx);
   h += renderWeek(ctx);
-  h += `<div class="${moving ? "dim" : ""}" ${moving ? "inert" : ""}>${renderPlanSettings(ctx)}</div>`;
+  h += `<div id="plan-settings" class="${moving ? "dim" : ""}" ${moving ? "inert" : ""}>${renderPlanSettings(ctx)}</div>`;
   return h + `</div>`;
 }
 
