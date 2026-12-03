@@ -1,13 +1,14 @@
 // Client for the serverless WOD parser.
 //
 // parseWod resolves to { wod } or { error }; it never throws, and every error
-// is a sentence that can be shown as is.
+// is a sentence that can be shown as is. opts.sex picks the side of a
+// male/female load used to prefill a weight (see normalizeParsedWod).
 
 import { normalizeParsedWod } from "./engine/wod.js";
 
 export const MAX_WOD_CHARS = 4000;   // the server rejects anything longer (413)
 
-export async function parseWod(rawText, fetchImpl = globalThis.fetch){
+export async function parseWod(rawText, fetchImpl = globalThis.fetch, opts = {}){
   if(String(rawText).length > MAX_WOD_CHARS){
     return { error: `That's too long to read - ${MAX_WOD_CHARS.toLocaleString()} characters at most.` };
   }
@@ -28,5 +29,5 @@ export async function parseWod(rawText, fetchImpl = globalThis.fetch){
     return { error: msg || "The WOD reader isn't available right now." };
   }
   if(!parsedOk) return { error: "The WOD reader sent back something unreadable." };
-  return normalizeParsedWod(body);
+  return normalizeParsedWod(body, opts);
 }

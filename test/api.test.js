@@ -3,6 +3,7 @@
 // the upstream replies follow the Messages API response shape.
 import test from "node:test";
 import assert from "node:assert/strict";
+import { parseWod } from "../js/api.js";
 import handler, { originAllowed, cleanParsed, buildRequest, MAX_RAW_CHARS, MAX_TOKENS, MODEL, API_URL, API_VERSION, WOD_SCHEMA, SYSTEM_PROMPT, UPSTREAM_TIMEOUT_MS } from "../api/parse-wod.js";
 
 function mockRes(){
@@ -174,6 +175,25 @@ test("a schema-valid reply becomes a tidy workout with loads", async () => {
   assert.deepEqual(res.body, { title: "Hyrox Sim", format: "Hyrox", timeCap: null, notes: null, movements: [
     { name: "Run", scheme: "1km" }, { name: "Sled Push", scheme: "50m", load: "152/102kg" },
     { name: "Wall Ball", scheme: "100", load: "6/4kg" }, { name: "Box Jump", scheme: "15", load: '24"/20"' } ] });
+});
+
+test("load flows from the model, through the server, into the client parser", async () => {
+  const wod = { title: "Mixed", format: "AMRAP 15", timeCap: "", notes: "",
+    movements: [{ name: "Thruster", scheme: "21-15-9", load: "43/30kg" }, { name: "Pull-up", scheme: "21-15-9", load: "" },
+                { name: "Box Jump", scheme: "15", load: '24"/20"' }, { name: "Wall Ball", scheme: "20", load: "20/14#" }] };
+  const { res } = await call(post({ rawText: "mixed" }), modelSays(wod));
+  assert.equal(res.statusCode, 200);
+  // The client fetches the server's JSON body as is.
+  const server = async () => ({ ok: true, status: res.statusCode, json: async () => JSON.parse(JSON.stringify(res.body)) });
+  const female = await parseWod("mixed", server, { sex: "female" });
+  assert.deepEqual(female.wod.movements, [
+    { name: "Thruster", scheme: "21-15-9", load: "30", rx: "43/30kg" },
+    { name: "Pull-up", scheme: "21-15-9", load: "" },
+    { name: "Box Jump", scheme: "15", load: "", rx: '24"/20"' },
+    { name: "Wall Ball", scheme: "20", load: "", rx: "20/14#" } ]);
+  assert.equal((await parseWod("mixed", server, { sex: "male" })).wod.movements[0].load, "43");
+  assert.equal((await parseWod("mixed", server)).wod.movements[0].load, "");
+  assert.equal(female.wod.format, "AMRAP 15");
 });
 
 test("a declined or cut-off reply is a friendly 422", async () => {

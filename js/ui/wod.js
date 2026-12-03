@@ -36,6 +36,7 @@ export function wodEditor(day, existing){
       const wantsWeight = needsWeight(m.name);
       html += `<div class="setrow" data-move="${i}" style="grid-template-columns:1fr 90px">
         <div class="small" style="color:#d6d3d1">${esc(m.scheme||'')} ${esc(m.name)}
+          ${m.rx?`<span class="xsmall muted" style="margin-left:4px">${esc(m.rx)}</span>`:''}
           ${wantsWeight?'':`<span class="chip" style="margin-left:4px">no load</span>`}</div>
         ${wantsWeight ? numInput('f-load', m.load ?? '', 'kg') : `<div></div>`}
       </div>`;
@@ -67,7 +68,10 @@ export function savedWodCard(day, w){
   if((w.movements||[]).length){
     html += `<div style="margin-top:10px">`;
     w.movements.forEach(m=>{
-      html += `<div class="small" style="color:#d6d3d1;padding:3px 0">${esc(m.scheme||'')} ${esc(m.name)}${m.load?` <span class="accent">@ ${esc(m.load)}kg</span>`:''}</div>`;
+      // The weight you used if you gave one, else the prescription as written.
+      const load = m.load ? ` <span class="accent">@ ${esc(m.load)}kg</span>`
+        : m.rx ? ` <span class="xsmall muted">${esc(m.rx)}</span>` : '';
+      html += `<div class="small" style="color:#d6d3d1;padding:3px 0">${esc(m.scheme||'')} ${esc(m.name)}${load}</div>`;
     });
     html += `</div>`;
   } else if(w.rawText){
@@ -116,7 +120,7 @@ export function attachWodHandlers(){
       if(!raw.trim()){ st.error = "Paste a workout first."; renderMain(); return; }
       st.parsing = true;
       renderMain();
-      const r = await parseWod(raw);
+      const r = await parseWod(raw, undefined, { sex: STATE.profile && STATE.profile.sex });
       // The result belongs to the day the parse started on, wherever you are now.
       const cur = wodUi(day);
       cur.parsing = false;

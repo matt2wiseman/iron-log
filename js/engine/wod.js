@@ -35,14 +35,40 @@ export function needsWeight(name){
 // ============================================================
 // The parser is a language model, so its JSON is checked rather than trusted.
 // Returns { wod } or { error } with a message fit to show the user.
+//
+// The server's load is the prescription exactly as written ("43/30kg",
+// "95/65#", "24\"/20\""). Here a movement's load is the weight you used, in
+// kg, so the prescription is kept as rx and load is only prefilled from it
+// when the movement takes a weight and rxKg can read one without guessing.
+// opts.sex ("male" | "female" | null, from the profile) picks a side of a
+// male/female pair.
 const text = v => (typeof v === "string" ? v.trim() : typeof v === "number" && isFinite(v) ? String(v) : "");
 
-export function normalizeParsedWod(p){
+// "43/30kg", "43kg/30kg", "24/16 kg", "20kg", "22,5kg". The kg must be
+// written: "95/65#" and a bare "95/65" are never read as kg.
+const KG_RX = /^(\d+(?:[.,]\d+)?)\s*(?:kgs?)?(?:\s*\/\s*(\d+(?:[.,]\d+)?))?\s*kgs?$/i;
+
+// The kg weight a prescription gives you, or "" when it can't be read without
+// guessing: not in kg, more than a plain value or male/female pair (such as
+// "2x22.5/15kg"), or a pair whose sides differ when your sex isn't known.
+export function rxKg(rx, sex){
+  const m = KG_RX.exec(text(rx));
+  if(!m) return "";
+  const male = m[1].replace(",", "."), female = (m[2] ?? m[1]).replace(",", ".");
+  if(Number(male) === Number(female)) return male;
+  return sex === "male" ? male : sex === "female" ? female : "";
+}
+
+export function normalizeParsedWod(p, opts = {}){
   if(!p || typeof p !== "object" || Array.isArray(p)) return { error: "The WOD reader didn't send back a workout." };
   const list = Array.isArray(p.movements) ? p.movements : [];
   const movements = list
     .filter(m => m && typeof m === "object" && text(m.name))
-    .map(m => ({ name: text(m.name), scheme: text(m.scheme), load: text(m.load) }));
+    .map(m => {
+      const name = text(m.name), rx = text(m.load);
+      const load = rx && needsWeight(name) ? rxKg(rx, opts.sex) : "";
+      return { name, scheme: text(m.scheme), load, ...(rx ? { rx } : {}) };
+    });
   if(!movements.length) return { error: "Couldn't pick out any movements from that." };
   return { wod: {
     title: text(p.title) || "Custom WOD",
