@@ -45,7 +45,7 @@ Branch: `claude/practical-lovelace-aj74tz`. `main` stays live on Vercel until th
 - [x] Phase 1 research: all 4 docs are in `docs/research/`
 - [x] Phase 2 foundation: modules, store, backups, 15 bug fixes, 60 tests (d34e26e)
 - [x] Phase 3 UX spec: `docs/spec/ux.md`, `ux-mock.html`
-- [ ] Phase 4 engine spec (running) → `docs/spec/engine.md`, `program-data/`, `engine-vectors.json`
-- [ ] Phase 5 build
+- [x] Phase 4 engine spec: `docs/spec/engine.md` (D1-D40), `program-data/`, validator clean, `engine-vectors.json`
+- [ ] Phase 5 build: 5a engine in `js/gen/` (running); 5b UI Settings/day notes/copy (running); 5c integration of the new engine into the UI (onboarding, tiers, day editor, swaps) next
 - [ ] Phase 6 QA
 - [ ] Phase 7 API hardening
