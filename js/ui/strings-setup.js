@@ -220,6 +220,8 @@ export const STRINGS_SETUP = {
   "swap.revert.bodyNoMax": "{original} returns from your next session. Your {substitute} sets stay in its own history.",
   "swap.revert.confirm": "Switch back",
   "swap.reverted": "Back to {original}.",
+  "swap.done.postpone": "{original} test postponed.",
+  "swap.postpone.optional": "Optional: pick something to do today instead.",
   "swap.gym.preview": "{n} exercises change: {list}",
   "swap.gym.confirm": "Save and swap",
   "swap.gym.title": "Save your gym?",

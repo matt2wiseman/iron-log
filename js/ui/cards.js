@@ -19,6 +19,7 @@ import { GOOD, esc, fmtDate, iconSpan, numInput } from "./html.js";
 import { roleChip, estimateChip, cardRole, rirLine, lpCue, cueLine } from "./prescription.js";
 import { t } from "./strings.js";
 import { ts } from "./strings-setup.js";
+import { swapBadge, swapButton } from "./swap-sheet.js";
 
 export const CARDS = new Map();
 const register = card => { CARDS.set(card.key, card); };
@@ -93,16 +94,35 @@ function actions(already, logClass, logLabel, updClass){
     : `<button class="btn btn-primary ${logClass}" style="margin-top:12px">${esc(logLabel)}</button>`;
 }
 
+// Lift and accessory cards can be swapped until they're logged (ux §4.1).
+const swappable = card => (card.kind === "lift" || card.kind === "accessory") && !!card.exercise;
+
 function header(card, extra = ''){
   const rx = card.rx;
+  const logged = loggedFor(card);
   return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
       <div style="min-width:0">
         <div class="disp" style="font-size:16px;font-weight:600">${esc(card.name)}${roleChip(cardRole(card.part))}${estimateChip(rx)}</div>
-        ${card.swapped ? `<div class="xsmall muted" style="margin-top:2px">for ${esc(G.exerciseName(G.defaultData().library, card.swapped.from))}</div>` : ''}
+        ${swapBadge(card)}
         ${extra}
       </div>
-      <span class="logged-check" style="display:${loggedFor(card)?'inline-flex':'none'}">${iconSpan('check',18,GOOD)}</span>
+      <div class="card-head-r">
+        ${swappable(card) && !logged ? swapButton(card) : ''}
+        <span class="logged-check" style="display:${logged?'inline-flex':'none'}">${iconSpan('check',18,GOOD)}</span>
+      </div>
     </div>`;
+}
+
+// "Last time" follows the exercise actually done: a swapped card shows the
+// substitute's last log, and after switching back the original's (ux §4.7).
+const lastFor = (card, excludeId) => lastLogFor(card.exercise ? STATE.logs.filter(l => !l.exercise || l.exercise === card.exercise) : STATE.logs, card, excludeId);
+
+// A test put off on Today (ux §4.4).
+function postponedLine(card){
+  if(!card.part || !card.part.postponed) return '';
+  const def = card.swapped ? card.swapped.from : card.exercise;
+  const m = maxes(card.planDate)[def];
+  return `<div class="xsmall muted postponed-line">${esc(ts("card.postponed", { original: G.exerciseName(G.defaultData().library, def), max: m ? `${m.kg} kg` : "current" }))}</div>`;
 }
 
 // "Week 3 of 6" for a lift that runs its own block (staggered programs).
@@ -114,11 +134,13 @@ function liftWeekBadge(card){
   return `<div class="xsmall" style="text-transform:uppercase;letter-spacing:0.03em;color:${card.isTest ? GOOD : '#8B8F96'};margin-top:4px">Week ${lp.weekIndex + 1} of ${lp.blockWeeks}${label}</div>`;
 }
 
-function estimateLines(rx){
+function estimateLines(rx, card){
   if(rx.find && !rx.isTest){
     const total = (repsOf(rx.reps) || 0) + (rx.rir || 0);
     return `<div class="xsmall muted" style="margin-top:4px">${esc(total ? t("card.find.line", { total }) : t("card.find"))}</div>`;
   }
+  if(rx.estimated && card && card.swapped)
+    return `<div class="xsmall muted" style="margin-top:4px">${esc(ts("card.estimatedMax.line", { original: G.exerciseName(G.defaultData().library, card.swapped.from) }))}</div>`;
   if(rx.estimated) return `<div class="xsmall muted" style="margin-top:4px">${esc(t("card.estimatedMax.line"))}</div>`;
   return '';
 }
@@ -144,7 +166,7 @@ export function liftCard(card){
   register(card);
   const rx = card.rx;
   const already = loggedFor(card);
-  const last = lastLogFor(STATE.logs, card, already && already.id);
+  const last = lastFor(card, already && already.id);
   const draft = draftFor(card.key);
   const base = already && already.setDetails && already.setDetails.length ? already.setDetails : plannedLiftRows(rx);
   const prefill = draft.rows || base;
@@ -162,7 +184,7 @@ export function liftCard(card){
   }
   const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
         ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}
-        ${rirLine(rx)}${estimateLines(rx)}${cueLine(cue)}${needsBodyweight(rx)}${liftWeekBadge(card)}`;
+        ${rirLine(rx)}${estimateLines(rx, card)}${cueLine(cue)}${needsBodyweight(rx)}${liftWeekBadge(card)}${postponedLine(card)}`;
   return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="sets"
       ${already?`data-logid="${esc(already.id)}"`:''}>
     ${header(card, extra)}
@@ -179,7 +201,7 @@ export function accessoryCard(card){
   register(card);
   const rx = card.rx;
   const already = loggedFor(card);
-  const last = lastLogFor(STATE.logs, card, already && already.id);
+  const last = lastFor(card, already && already.id);
   const lastSets = last && last.setDetails ? last.setDetails : [];
   const draft = draftFor(card.key);
   const showWeight = rx.loadMode !== "bodyweight";
@@ -191,7 +213,7 @@ export function accessoryCard(card){
       }));
   const prefill = draft.rows || base;
   const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
-        ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}${estimateLines(rx)}`;
+        ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}${estimateLines(rx, card)}`;
   return `<div class="card" data-card="${esc(card.key)}" data-extype="sets"
       ${already?`data-logid="${esc(already.id)}"`:''}>
     ${header(card, extra)}

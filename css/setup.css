@@ -1,1 +1,54 @@
 /* Swap sheet, onboarding, upgrade screen and profile settings (UX spec §2, §4, §7). */
+
+/* ---------- Swap sheet (ux §4.2) ---------- */
+.sheet.swap-sheet { height: 88vh; height: 88dvh; }
+.swap-ctx { font-size: 12px; color: var(--muted2); margin: -2px 0 12px; }
+.swap-current { background: var(--card2); border-radius: 14px; padding: 12px; margin-bottom: 12px; }
+.swap-notice { border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; font-size: 12.5px; line-height: 1.45; color: var(--text2); }
+.swap-notice.warn { border: 1px solid var(--warn); background: rgba(233,185,73,.06); }
+.swap-notice.info { border: 1px solid #4F7BAE; background: rgba(143,184,232,.06); }
+.swap-seg button { min-height: 44px; line-height: 1.2; }
+.swap-scope-desc { font-size: 12.5px; color: var(--text2); line-height: 1.45; margin: 8px 0 0; }
+.swap-chips { display: flex; gap: 6px; overflow-x: auto; margin: 14px -16px 12px; padding: 0 16px 2px; scrollbar-width: none; }
+.swap-chips::-webkit-scrollbar { display: none; }
+.swap-chips .fchip { flex-shrink: 0; min-width: 0; }
+.cands { display: flex; flex-direction: column; }
+.cand { display: grid; grid-template-columns: 22px 1fr; gap: 12px; padding: 12px; border-radius: 14px; background: var(--card2); margin-bottom: 8px;
+  border: 1.5px solid transparent; min-height: 64px; cursor: pointer; text-align: left; }
+.cand.on { border-color: var(--accent); }
+.cand.dim { opacity: .62; }
+.cand.dim.on { opacity: 1; }
+.cand .radio { width: 20px; height: 20px; border-radius: 50%; border: 2px solid var(--tick); margin-top: 2px; }
+.cand.on .radio { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 4px, transparent 4.5px); }
+.cand .nm { font-weight: 600; font-size: 15px; color: var(--text); overflow-wrap: anywhere; }
+.cand .eq { font-size: 12px; color: var(--muted2); font-weight: 400; margin-left: 6px; }
+.cand .why { font-size: 12px; color: var(--warn); margin-top: 3px; }
+.cand .rs { font-size: 12.5px; color: var(--text2); line-height: 1.42; margin-top: 3px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.cand .rs.open { display: block; -webkit-line-clamp: unset; }
+.cand .more { min-height: 32px; padding: 0; font-size: 12px; }
+.badges { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+.badges:empty { display: none; }
+.badge { font-size: 11px; padding: 3px 8px; border-radius: 999px; font-weight: 600; line-height: 1.35; }
+.badge.good { background: rgba(127,176,105,.16); color: var(--good); }
+.badge.warn { background: rgba(233,185,73,.14); color: var(--warn); }
+.badge.new { background: var(--sub); color: var(--muted2); }
+.badge.diff { background: rgba(143,184,232,.14); color: var(--info); }
+.estbox { margin-top: 10px; padding: 10px 12px; border-radius: 10px; background: rgba(233,185,73,.08); border: 1px solid rgba(233,185,73,.35);
+  font-size: 12.5px; line-height: 1.45; color: var(--text2); }
+.swap-empty { margin: 4px 0 10px; }
+.swap-hidden { margin-top: 4px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
+.swap-cons { font-size: 12px; color: var(--muted2); text-align: center; padding: 8px 16px 0; border-top: 1px solid var(--sub); line-height: 1.4; }
+.swap-cons + .sheet-f { border-top: 0; }
+.sheet-f .btn[disabled] { opacity: .5; cursor: default; }
+
+/* Swap controls on cards (ux §4.1, §4.5) */
+.swapbtn { min-height: 44px; padding: 0 12px; border-radius: 999px; background: var(--sub); color: var(--text2); border: 0; display: inline-flex;
+  align-items: center; gap: 6px; font: 500 12px 'Inter', sans-serif; flex-shrink: 0; cursor: pointer; }
+.swapbtn svg { width: 14px; height: 14px; }
+.swap-badge { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 6px; margin-top: 4px; }
+.chip.swap { display: inline-flex; align-items: center; gap: 4px; background: rgba(143,184,232,.14); color: var(--info); }
+.chip.swap svg { width: 11px; height: 11px; }
+.swap-badge .swap-change { min-height: 44px; margin: -12px 0; padding: 0 6px; font-size: 12px; }
+.card-head-r { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+.postponed-line { margin-top: 4px; }

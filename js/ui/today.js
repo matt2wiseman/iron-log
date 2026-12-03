@@ -17,6 +17,7 @@ import { readSets, parseDecimal } from "../engine/inputs.js";
 import { renderDayNotes, attachDayNotes } from "./day-notes.js";
 import { t } from "./strings.js";
 import { openSheet } from "./sheet.js";
+import { openSwapSheet } from "./swap-sheet.js";
 
 const isOpen = key => STATE.open[key] !== false;
 const sec = (key, title, subtitle, bodyHtml) => section(key, title, subtitle, bodyHtml, isOpen(key));
@@ -211,6 +212,13 @@ export function attachTodayHandlers(){
   });
   const cw = document.getElementById('change-week-link');
   if(cw) cw.onclick = () => { STATE.tab = "program"; render(); document.getElementById('week-control')?.scrollIntoView({ block: "start" }); };
+  // Swap and the swap badge's Change link (ux §4.1).
+  document.querySelectorAll('[data-swap-card]').forEach(b => {
+    b.onclick = () => {
+      const c = CARDS.get(b.dataset.swapCard);
+      if(c) openSwapSheet({ exercise: c.exercise, slotId: c.slotId, planDate: c.planDate, origin: "today" });
+    };
+  });
   const setup = document.getElementById('setup-continue');
   if(setup) setup.onclick = () => { STATE.tab = "program"; render(); };
 
