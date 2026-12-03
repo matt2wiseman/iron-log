@@ -122,3 +122,5 @@
 .onb-weekrow .d { color: var(--muted2); font-weight: 600; }
 .onb-weekrow.today .d { color: var(--accent-text); }
 .setup-card .iconbtn { color: var(--muted2); }
+.onb-nudge .flex-gap { flex-wrap: wrap; }
+.onb-nudge .btn { white-space: normal; min-width: 0; }
