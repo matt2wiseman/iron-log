@@ -1,0 +1,370 @@
+// Prescriptions (engine.md §d): what each part of a session asks for in a
+// given week. Pure; the caller passes the week position, training maxes,
+// logs, paces and swaps.
+import { dataOf } from "./context.js";
+import { allocatePhases } from "./phases.js";
+import { effectiveBlock, phaseAt } from "./planner.js";
+import { loadPct, prescribeKg, roundDown, incrementFor, setRir } from "./loadtable.js";
+import { liftBlockKey } from "./adjacency.js";
+import { fillPaceTokens, mmss } from "./paces.js";
+import { r05, clamp } from "./util.js";
+
+const pick = (v, k) => (Array.isArray(v) ? v[Math.min(k, v.length - 1)] : v);
+const repsText = (r) => (Array.isArray(r) ? `${r[0]}-${r[r.length - 1]}` : String(r));
+const repsLo = (r) => (Array.isArray(r) ? r[0] : typeof r === "string" ? parseInt(r, 10) || 8 : r);
+const repsHi = (r) => (Array.isArray(r) ? r[r.length - 1] : repsLo(r));
+const kgText = (kg) => `${Math.round(kg * 10) / 10}kg`;
+
+// The lift block for a part this block (rotation by block number), resolving `inherits`.
+export function liftBlockFor(program, tier, lift, role, { templateSet, block = 0 } = {}) {
+  const t = program.tiers[tier];
+  const rot = t.lifts?.[lift]?.rotation;
+  let key = rot?.length ? rot[((block % rot.length) + rot.length) % rot.length] : liftBlockKey(program, tier, lift, role, templateSet && templateSet !== "standard" ? { templateSet } : {});
+  let b = key ? program.blocks[key] : null;
+  if (b?.inherits && program.blocks[b.inherits]) b = { ...program.blocks[b.inherits], ...b };
+  const skillKey = !b ? t.lifts?.[lift]?.skillBlock : null;
+  return { key, block: b ? effectiveBlock(b, tier) : null, skillKey };
+}
+
+// Build-week context of a week position.
+export const weekCtx = (pos) => {
+  const nW = [...(pos.layout || "W")].filter((c) => c === "W").length || 1;
+  const builds = [...(pos.layout || "W").slice(0, pos.weekIndex + 1)].filter((c) => c === "W").length;
+  return { nW, j: Math.max(0, builds - 1), p: nW === 1 ? 1 : Math.max(0, builds - 1) / (nW - 1) };
+};
+
+// Heavy row for build week j (rirLoad / percent / addedLoad phases).
+function phaseRow(block, alloc, j, nW) {
+  const { index: pi, k, n } = phaseAt(alloc, j);
+  const ph = block.phases[pi];
+  const ramp = (r) => r05(r.start + (r.end - r.start) * (n === 1 ? 0.5 : k / (n - 1)));
+  let rir = null;
+  if (ph.topSet?.rir) rir = typeof ph.topSet.rir === "number" ? ph.topSet.rir : ramp(ph.topSet.rir);
+  else if (ph.rir) rir = typeof ph.rir === "number" ? ph.rir : ramp(ph.rir);
+  else if (block.rir) rir = r05(block.rir.start - (block.rir.start - block.rir.end) * (nW === 1 ? 1 : j / (nW - 1)) ** 1.5);
+  const pct = ph.pctStart != null ? ph.pctStart + ((ph.pctEnd ?? ph.pctStart) - ph.pctStart) * (n === 1 ? 1 : k / (n - 1)) : null;
+  return { ph, pi, k, n, rir, pct, sets: pick(ph.sets ?? ph.backoff?.sets ?? 3, k), reps: ph.topSet?.reps ?? ph.reps };
+}
+
+// One lift part. ctx = { program, tier, pos, role, tested, tm, bodyweightKg, ex, weekType, logs, templateSet, liftKey }.
+export function prescribeLift(part, ctx) {
+  const { program, tier, pos, tm, ex } = ctx;
+  const { block } = ctx.blockInfo;
+  const weekType = ctx.weekType;
+  const role = ctx.tested ? "test" : part.role === "test" ? "heavy" : part.role;
+  const style = (s) => s || null;
+  const model = tier === "beginner" && block.beginnerModel ? block.beginnerModel : block.model;
+  const lm = ex?.bodyweight && ex?.addedLoad ? "addedLoad" : ex?.loadMode === "rir" ? "rir" : "tm";
+  const base = { kind: "lift", lift: part.lift, role, model, loadMode: lm, blockKey: ctx.blockInfo.key, isTest: role === "test" };
+  const kgFor = (pct) => {
+    if (!tm) return null;
+    if (lm === "addedLoad") {
+      if (!(ctx.bodyweightKg > 0)) return null;
+      const added = roundDown(tm * pct - ctx.bodyweightKg, incrementFor(ex));
+      return added > 0 ? added : 0;
+    }
+    return prescribeKg(tm * pct, ex);
+  };
+  const finish = (o) => {
+    const out = { ...base, ...o };
+    if (out.kg == null && !tm && !out.isTest && lm !== "addedLoad") out.find = true;
+    out.text = liftText(out);
+    return out;
+  };
+
+  // Tests (§d.10)
+  if (role === "test") {
+    const proto = program.tiers[tier].testProtocol || block.test?.protocol || (block.testType === "repMax" ? "repMax" : "e1rmTopSingle");
+    const reps = block.testReps || block.test?.reps || (proto === "repMax" ? 5 : proto === "topTriple" ? 3 : 1);
+    const target = tm ? kgFor(loadPct(proto === "repMax" ? reps : proto === "topTriple" ? 3 : 1, proto === "repMax" ? 1 : 1)) : null;
+    return finish({ isTest: true, testProtocol: proto, sets: 1, reps, kg: target, style: block.test?.style || null });
+  }
+
+  // Double progression lifts (beginner press) use the accessory rule.
+  if (model === "double") {
+    const ph = block.phases?.[0] || {};
+    return finish(doubleProgression({ sets: ph.sets ?? 3, reps: block.progression?.repRange ?? ph.reps ?? [6, 8] }, ex, ctx.logs, { tm, weekType, program, stepKg: block.progression?.stepKg, style: ph.style }));
+  }
+  if (model === "lp") return finish(linearProgression(part, block, ctx));
+
+  const phases = block.phases || [];
+  if (!phases.length) return finish({ sets: 3, reps: 5, rir: 2, kg: kgFor(loadPct(5, 2)) });
+  const { nW, j } = weekCtx(pos);
+  const alloc = allocatePhases(phases, nW);
+  const row = phaseRow(block, alloc, j, nW);
+  const lf = row.ph.loadFactor ?? 1;
+  let sets = row.sets, reps = row.reps, rir = row.rir, pct = row.pct, top = null, backoff = null;
+  const percent = model === "percent" || (pct != null && rir == null && lm !== "addedLoad");
+
+  if (role === "volume") {
+    const v = { sets: 3, reps: [10, 8], rirStart: 3, rirEnd: 1, ...(block.volume || {}) };
+    const t = nW === 1 ? 1 : j / (nW - 1);
+    sets = pick(v.sets, 0); reps = Array.isArray(v.reps) ? Math.round(v.reps[0] + (v.reps[v.reps.length - 1] - v.reps[0]) * t) : v.reps;
+    rir = r05(v.rirStart + (v.rirEnd - v.rirStart) * t); pct = null;
+    if (Array.isArray(v.sets)) sets = Math.round(v.sets[0] + (v.sets[v.sets.length - 1] - v.sets[0]) * t);
+    return dropWeek(finish({ sets, reps, rir, kg: kgFor(loadPct(reps, rir) * (v.loadFactor ?? 1)), style: v.style || null }), ctx);
+  }
+  if (row.ph.topSet && role === "heavy") {
+    const topKg = kgFor(loadPct(row.ph.topSet.reps, rir));
+    const delta = block.liftOverrides?.[part.lift]?.backoffSetsDelta ?? 0;
+    const bSets = Math.max(1, pick(row.ph.backoff?.sets ?? 3, row.k) + delta);
+    const bReps = row.ph.backoff?.reps ?? row.ph.topSet.reps;
+    const bKg = topKg != null ? prescribeKg(topKg * (1 - (row.ph.backoff?.drop ?? 0.1)), ex) : null;
+    top = { sets: 1, reps: row.ph.topSet.reps, rir, kg: topKg };
+    backoff = { sets: bSets, reps: bReps, kg: bKg, drop: row.ph.backoff?.drop ?? 0.1 };
+    return dropWeek(finish({ sets: 1 + bSets, reps: row.ph.topSet.reps, rir, kg: topKg, top, backoff, style: style(row.ph.style) }), ctx);
+  }
+  if (role === "medium") {
+    sets = Math.max(2, sets - 1);
+    reps = row.ph.backoff?.reps ?? reps;
+    if (percent) pct = pct * 0.9; else rir = clamp((rir ?? 2) + 2, 3, 4);
+  } else if (role === "light") {
+    sets = 3; reps = Math.min(repsLo(reps), 3);
+    if (percent) pct = pct * 0.8; else rir = clamp((rir ?? 2) + 4, 5, 7);
+  }
+  let kg;
+  if (percent) kg = kgFor((pct ?? 0.7) * lf);
+  else {
+    kg = kgFor(loadPct(repsLo(reps), rir ?? 2) * lf);
+    if (role === "light" && tm && kg != null && lm !== "addedLoad") kg = Math.min(kg, prescribeKg(0.75 * tm, ex));
+  }
+  return dropWeek(finish({ sets, reps, rir: percent ? null : rir, pct: percent ? Math.round((pct ?? 0) * 1000) / 1000 : null, kg, style: style(row.ph.style) }), ctx);
+}
+
+// D / T / X(light) / R adjustments (§d.3 week types).
+function dropWeek(rx, ctx) {
+  const { program, weekType } = ctx;
+  const wt = program.weekTypes?.[weekType] || {};
+  const reText = (o) => ({ ...o, text: liftText(o) });
+  if (weekType === "D") {
+    const sets = wt.setsDelta != null ? Math.max(2, rx.sets + wt.setsDelta) : Math.max(wt.minSets ?? 2, Math.round(rx.sets * (wt.setsFactor ?? 0.6)));
+    const rir = rx.rir != null ? Math.min(rx.rir + (wt.rirAdd ?? wt.rirDelta ?? 3), 12 - repsLo(rx.reps)) : null;
+    const out = { ...rx, sets, rir, top: wt.dropTopSet ? null : rx.top, backoff: wt.dropTopSet ? null : rx.backoff, deload: true };
+    if (rx.kg != null && ctx.tm && rir != null && rx.loadMode !== "addedLoad") out.kg = prescribeKg(ctx.tm * loadPct(repsLo(rx.reps), rir), ctx.ex);
+    else if (rx.kg != null && rx.pct != null) { out.pct = Math.round(rx.pct * (wt.pctFactor ?? 0.88) * 1000) / 1000; out.kg = prescribeKg(ctx.tm * out.pct, ctx.ex); }
+    return reText(out);
+  }
+  if (weekType === "T") return reText({ ...rx, sets: Math.max(1, Math.round(rx.sets * (wt.setsFactor ?? 0.5))), taper: true });
+  if (weekType === "X" || weekType === "R") {
+    const rir = rx.rir != null ? Math.max(6, rx.rir + 4) : null;
+    const out = { ...rx, sets: Math.max(2, Math.round(rx.sets * 0.5)), rir, top: null, backoff: null, light: true };
+    if (ctx.tm && rir != null && rx.loadMode !== "addedLoad") out.kg = prescribeKg(ctx.tm * loadPct(repsLo(rx.reps), rir), ctx.ex);
+    return reText(out);
+  }
+  return rx;
+}
+
+// Beginner linear progression (§d.2): a fold over this exercise's heavy logs.
+export function linearProgression(part, block, ctx) {
+  const { tm, ex } = ctx;
+  const lp = block.lp || {};
+  const stages = lp.stages || (block.phases || []).map((p) => ({ sets: pick(p.sets, 0), reps: repsLo(p.reps) }));
+  const startRir = lp.startRir ?? 3;
+  const inc = lp.increment?.[part.lift] || [block.progression?.stepKg ?? incrementFor(ex), block.progression?.smallStepKg ?? incrementFor(ex)];
+  let stage = 0, weight = tm ? prescribeKg(tm * loadPct(stages[0].reps, startRir), ex) : null, misses = 0, missedEver = false, outcome = "start";
+  const logs = (ctx.logs || []).filter((l) => l.exercise === ctx.exerciseId && (l.role === "heavy" || l.role == null) && !l.isTest && Array.isArray(l.setDetails) && l.setDetails.length)
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  for (const l of logs) {
+    const st = stages[stage];
+    const w = Math.max(...l.setDetails.map((s) => s.weight || 0));
+    if (weight == null) weight = w;
+    const hit = l.setDetails.length >= st.sets && l.setDetails.every((s) => (s.reps || 0) >= st.reps);
+    if (hit) { weight = prescribeKg(w + (missedEver ? inc[1] : inc[0]), ex); misses = 0; outcome = "up"; }
+    else if (++misses >= 2 && stage < stages.length - 1) {
+      const nx = stages[stage + 1];
+      weight = roundDown(w * loadPct(nx.reps, startRir) / loadPct(st.reps, startRir), incrementFor(ex));
+      stage++; misses = 0; missedEver = true; outcome = "down";
+    } else { weight = w; missedEver = true; outcome = "same"; }
+  }
+  const st = stages[stage] || { sets: 3, reps: 5 };
+  return { sets: st.sets, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome };
+}
+
+// nextLoad(exercise, lastLogs) (UX, §d.2).
+export function nextLoad(exerciseId, lastLogs, { block, lift = null, tm = null, data } = {}) {
+  const D = dataOf(data);
+  const ex = D.library.byId[exerciseId];
+  const b = block || { lp: { stages: [{ sets: 3, reps: 5 }], startRir: 3 } };
+  const r = linearProgression({ lift }, b, { tm, ex, logs: lastLogs, exerciseId });
+  const lastW = [...(lastLogs || [])].filter((l) => l.exercise === exerciseId).map((l) => Math.max(...(l.setDetails || [{ weight: 0 }]).map((s) => s.weight || 0))).pop() ?? null;
+  return { weight: r.kg, delta: lastW != null && r.kg != null ? Math.round((r.kg - lastW) * 10) / 10 : null, outcome: r.outcome === "start" ? "same" : r.outcome };
+}
+
+// Double progression (§d.5) from the last log of the exercise.
+export function doubleProgression(part, ex, logs = [], { tm = null, weekType = "W", program, stepKg, style } = {}) {
+  const lo = repsLo(part.reps), hi = repsHi(part.reps);
+  const sets = part.sets ?? 3;
+  const mine = logs.filter((l) => l.exercise === ex?.id && Array.isArray(l.setDetails) && l.setDetails.length).sort((a, b) => (a.date < b.date ? -1 : 1));
+  const last = mine[mine.length - 1];
+  let kg = null, find = false, outcome = "same";
+  if (ex?.bodyweight && !ex?.addedLoad) kg = null;
+  else if (last) {
+    const w = Math.max(...last.setDetails.map((s) => s.weight || 0));
+    const allTop = last.setDetails.every((s) => (s.reps || 0) >= hi);
+    const prev = mine[mine.length - 2];
+    const below = (l) => l && l.setDetails.some((s) => (s.reps || 0) < lo);
+    if (allTop) { kg = w + (stepKg ?? incrementFor(ex)); outcome = "up"; }
+    else if (below(last) && below(prev)) { kg = roundDown(w * 0.925, incrementFor(ex)); outcome = "down"; }
+    else kg = w;
+  } else if (tm) kg = prescribeKg(tm * loadPct(hi, 2), ex);
+  else find = true;
+  const wt = program?.weekTypes?.[weekType] || {};
+  const factor = weekType === "D" ? (wt.accessorySetsFactor ?? 0.6) : weekType === "T" ? (wt.accessorySetsFactor ?? 0.5) : weekType === "X" || weekType === "R" ? 0.5 : 1;
+  return { sets: Math.max(1, Math.round(sets * factor)), reps: part.reps, rir: weekType === "D" ? Math.max(2, wt.accessoryMinRir ?? 3) : 2, kg, find, outcome, style: style || null };
+}
+
+export function liftText(rx) {
+  if (rx.isTest) {
+    if (rx.testProtocol === "repMax") return `${rx.reps}RM test${rx.kg ? ` - aim for ${kgText(rx.kg)}` : ""}`;
+    if (rx.loadMode === "addedLoad") return `Max added weight for 1 rep${rx.kg ? ` - aim for +${kgText(rx.kg)}` : ""}`;
+    if (rx.testProtocol === "topTriple") return `Top triple at RPE 9${rx.kg ? ` - about ${kgText(rx.kg)}` : ""}`;
+    if (rx.testProtocol === "amrap") return `1 set of as many good reps as possible${rx.kg ? ` @ ${kgText(rx.kg)}` : ""}`;
+    return `Work up to a single at RPE 8.5-9${rx.kg ? ` - about ${kgText(rx.kg)}` : ""}, then 2 x 3 at RIR 3`;
+  }
+  const rirT = rx.rir != null ? ` (RIR ${rx.rir})` : "";
+  const load = (kg) => (kg == null ? "" : rx.loadMode === "addedLoad" ? (kg > 0 ? ` @ +${kgText(kg)}` : " @ bodyweight") : ` @ ${kgText(kg)}`);
+  if (rx.top && rx.backoff) return `1 x ${rx.top.reps}${load(rx.top.kg)}${rirT}, then ${rx.backoff.sets} x ${rx.backoff.reps}${load(rx.backoff.kg)}`;
+  const unit = rx.repUnit === "s" ? " sec" : rx.repUnit === "m" ? "m" : "";
+  const base = `${rx.sets} x ${repsText(rx.reps)}${unit}${rx.perSide ? " each side" : ""}`;
+  if (rx.find) return `${base} - find your weight${rx.rir != null ? `: stop with ${rx.rir} reps in reserve` : ""}`;
+  if (rx.kg != null) return `${base}${load(rx.kg)}${rirT}`;
+  if (rx.pct != null) return `${base} @ ${Math.round(rx.pct * 100)}%`;
+  return `${base}${rirT}`;
+}
+
+// Accessory part (§d.5).
+export function prescribeAccessory(part, ctx) {
+  const ex = ctx.ex;
+  const r = doubleProgression({ sets: part.sets, reps: part.reps }, ex, ctx.logs, { tm: ctx.tm, weekType: ctx.weekType, program: ctx.program });
+  const out = { kind: "accessory", role: part.role || "accessory", loadMode: part.bodyweight || ex?.bodyweight ? "bodyweight" : "rir", ...r,
+    repUnit: part.unit || ex?.repUnit || "reps", perSide: !!(part.perSide ?? ex?.perSide), style: part.detail || null };
+  if (out.loadMode === "bodyweight") { out.kg = null; out.find = false; }
+  out.text = liftText(out);
+  return out;
+}
+
+// Skill part (§d.6): stage text by build week; the X week uses the test.
+export function prescribeSkill(part, ctx) {
+  const { program, tier, pos, weekType } = ctx;
+  const key = program.tiers[tier].skills?.[part.skill] ?? part.skill;
+  const sb = key ? program.skillBlocks?.[key] : null;
+  if (!sb) return null;
+  const S = sb.stages?.length || 1;
+  const { nW, j } = weekCtx(pos);
+  const idx = weekType === "D" ? Math.max(0, Math.round(Math.max(0, j) * (S - 1) / Math.max(1, nW - 1))) : Math.round(j * (S - 1) / Math.max(1, nW - 1));
+  let text = sb.stages?.[Math.min(S - 1, idx)]?.prescription || "";
+  const isTest = weekType === "X" && (ctx.tested || part.test);
+  if (isTest && sb.test) text = sb.test.prescription || sb.test.text || text;
+  if (weekType === "D") text = `${text} (half the sets)`;
+  return { kind: "skill", skillBlock: key, name: sb.name, isTest: !!isTest, text };
+}
+
+// Token rendering for conditioning text (§d.9).
+export function renderTemplate(text, params, ctx) {
+  let s = String(text ?? "");
+  for (let i = 0; i < 6 && /\{[^{}]+\}/.test(s); i++) {
+    s = s.replace(/\{([^{}]+)\}/g, (m, tok) => {
+      if (tok in params) return String(params[tok]);
+      let mm;
+      if ((mm = /^L:([^@]+)(?:@([\d.]+)(%?))?$/.exec(tok))) return loadToken(params[mm[1]] ?? mm[1], mm[2] ? (mm[3] ? +mm[2] / 100 : +mm[2]) : 1, ctx);
+      if ((mm = /^mv:(.+)$/.exec(tok))) return movementName(mm[1], ctx);
+      if ((mm = /^pct:([^@]+)@([\d.]+)$/.exec(tok))) { const tm = ctx.tmOf?.(mm[1]); return tm ? kgText(prescribeKg(tm * +mm[2], ctx.library.byId[mm[1]])) : `${Math.round(+mm[2] * 100)}%`; }
+      if (/^(HR|E|M|H|T|S|I|R|G)$/.test(tok)) return ctx.paces && !ctx.paces.rejected ? fillPaceTokens(m, ctx.paces) : { E: "easy pace", T: "threshold pace", I: "interval pace", H: "half-marathon pace", M: "marathon pace", S: "sub-threshold pace", R: "rep pace", G: "goal pace", HR: "race pace" }[tok];
+      return m;
+    });
+  }
+  return s;
+}
+function loadToken(key, pct, ctx) {
+  const L = ctx.loads;
+  const ws = /^women/.test(ctx.loadSet || "") ? 1 : 0;
+  const cf = L.crossfitLoads?.byTier?.[ctx.tier]?.[key] ?? L.crossfitLoads?.rx?.[key];
+  let kg = Array.isArray(cf) ? cf[ws] : typeof cf === "number" ? cf : null;
+  let step = L.rounding?.conditioningKg ?? 2;
+  if (kg == null) {
+    const set = L.hyrox?.divisions?.[ctx.hyroxDivision]?.loadSet ?? ctx.loadSet;
+    kg = L.hyrox?.loadSets?.[set]?.[key] ?? L.hyrox?.loadSets?.[ctx.loadSet]?.[key] ?? null;
+    if (/sled/i.test(key)) step = L.rounding?.sledKg ?? 5;
+  }
+  if (kg == null || typeof kg !== "number") return key;
+  return kgText(Math.round((kg * pct) / step) * step);
+}
+function movementName(slot, ctx) {
+  const id = ctx.swapFor?.(`mv:${slot}`) ?? ctx.program.movementMap?.[slot]?.[ctx.tier];
+  return id ? ctx.library.byId[id]?.name ?? id : slot;
+}
+
+// Conditioning part (§d.9).
+export function prescribeConditioning(part, ctx) {
+  const { program, tier, pos, weekType } = ctx;
+  const c = program.conditioning?.[part.template];
+  if (!c) return null;
+  const { nW, j } = weekCtx(pos);
+  const st = c.tiers?.[tier];
+  const stage = Array.isArray(st) ? st[Math.round(j * (st.length - 1) / Math.max(1, nW - 1))] : st || {};
+  const rot = c.rotation?.length ? c.rotation[(((pos.block || 0) + j) % c.rotation.length + c.rotation.length) % c.rotation.length] : {};
+  const params = { ...rot, ...stage };
+  if (part.scale) for (const [k, v] of Object.entries(params)) if (typeof v === "number") params[k] = Math.round(v * part.scale);
+  let text = c.text, isTest = false;
+  if (weekType === "D" && c.deload) text = c.deload;
+  else if (weekType === "T" && c.taper) text = c.taper;
+  else if (weekType === "X") {
+    if (ctx.tested && c.test) { text = typeof c.test === "string" ? c.test : c.test.text || c.text; isTest = true; }
+    else if (c.deload) text = c.deload;
+  } else if (weekType === "R" && program.conditioning.hyxRaceWeek && part.template !== "hyxRaceWeek") text = program.conditioning.hyxRaceWeek.text;
+  const exId = c.exercises?.[0] || null;
+  return { kind: "conditioning", template: part.template, type: c.type, isTest, exercise: exId, paceKeys: c.paceKeys || [],
+    unit: ctx.library.byId[exId]?.equipment?.includes("erg") ? "cal" : null,
+    text: renderTemplate(text, params, ctx) + (weekType === "D" && !c.deload ? " (cut the volume by about 40%)" : "") };
+}
+
+// Hybrid run part (§d.8).
+const floor5 = (x) => Math.floor(x / 5) * 5;
+export function prescribeRun(part, ctx) {
+  const { program, pos, weekType } = ctx;
+  const rp = program.runProgressions || {};
+  const tier = ctx.runTier || ctx.tier;
+  const { nW, j, p } = weekCtx(pos);
+  let kind = part.run;
+  if (kind === "keyAlternating") kind = tier === "beginner" ? "tempoLite" : pos.flags?.even ? "threshold" : "intervals";
+  const pace = ctx.paces && !ctx.paces.rejected ? ctx.paces : null;
+  const P = (k) => (pace ? (Array.isArray(pace[k]) ? pace[k].map(mmss).join("-") : mmss(pace[k])) + "/km" : { E: "easy", T: "threshold", I: "interval", H: "half-marathon" }[k] + " pace");
+  const dose = (d) => (d ? Math.min(d.ceiling, d.start + d.step * Math.floor((p * (d.ceiling - d.start)) / d.step)) : null);
+  const factor = weekType === "D" ? (program.weekTypes?.D?.runFactor?.[tier] ?? 0.75) : 1;
+  const wu = rp.common?.warmupMin ?? 10, cd = rp.common?.cooldownMin ?? 10;
+  const ladder = (lad) => (lad || [[0, 3]]).filter(([t]) => t <= p + 1e-9).pop()?.[1] ?? 3;
+  const base = { kind: "run", run: kind, exercise: "run", isTest: false };
+  if (weekType === "X" && kind !== "timeTrial" && !ctx.tested) {
+    const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * (program.weekTypes?.X?.easyFactor ?? 0.7));
+    return { ...base, easy: true, minutes: m, text: `${m} min easy @ ${P("E")}` };
+  }
+  if (kind === "timeTrial" || (weekType === "X" && ctx.tested)) {
+    const goalKm = (ctx.runGoal?.distanceM ?? 10000) / 1000;
+    const km = tier === "beginner" ? 5 : program.tiers?.[tier]?.timeTrialKm ?? Math.min(goalKm, 10);
+    return { ...base, run: "timeTrial", isTest: true, km, text: `${km} km time trial - ${wu + 5} min easy + 4 strides first, then all-out, even effort` };
+  }
+  if (kind === "intervals" || kind === "threshold" || kind === "tempoLite") {
+    const cfg = rp[kind] || {};
+    const doseMin = Math.max(1, Math.round((dose(cfg.doseMin?.[tier]) ?? 15) * factor));
+    const repMin = ladder(cfg.repMinLadder?.[tier]);
+    const reps = Math.max(kind === "intervals" ? 3 : 1, Math.round(doseMin / repMin));
+    const k = kind === "intervals" ? "I" : "T";
+    return { ...base, minutes: doseMin, text: `${wu} min easy, then ${reps} x ${repMin} min @ ${P(k)} with ${kind === "intervals" ? "equal" : "short"} easy jog, then ${cd} min easy` };
+  }
+  if (kind === "subThreshold") {
+    const doseMin = Math.round((dose(rp.subThreshold?.doseMin?.[tier]) ?? 30) * factor);
+    return { ...base, minutes: doseMin, text: `${wu} min easy, then ${doseMin} min in 6-min reps @ ${P("S" in (pace || {}) ? "S" : "T")} with 60 s easy, then ${cd} min easy` };
+  }
+  if (kind === "longRun") {
+    const lr = rp.longRun || {};
+    const start = lr.start?.[tier] ?? 45, ceil = lr.ceiling?.[tier] ?? 80;
+    let m = start;
+    for (let i = 0; i < j; i++) m = Math.min(ceil, floor5(Math.min(m * 1.1, m + 10)));
+    m = Math.round(m * (weekType === "D" ? (program.weekTypes?.D?.longRunFactor ?? 0.8) : 1));
+    const fin = lr.finish?.[tier];
+    const finish = fin && p >= fin.fromP && weekType === "W" ? Math.round(fin.minMin + (fin.maxMin - fin.minMin) * Math.min(1, (p - fin.fromP) / Math.max(0.01, 1 - fin.fromP))) : 0;
+    return { ...base, minutes: m, text: `${m} min @ ${P("E")}${finish ? `, last ${finish} min @ ${P("T")}` : ""}` };
+  }
+  const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * factor);
+  return { ...base, minutes: m, text: `${m} min easy @ ${P("E")}${kind === "easyStrides" ? ", then 4-6 x 20 s strides" : ""}` };
+}

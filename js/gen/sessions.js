@@ -1,0 +1,223 @@
+// Sessions for a date and the plain-text plan export (engine.md §j, D34).
+// sessionsForDate replaces js/engine/sessions.js buildDaySessions /
+// dayAccessories / dayConditioning.
+import { dataOf } from "./context.js";
+import * as A from "./adjacency.js";
+import { positionAt, settingsAt, dayLayoutFor } from "./position.js";
+import { trainingMaxes } from "./tm.js";
+import { paces as pacesFor, latestTimeTrial } from "./paces.js";
+import { activeSwaps, findSwap, swapKey } from "./swaps.js";
+import { prescribeLift, prescribeAccessory, prescribeSkill, prescribeConditioning, prescribeRun, liftBlockFor } from "./prescribe.js";
+import { planDateKey, weekIdAt, weekdayOf, dateKeyOf } from "./dates.js";
+import { WEEKDAY_NAMES, memo } from "./util.js";
+
+export const WEEK_LABEL = { W: "Build", D: "Deload", T: "Taper", X: "Test week", R: "Race week" };
+const planCache = new Map();
+
+// Candidate id for test-week priority (decision 2).
+export const candidateId = (c) => (c.kind === "lift" ? `lift:${c.lift}` : c.kind === "day" ? `day:${c.sessions.join("+")}` : `${c.kind}:${c.key}:${c.part}`);
+
+// Test week with decision 2: a test skipped last block goes first this block.
+// Blocks alternate, so odd-numbered blocks give the even block's skips priority.
+export function testWeekPlan(program, rules, library, tier, template, layout, { block = 0, onlyLift, templateSet, data } = {}) {
+  const warnOnly = !!(templateSet && program.templateSets?.[templateSet]?.rulesMode === "warnOnly");
+  const opts = { ...(templateSet && templateSet !== "standard" ? { templateSet } : {}), warnOnly, ...(onlyLift ? { onlyLift } : {}) };
+  const key = `${program.key}|${tier}|${JSON.stringify(layout)}|${templateSet}|${onlyLift}|${data ? "x" : ""}`;
+  const plain = memo(planCache, key, () => A.planTestWeek(program, rules, library, tier, template, layout, opts));
+  if (!(block % 2) || !plain.skipped.length) return { ...plain, priority: [] };
+  const first = plain.skipped.map(candidateId);
+  const prioritised = memo(planCache, key + "|p", () => planTestWeekFirst(program, rules, library, tier, template, layout, opts, first));
+  return { ...prioritised, priority: first };
+}
+
+// planTestWeek with `first` candidates moved to the front.
+function planTestWeekFirst(program, rules, library, tier, template, layout, opts, first) {
+  const tw = program.testWeek || {};
+  const prio = tw.priority || ["day", "lift", "run", "cond"];
+  const p2 = { ...program, testWeek: { ...tw, priority: prio } };
+  const orig = A.testCandidates;
+  // Reorder by wrapping the priority: candidates in `first` sort ahead of the rest.
+  const days0 = A.resolveWeek(p2, tier, template, layout, { odd: true });
+  const cands = orig(p2, tier, template, days0);
+  const ordered = [...cands.filter((c) => first.includes(candidateId(c))), ...cands.filter((c) => !first.includes(candidateId(c)))];
+  // Re-run the planner's acceptance loop on this order.
+  const prevDays = A.resolveWeek(p2, tier, template, layout, { odd: true });
+  const prev = A.tagWeek(p2, rules, library, tier, prevDays, "W", { odd: true }, opts);
+  let days = days0;
+  const evalX = (d) => A.evaluateWeek(p2, rules, tier, A.tagWeek(p2, rules, library, tier, d, "X", {}, opts), { weekType: "X", prev, warnOnly: opts.warnOnly });
+  const blocksOf = (iss) => new Set(iss.filter((i) => i.severity === "block").map((i) => `${i.ruleId}|${i.a}|${i.b}|${i.days}`));
+  let base = blocksOf(evalX(days));
+  const tested = [], skipped = [];
+  for (const c of ordered.filter((c) => !opts.onlyLift || (c.kind === "lift" && c.lift === opts.onlyLift))) {
+    const next = A.applyCandidate(p2, tier, days, c);
+    const iss = evalX(next);
+    const nb = [...blocksOf(iss)].filter((k) => !base.has(k));
+    if (nb.length) { skipped.push({ ...c, because: nb[0].split("|")[0] }); continue; }
+    days = next; base = blocksOf(iss); tested.push(c);
+  }
+  return { days, tagged: A.tagWeek(p2, rules, library, tier, days, "X", {}, opts), prev, tested, skipped };
+}
+
+const COND_NAMES = { conditioning: "Conditioning", run: "Run", erg: "Erg", station: "Station work", sim: "Race simulation" };
+function partName(program, part, rx, ex, exercise) {
+  if (rx.name) return rx.name;
+  if (part.kind === "run") return rx.run === "timeTrial" ? "Time Trial" : "Run";
+  if (part.kind === "conditioning") {
+    const c = program.conditioning?.[part.template] || {};
+    if (c.name || c.label) return c.name || c.label;
+    if (c.type === "run") return rx.isTest ? "Time Trial" : "Run";
+    if ((c.exercises || []).length === 1 && ex) return ex.name;
+    return COND_NAMES[c.type] || "Conditioning";
+  }
+  if (part.kind === "note") return "Note";
+  return ex?.name || exercise || part.id;
+}
+
+// Exercise id a lift part trains this block (before swaps).
+function liftExercise(program, part, bi) {
+  if (part.variant) return program.variants?.[part.variant]?.exercise ?? null;
+  return bi.block?.exercise ?? program.lifts?.[part.lift]?.exercise ?? (bi.skillKey ? program.skillBlocks?.[bi.skillKey]?.exercise : null) ?? null;
+}
+
+// Models whose maxes change on tests only (§f).
+function tmCtxFor(program) {
+  const byEx = {};
+  for (const b of Object.values(program.blocks || {})) if (b.exercise && (b.model === "percent" || b.model === "addedLoad")) byEx[b.exercise] = { testsOnly: true };
+  for (const [k, l] of Object.entries(program.lifts || {})) if (l.exercise && l.bodyHalf && !byEx[l.exercise]) byEx[l.exercise] = { half: l.bodyHalf };
+  return (ex) => byEx[ex] || null;
+}
+
+// sessionsForDate(state, profile, data, logs, date, { dayNotes, now }) (§j).
+// `date` is a "YYYY-MM-DD" key or a moment (Sunday from 23:00 shows Monday).
+export function sessionsForDate(state, profile, data, logs = [], date, { dayNotes = {}, swaps } = {}) {
+  const D = dataOf(data);
+  const programKey = state.program;
+  const program = D.programs[programKey];
+  const dateKey = planDateKey(date);
+  const weekId = weekIdAt(dateKey);
+  const weekday = weekdayOf(dateKey);
+  const s = settingsAt(profile.programs?.[programKey] || {}, state.events || [], weekId);
+  const tier = s.tier;
+  const templateSet = s.templateSet && s.templateSet !== "standard" ? s.templateSet : undefined;
+  const layout = dayLayoutFor(state, s, { data });
+  const template = A.templateFor(program, tier, s.daysPerWeek, templateSet);
+  const pos = positionAt(state, logs, dateKey, { settings: profile.programs?.[programKey] || {}, layout, data });
+  const notes = typeof dayNotes?.[WEEKDAY_NAMES[weekday]] === "string" ? dayNotes[WEEKDAY_NAMES[weekday]] : "";
+  const out = { date: dateKey, weekId, weekday, program: programKey, tier, weekType: pos?.weekType ?? "W", weekIndex: pos?.weekIndex ?? null,
+    blockWeeks: pos?.blockWeeks ?? s.blockWeeks, blockId: pos?.blockId ?? null, overdue: !!pos?.overdue, rest: true, notes, sessions: [], notTestedThisBlock: [] };
+  if (!template || !pos) return out;
+
+  // Week days, with the test planner in X weeks.
+  const flags = pos.staggered ? { odd: true } : pos.flags;
+  let days = A.resolveWeek(program, tier, template, layout, pos.weekType === "W" ? flags : { odd: true });
+  const tests = new Map();   // key -> { parts:Set, session:bool }
+  const testWeekType = (lift) => (pos.staggered ? pos.perLift[lift]?.weekType : pos.weekType);
+  if (!pos.staggered && pos.weekType === "X") {
+    const plan = testWeekPlan(program, D.rules, D.library, tier, template, layout, { block: pos.block, templateSet, data });
+    days = plan.days;
+    out.notTestedThisBlock = plan.skipped.map((c) => ({ id: candidateId(c), kind: c.kind, lift: c.lift ?? null, sessionKey: c.key ?? null, because: c.because }));
+    if (plan.priority.length) out.testPriority = plan.priority;
+  } else if (pos.staggered) {
+    for (const lift of pos.testLifts || []) {
+      const plan = testWeekPlan(program, D.rules, D.library, tier, template, layout, { block: pos.perLift[lift].block, onlyLift: lift, templateSet, data });
+      for (const c of plan.tested) { const t = tests.get(c.key) || { parts: new Set() }; t.parts.add(c.part); tests.set(c.key, t); }
+      out.notTestedThisBlock.push(...plan.skipped.map((c) => ({ id: candidateId(c), kind: c.kind, lift: c.lift ?? null, because: c.because })));
+    }
+  }
+  const tagged = A.tagWeek(program, D.rules, D.library, tier, days.map((d) => d.map((x) => ({ ...x, testParts: x.testParts ?? tests.get(x.key)?.parts }))), pos.staggered ? "W" : pos.weekType, flags, templateSet ? { templateSet } : {});
+
+  // Inputs for prescriptions.
+  const tms = trainingMaxes(state, logs, dateKey, { data, ctxFor: tmCtxFor(program) });
+  const tt = latestTimeTrial(logs, dateKey);
+  const runGoal = profile.runGoal || null;
+  const hyroxGoalSec = profile.programs?.hyrox?.hyrox?.goalSec ?? null;
+  const paces = runGoal || tt ? pacesFor(runGoal || tt, tt, { hyroxGoalSec }) : null;
+  const allSwaps = swaps || activeSwaps(state);
+  const loadSet = s.loadSet || (profile.sex === "female" ? "women" : "men");
+  const hyroxDivision = s.hyrox?.division ?? null;
+  const runTier = s.runTier || tier;
+
+  const dayEntries = tagged[weekday] || [];
+  dayEntries.forEach((x, visitIdx) => {
+    const session = program.sessions[x.session];
+    if (!session) return;
+    const testSession = !!x.testSession;
+    const parts = [];
+    for (const part of A.partsForTier(session, tier)) {
+      const slotId = `${programKey}:${x.session}:${part.id}`;
+      const lift = part.lift;
+      const wt = pos.staggered ? (lift ? testWeekType(lift) ?? "W" : "W") : pos.weekType;
+      const liftPos = pos.staggered ? (lift && pos.perLift[lift]) || { ...pos, weekIndex: 0, layout: "W", block: 0 } : pos;
+      const tested = (wt === "X") && (x.testParts?.has(part.id) || (testSession && (part.role === "test" || part.test)));
+      const ctxBase = { program, tier, pos: liftPos, weekType: wt, tested, logs, paces, library: D.library, loads: D.loads, loadSet, runTier, runGoal,
+        bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, tmOf: (id) => tms[id]?.kg ?? null,
+        swapFor: (k) => findSwap(allSwaps, { key: k, sessionKey: x.session, date: dateKey })?.exercise ?? null };
+      let rx = null, exercise = part.exercise ?? null, swapped = null;
+      if (part.kind === "lift") {
+        const bi = liftBlockFor(program, tier, lift, part.role, { templateSet, block: liftPos.block || 0 });
+        const def = liftExercise(program, part, bi);
+        const sw = findSwap(allSwaps, { key: swapKey(part, "program"), sessionKey: x.session, date: dateKey });
+        exercise = sw?.exercise ?? def;
+        if (sw) swapped = { from: def, swapId: sw.id, scope: sw.scope };
+        if (!bi.block && bi.skillKey) rx = prescribeSkill({ skill: bi.skillKey }, { ...ctxBase });
+        else if (bi.block) rx = prescribeLift(part, { ...ctxBase, blockInfo: bi, ex: D.library.byId[exercise], tm: tms[exercise]?.kg ?? null, exerciseId: exercise });
+        if (rx && tms[exercise]?.estimate) rx.estimated = true;
+      } else if (part.kind === "accessory") {
+        const sw = findSwap(allSwaps, { key: swapKey(part, "program"), altKeys: [swapKey(part, "session", x.session)], sessionKey: x.session, date: dateKey });
+        exercise = sw?.exercise ?? part.exercise;
+        if (sw) swapped = { from: part.exercise, swapId: sw.id, scope: sw.scope };
+        rx = prescribeAccessory(part, { ...ctxBase, ex: D.library.byId[exercise], tm: tms[exercise]?.kg ?? null });
+      } else if (part.kind === "skill") rx = prescribeSkill(part, ctxBase);
+      else if (part.kind === "conditioning") { rx = prescribeConditioning(part, ctxBase); exercise = rx?.exercise ?? null; }
+      else if (part.kind === "run") rx = prescribeRun(part, ctxBase);
+      else if (part.kind === "note") rx = { kind: "note", text: part.text };
+      if (!rx) continue;
+      const ex = D.library.byId[exercise];
+      parts.push({ slotId: rx.isTest ? `${slotId}:test` : slotId, partId: part.id, kind: part.kind, lift: lift ?? null, role: rx.role ?? part.role ?? null, exercise,
+        name: partName(program, part, rx, ex, exercise),
+        ...(swapped ? { swapped } : {}), isTest: !!rx.isTest, prescription: rx });
+    }
+    if (!parts.length) return;
+    out.sessions.push({ sessionKey: x.session, entryKey: x.key, visit: visitIdx + 1, label: session.label || x.session, kind: session.kind || null,
+      testSession, tags: [...(x.tags || [])], parts });
+  });
+  out.rest = out.sessions.length === 0;
+  return out;
+}
+
+// unitOptions(exercise) (UX): log units from LIB repUnit; ergs default to calories.
+export function unitOptions(exerciseId, { data } = {}) {
+  if (exerciseId === "run") return { options: ["m", "s"], default: "m" };
+  const ex = dataOf(data).library.byId[exerciseId];
+  if (!ex) return { options: ["reps"], default: "reps" };
+  if ((ex.equipment || []).includes("erg")) return { options: ["cal", "m", "s"], default: "cal" };
+  if (ex.repUnit === "m") return { options: ["m", "s"], default: "m" };
+  if (ex.repUnit === "s") return { options: ["s"], default: "s" };
+  return { options: ["reps"], default: "reps" };
+}
+
+// Plain ASCII, as js/engine/copytext.js asciiSafe.
+export const asciiSafe = (text) => text.replace(/[‘’]/g, "'").replace(/[“”]/g, '"').replace(/[–—]/g, "-").replace(/·/g, "-").replace(/×/g, "x").replace(/[^\x00-\x7F\n]/g, "");
+
+// planText(state, profile, data, logs, date, { dayNotes }) (D34): the day's
+// plan as plain text, laid out like "Copy workout", notes first.
+export function planText(state, profile, data, logs, date, opts = {}) {
+  const D = dataOf(data);
+  const day = sessionsForDate(state, profile, data, logs, date, opts);
+  const program = D.programs[state.program];
+  const title = day.sessions.map((x) => x.label).join(" + ");
+  const wk = day.weekIndex != null ? `Week ${day.weekIndex + 1} of ${day.blockWeeks}${day.weekType !== "W" ? ` (${WEEK_LABEL[day.weekType]}${day.overdue ? ", overdue" : ""})` : ""}` : "";
+  const head = `${WEEKDAY_NAMES[day.weekday]} Workout${title ? ` - ${title}` : ""}\n${program.name || state.program}${wk ? ` - ${wk}` : ""}`;
+  const parts = [head];
+  if (day.notes.trim()) parts.push(`Warm-up & rehab:\n${day.notes.trim()}`);
+  const lines = [];
+  const multi = day.sessions.length > 1;
+  day.sessions.forEach((x) => {
+    if (multi) lines.push(`${x.label}:`);
+    for (const p of x.parts) lines.push(p.kind === "note" ? p.prescription.text : `${p.name}${p.prescription.text ? ` - ${p.prescription.text}` : ""} (planned)`);
+  });
+  if (!lines.length) lines.push("Rest day");
+  parts.push(lines.join("\n"));
+  if (day.notTestedThisBlock.length && day.weekType === "X") parts.push(`Not tested this block: ${day.notTestedThisBlock.map((c) => c.lift || c.sessionKey || c.id).join(", ")}`);
+  return asciiSafe(parts.join("\n\n"));
+}
