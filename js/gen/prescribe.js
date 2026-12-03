@@ -154,16 +154,43 @@ function dropWeek(rx, ctx) {
   return rx;
 }
 
-// Beginner linear progression (§d.2): a fold over this exercise's heavy logs.
+// The LP track a part belongs to (§d.2: state per (exercise, role)). Tests
+// and parts with no role are the heavy (T1) track; old logs have no role.
+const lpRole = (r) => (!r || r === "test" ? "heavy" : r);
+
+// Start weight of a volume (T2) track with no max and no logs of its own
+// (audit S1): the heavy track's current weight x pct(t2 reps + startRir) /
+// pct(t1 reps + startRir), times the variant's loadFactor when the slot is a
+// variation of the lift (§d.3 volume row).
+function lpSeedFromHeavy(part, stage0, startRir, ctx) {
+  const { program, tier } = ctx;
+  if (!program || !tier || !part.lift) return null;
+  const hb = liftBlockFor(program, tier, part.lift, "heavy", { templateSet: ctx.templateSet }).block;
+  const parentId = hb?.exercise ?? program.lifts?.[part.lift]?.exercise ?? null;
+  if (!hb || !parentId) return null;
+  const parentEx = ctx.library?.byId?.[parentId] ?? (parentId === ctx.exerciseId ? ctx.ex : null);
+  const t1 = linearProgression({ lift: part.lift, role: "heavy" }, hb,
+    { ...ctx, exerciseId: parentId, ex: parentEx, tm: ctx.tmOf?.(parentId) ?? (parentId === ctx.exerciseId ? ctx.tm : null), noSeed: true });
+  const from = t1.lastKg ?? t1.kg;   // the weight last lifted, else the start weight
+  if (from == null) return null;
+  const variant = part.variant ? program.variants?.[part.variant] : null;
+  const lf = variant && ctx.exerciseId !== parentId ? (variant.loadFactor ?? 1) : 1;
+  return prescribeKg(from * lf * loadPct(stage0.reps, startRir) / loadPct(t1.lastReps ?? t1.reps, startRir), ctx.ex);
+}
+
+// Beginner linear progression (§d.2): a fold over the logs of this exercise
+// in this part's role, so the volume track never copies the heavy weight.
 export function linearProgression(part, block, ctx) {
   const { tm, ex } = ctx;
   const lp = block.lp || {};
   const stages = lp.stages || (block.phases || []).map((p) => ({ sets: pick(p.sets, 0), reps: repsLo(p.reps) }));
   const startRir = lp.startRir ?? 3;
   const inc = lp.increment?.[part.lift] || [block.progression?.stepKg ?? incrementFor(ex), block.progression?.smallStepKg ?? incrementFor(ex)];
+  const role = lpRole(part.role);
   let stage = 0, weight = tm ? prescribeKg(tm * loadPct(stages[0].reps, startRir), ex) : null, misses = 0, missedEver = false, outcome = "start";
-  const logs = (ctx.logs || []).filter((l) => l.exercise === ctx.exerciseId && (l.role === "heavy" || l.role == null) && !l.isTest && Array.isArray(l.setDetails) && l.setDetails.length)
+  const logs = (ctx.logs || []).filter((l) => l.exercise === ctx.exerciseId && lpRole(l.role) === role && !l.isTest && Array.isArray(l.setDetails) && l.setDetails.length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  if (weight == null && !logs.length && role !== "heavy" && !ctx.noSeed) weight = lpSeedFromHeavy(part, stages[0], startRir, ctx);
   for (const l of logs) {
     const st = stages[stage];
     const w = Math.max(...l.setDetails.map((s) => s.weight || 0));
@@ -177,7 +204,9 @@ export function linearProgression(part, block, ctx) {
     } else { weight = w; missedEver = true; outcome = "same"; }
   }
   const st = stages[stage] || { sets: 3, reps: 5 };
-  return { sets: st.sets, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome };
+  const last = logs[logs.length - 1];
+  return { sets: st.sets, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome,
+    lastKg: last ? Math.max(...last.setDetails.map((s) => s.weight || 0)) : null, lastReps: last ? Math.min(...last.setDetails.map((s) => s.reps || 0)) : null };
 }
 
 // nextLoad(exercise, lastLogs) (UX, §d.2).
