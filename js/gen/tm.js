@@ -1,0 +1,140 @@
+// Training maxes (engine.md §f, D19, D31): a fold over seed events and logs.
+// Nothing derived is stored, so deleting a log and re-running the fold
+// restores the earlier value.
+import { loadPct, setRir } from "./loadtable.js";
+import { weekIdAt, dateKeyOf, daysBetween } from "./dates.js";
+import { dataOf } from "./context.js";
+import { round1 } from "./util.js";
+
+export const QUALIFYING_ROLES = ["heavy", "medium", "volume"];
+export const WINDOW_DAYS = 21, WINDOW_SIZE = 3;
+export const BUDGET = { lower: 0.025, upper: 0.02 };
+export const FALL_BELOW = 0.97, FALL_FLOOR = 0.95;
+
+const LOWER_PATTERNS = /^(squat|hinge|lunge|singleLeg|hipExtension|kneeFlexion|kneeExtension|calf|olympic|carry|sled)/i;
+// "lower" or "upper" for an exercise: program lift bodyHalf, else LIB pattern.
+export function bodyHalfOf(exercise, { data, bodyHalf } = {}) {
+  if (bodyHalf) return bodyHalf;
+  const ex = dataOf(data).library.byId[exercise];
+  return ex && LOWER_PATTERNS.test(ex.pattern || "") ? "lower" : "upper";
+}
+
+const setValue = (s, rir) => s.weight / loadPct(s.reps, rir);
+const validSet = (s) => s && s.weight > 0 && s.reps >= 1;
+
+// RIR of a test set: logged, else 0 (AMRAP / single), 1 for a rep max.
+function testRir(s, log) {
+  const r = setRir(s);
+  if (r != null) return r;
+  return log.testProtocol === "repMax" ? 1 : 0;
+}
+
+// One step of the fold. tm = { kg, window, budgetWeek, budgetLeft } (kg may be null).
+// ctx = { half: "lower"|"upper", testsOnly, estimateMax }. Returns { tm, change: { reason, from, to } }.
+export function updateTrainingMax(tm, item, ctx = {}) {
+  const state = { kg: null, window: [], budgetWeek: null, budgetLeft: 0, ...(tm || {}) };
+  const before = state.kg;
+  let reason = "none";
+  const date = dateKeyOf(item.date ?? item.at);
+  if (item.type === "tmSet" || item.kind === "seed") {
+    state.kg = item.kg; state.window = []; reason = "seed";
+  } else if (item.isTest) {
+    const sets = (item.setDetails || []).filter(validSet);
+    if (sets.length) {
+      const best = Math.max(...sets.map((s) => setValue(s, testRir(s, item))));
+      state.kg = best; state.window = []; reason = "test";
+    } else reason = "invalidTest";
+  } else if (QUALIFYING_ROLES.includes(item.role) && !item.estimate && !ctx.testsOnly && ctx.estimateMax !== false) {
+    const q = (item.setDetails || []).filter(validSet).map((s) => ({ ...s, rir: setRir(s) ?? (s.amrap ? 0 : null) }))
+      .filter((s) => s.reps <= 6 && s.rir != null && s.rir <= 3);
+    if (q.length && state.kg != null) {
+      const v = Math.max(...q.map((s) => setValue(s, s.rir)));
+      state.window = [...state.window.filter((w) => daysBetween(w.date, date) <= WINDOW_DAYS), { date, v }].slice(-WINDOW_SIZE);
+      if (state.window.length >= 2) {
+        const vs = state.window.map((w) => w.v).sort((a, b) => a - b);
+        const m = vs.length === 3 ? vs[1] : (vs[0] + vs[1]) / 2;
+        const wk = weekIdAt(date);
+        if (wk !== state.budgetWeek) { state.budgetWeek = wk; state.budgetLeft = (BUDGET[ctx.half || "lower"]) * state.kg; }
+        if (m > state.kg) {
+          const raise = Math.min(m - state.kg, state.budgetLeft);
+          state.budgetLeft -= raise; reason = raise < m - state.kg ? "capped" : "raise"; state.kg += raise;
+        } else if (m < FALL_BELOW * state.kg) { state.kg = Math.max(m, FALL_FLOOR * state.kg); reason = "fall"; }
+      } else reason = "window<2";
+    } else reason = q.length ? "noTM" : "notQualifying";
+  } else reason = "notQualifying";
+  return { tm: state, change: { reason, from: before == null ? null : round1(before), to: state.kg == null ? null : round1(state.kg) } };
+}
+
+const byDate = (a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0);
+
+// Fold for one exercise. seeds: tmSet events ({ kg, at|date, id }); logs: that
+// exercise's logs. Returns { tm, estimate, source, updatedAt, trail }.
+export function trainingMaxFold(exercise, seeds, logs, ctx = {}) {
+  const items = [
+    ...seeds.map((e) => ({ ...e, kind: "seed", date: dateKeyOf(e.date ?? e.at) })),
+    ...logs.filter((l) => l.exercise === exercise).map((l) => ({ ...l, kind: "log", date: dateKeyOf(l.date) })),
+  ].sort(byDate);
+  let tm = null, estimate = false, source = null, updatedAt = null;
+  const trail = [];
+  for (const it of items) {
+    const r = updateTrainingMax(tm, it, ctx);
+    tm = r.tm;
+    if (r.change.reason === "seed") { estimate = !!it.estimate; source = it.source ?? "user"; updatedAt = it.date; }
+    else if (["test", "raise", "capped", "fall"].includes(r.change.reason)) { estimate = false; source = r.change.reason === "test" ? "test" : "training"; updatedAt = it.date; }
+    trail.push({ date: it.date, id: it.id, reason: r.change.reason, from: r.change.from, to: r.change.to });
+  }
+  return { tm: tm?.kg == null ? null : round1(tm.kg), estimate, source, updatedAt, trail };
+}
+
+// trainingMaxes(state, logs, at) -> { [exercise]: { kg, source, estimate, updatedAt, history } } (§f).
+// ctxFor(exercise) may supply { half, testsOnly, estimateMax } (prescribe knows the block model).
+export function trainingMaxes(state, logs = [], at = null, { data, ctxFor } = {}) {
+  const D = dataOf(data);
+  const cut = at ? dateKeyOf(at) : null;
+  const seedsBy = {};
+  for (const e of state?.events || []) {
+    if (e.type !== "tmSet" || !e.exercise) continue;
+    const d = dateKeyOf(e.date ?? e.at);
+    if (cut && d > cut) continue;
+    (seedsBy[e.exercise] ||= []).push({ ...e, id: e.id ?? `tmSet:${e.at}` });
+  }
+  const logsBy = {};
+  for (const l of logs) {
+    if (!l?.exercise || l.type === "customWod" || l.type === "run") continue;
+    if (cut && dateKeyOf(l.date) > cut) continue;
+    (logsBy[l.exercise] ||= []).push(l);
+  }
+  const out = {};
+  for (const ex of new Set([...Object.keys(seedsBy), ...Object.keys(logsBy)])) {
+    const lib = D.library.byId[ex];
+    const ctx = { half: bodyHalfOf(ex, { data }), estimateMax: lib?.estimateMax !== false, ...(ctxFor?.(ex) || {}) };
+    const r = trainingMaxFold(ex, seedsBy[ex] || [], logsBy[ex] || [], ctx);
+    if (r.tm == null) continue;
+    out[ex] = { kg: r.tm, source: r.source, estimate: r.estimate, updatedAt: r.updatedAt, history: r.trail };
+  }
+  return out;
+}
+
+// PRs derived from logs (§f): a log is a PR when its best e1RM (reps <= 10,
+// RIR known or 0 for tests) or its heaviest weight at a rep count beats every
+// earlier log of that exercise.
+export function personalRecords(logs = []) {
+  const best = {}, out = [];
+  const sorted = logs.filter((l) => l?.exercise && Array.isArray(l.setDetails) && !l.estimate).slice().sort(byDate);
+  for (const l of sorted) {
+    const b = (best[l.exercise] ||= { e1rm: 0, atReps: {} });
+    let e = 0; const reps = {};
+    for (const s of l.setDetails.filter(validSet)) {
+      const rir = setRir(s) ?? (l.isTest ? 0 : null);
+      if (rir != null && s.reps <= 10) e = Math.max(e, setValue(s, rir));
+      reps[s.reps] = Math.max(reps[s.reps] || 0, s.weight);
+    }
+    const kinds = [];
+    if (e > 0 && e > b.e1rm) { if (b.e1rm > 0) kinds.push({ kind: "e1rm", value: round1(e), prev: round1(b.e1rm) }); b.e1rm = e; }
+    for (const [r, w] of Object.entries(reps)) {
+      if (w > (b.atReps[r] || 0)) { if (b.atReps[r]) kinds.push({ kind: "repMax", reps: +r, value: w, prev: b.atReps[r] }); b.atReps[r] = w; }
+    }
+    if (kinds.length) out.push({ logId: l.id, date: l.date, exercise: l.exercise, records: kinds });
+  }
+  return out;
+}
