@@ -8,6 +8,7 @@ import { setCycleWeek, respaceSlots, testWeekClashes } from "../engine/cycle.js"
 import { fillPaces } from "../engine/paces.js";
 import { ACCENT, esc } from "./html.js";
 import { roleChip } from "./prescription.js";
+import { renderDayNotes, attachDayNotes } from "./day-notes.js";
 
 export function renderProgram(){
   const prog = activeProgram();
@@ -65,6 +66,7 @@ export function renderProgram(){
     }
     if(cfg.note && !sessions.some(x=>x.role==="test")) html += `<div class="xsmall muted" style="margin-top:6px;line-height:1.4">${esc(cfg.note)}</div>`;
     else if(rest) html += `<div class="small muted" style="font-style:italic;margin-top:6px">Rest</div>`;
+    html += renderDayNotes(day, "program", !rest);
     html += `</div>`;
   });
 
@@ -168,6 +170,7 @@ function renderWeekControl(prog){
 }
 
 export function attachProgramHandlers(){
+  attachDayNotes();
   document.querySelectorAll('[data-progpick]').forEach(c=>{
     c.onclick = () => switchProgram(c.dataset.progpick);
   });

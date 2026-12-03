@@ -13,6 +13,7 @@ import { CARDS, strengthCard, accessoryCard, runCard, skillCard, conditioningCar
 import { wodUi, wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
 import { wireNumFields, rawSetRows, showFormErrors, copyToClipboard } from "./components.js";
 import { readSets, parseDecimal } from "../engine/inputs.js";
+import { renderDayNotes, attachDayNotes } from "./day-notes.js";
 
 const sec = (key, title, subtitle, bodyHtml) => section(key, title, subtitle, bodyHtml, STATE.open[key]);
 
@@ -80,6 +81,9 @@ export function renderToday(){
     const note = cfg.note || (cfg.kind === "light" ? "Short session - room for a CrossFit workout after. Log it in the WOD section below." : "");
     if(note) html += `<div class="xsmall muted" style="margin:-6px 0 12px;line-height:1.45">${esc(note)}</div>`;
   }
+
+  // Warm-up and rehab notes for this weekday, above the work.
+  html += renderDayNotes(day, "today", !!hasWork);
 
   const loggedIds = new Set(STATE.logs.filter(l=>isThisTrainingWeek(l.date, now())).map(l=>l.exerciseId));
 
@@ -171,8 +175,9 @@ export function attachTodayHandlers(){
   if(cw) cw.onclick = () => { STATE.tab = "program"; render(); };
 
   document.querySelectorAll('[data-day]').forEach(b=>{
-    b.onclick = () => { STATE.selectedDay = b.dataset.day; renderMain(); };
+    b.onclick = () => { STATE.selectedDay = b.dataset.day; STATE.notesEditing = null; renderMain(); };
   });
+  attachDayNotes();
   document.querySelectorAll('[data-section]').forEach(h=>{
     h.onclick = () => { const k=h.dataset.section; STATE.open[k]=!STATE.open[k]; renderMain(); };
   });
