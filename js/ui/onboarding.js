@@ -28,7 +28,6 @@ export const DAY3 = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 const LETTER = ["M", "T", "W", "T", "F", "S", "S"];
 export const LEVELS = ["beginner", "intermediate", "advanced", "elite"];
 export const HISTORY = ["lt1", "1to3", "3plus", "compete"];
-const HISTORY_LEVEL = { lt1: "beginner", "1to3": "intermediate", "3plus": "advanced", compete: "elite" };
 export const levelName = l => ts(`level.${l}`);
 const DRAFT_KEY = "ironlog-setup-draft";
 const RUN_GOALS = [5000, 10000, 21097.5];
@@ -86,19 +85,13 @@ export function bodyweightOf(d){
   return p.valid && !p.empty && p.value >= 30 && p.value <= 250 ? p.value : null;
 }
 
-// The level suggestion (ux §2 step 3): from maxes when there are any, else
-// from training history, with the reason in plain words.
+// The level suggestion (ux §2 step 3) from the engine: maxes when there are
+// any, training history alone otherwise, with the reason in plain words.
 export function levelSuggestion(d, knownMaxes = {}){
-  const bw = bodyweightOf(d);
-  const hist = d.history ? ts(`onb.history.${d.history}`) : null;
   const m = {};
   for(const [k, v] of Object.entries(knownMaxes)) if(v > 0) m[k] = v;
-  if(Object.keys(m).length && bw){
-    const r = G.suggestLevel({ bodyweightKg: bw, sex: sexOf(d) }, m);
-    return { level: r.level, reason: [r.reason, hist ? ts("onb.level.historyOnly", { history: hist }) : ""].filter(Boolean).join(" ") };
-  }
-  if(d.history) return { level: HISTORY_LEVEL[d.history], reason: [ts("onb.level.history", { history: hist }), bw ? ts("onb.level.bw", { kg: bw }) : ""].filter(Boolean).join(" ") };
-  return { level: "intermediate", reason: ts("onb.level.none") };
+  const r = G.suggestLevel({ bodyweightKg: bodyweightOf(d), sex: sexOf(d), trainingHistory: d.history || null }, m);
+  return { level: r.level, reason: r.reason };
 }
 
 // Day-count options for the program and level (engine).

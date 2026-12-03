@@ -6,7 +6,7 @@ import { weekIdAt, addWeeks, dateKeyOf, isDateKey, weeksBetween } from "./dates.
 import { defaultLayout, layoutKey, layoutDays, weekLayoutKey } from "./scheduler.js";
 import { settingsAt, dayLayoutFor, positionAt } from "./position.js";
 import { prescribeKg } from "./loadtable.js";
-import { TIERS, minTier, median, clamp, clone, WEEKDAY_NAMES } from "./util.js";
+import { TIERS, tierIndex, minTier, median, clamp, clone, WEEKDAY_NAMES } from "./util.js";
 
 export const DEFAULT_PROGRAM = "crossfit";
 export const OFFER_STANDARD_TEMPLATES = "standardTemplates";
@@ -35,25 +35,54 @@ export function newProgramState(programKey, { now, tms = {} } = {}) {
   swaps: [], layoutOverrides: {} };
 }
 
-// §d.11 suggestLevel(profile, maxes) -> { level, reason, estimated: true } (decision 3).
+// Training history (ux §2 step 2): the level it suggests on its own, and the
+// highest level maxes may suggest with it (ux is silent on combining the two,
+// so history caps: under a year of training is never suggested above
+// intermediate, 1-3 years never above advanced).
+export const HISTORY_LEVEL = { lt1: "beginner", "1to3": "intermediate", "3plus": "advanced", compete: "elite" };
+export const HISTORY_CAP = { lt1: "intermediate", "1to3": "advanced", "3plus": "elite", compete: "elite" };
+const HISTORY_TEXT = { lt1: "You've trained for less than a year.", "1to3": "You've trained for 1-3 years.", "3plus": "You've trained for 3+ years.", compete: "You compete." };
+const HISTORY_WORDS = { lt1: "you've trained for less than a year", "1to3": "you've trained for 1-3 years", "3plus": "you've trained for 3+ years", compete: "you compete" };
+const LIFT_WORD = { squat: "squat", bench: "bench", deadlift: "deadlift" };
+const ratioText = (r) => String(Math.round(r * 100) / 100);
+
+// §d.11 suggestLevel(profile, maxes) -> { level, reason, estimated: true, basis } (decision 3).
+// profile: { bodyweightKg, sex, trainingHistory }. Maxes (bodyweight
+// multiples vs loads.tierSuggestion) decide when there are any and the sex
+// is known; history caps them. Without maxes, or with no sex given (ux:
+// "Prefer not to say" uses history alone), history decides. The reason
+// always names the level suggested.
 export function suggestLevel(profile, maxes = {}, { data } = {}) {
   const L = dataOf(data).loads.tierSuggestion;
   const bw = profile?.bodyweightKg;
-  const sex = profile?.sex === "female" ? "female" : "male";
-  const th = L[sex];
+  const hist = HISTORY_LEVEL[profile?.trainingHistory] ? profile.trainingHistory : null;
+  const sex = profile?.sex === "female" || profile?.sex === "male" ? profile.sex : null;
   const lifts = {
     squat: maxes["back-squat"] ?? (maxes["front-squat"] ? maxes["front-squat"] / 0.85 : null),
     bench: maxes["bench-press"] ?? null,
     deadlift: maxes.deadlift ?? null,
   };
   const given = Object.entries(lifts).filter(([, v]) => v > 0);
-  if (!given.length) return { level: "beginner", reason: "No maxes yet, so we start at beginner.", estimated: true };
-  if (!(bw > 0)) return { level: "beginner", reason: "Add your bodyweight to get a level suggestion from your maxes.", estimated: true, needsBodyweight: true };
+  const fromHistory = (extra = {}) => ({ level: HISTORY_LEVEL[hist], basis: "history", estimated: true,
+    reason: [HISTORY_TEXT[hist], bw > 0 ? `Your bodyweight is ${bw} kg.` : ""].filter(Boolean).join(" "), ...extra });
+  if (!given.length) return hist ? fromHistory() : { level: "beginner", basis: "none", reason: "No maxes or training history yet, so we start at beginner.", estimated: true };
+  if (!(bw > 0)) return hist ? fromHistory({ needsBodyweight: true }) : { level: "beginner", basis: "none", reason: "Add your bodyweight to get a level suggestion from your maxes.", estimated: true, needsBodyweight: true };
+  if (!sex && hist) return fromHistory();
+  const th = L[sex || "male"];
   const per = given.map(([k, v]) => { const r = v / bw; return { k, r, level: th[k].filter((t) => r >= t).length }; });
-  const lv = Math.floor(median(per.map((x) => x.level)));
-  const top = per.slice().sort((a, b) => b.r - a.r)[0];
-  const name = { squat: "squat", bench: "bench", deadlift: "deadlift" }[top.k];
-  return { level: TIERS[lv], reason: `Your ${name} is ${Math.round(top.r * 100) / 100} x bodyweight, typical for ${TIERS[top.level]}.`, estimated: true, perLift: per.map(({ k, r, level }) => ({ lift: k, ratio: Math.round(r * 100) / 100, level: TIERS[level] })) };
+  const fromMaxes = TIERS[Math.floor(median(per.map((x) => x.level)))];
+  // "Your squat and bench are 1.5 and 1.1 x bodyweight"
+  const and = (xs) => (xs.length > 1 ? `${xs.slice(0, -1).join(", ")} and ${xs[xs.length - 1]}` : xs[0]);
+  const lifted = `Your ${and(per.map((x) => LIFT_WORD[x.k]))} ${per.length > 1 ? "are" : "is"} ${and(per.map((x) => ratioText(x.r)))} x bodyweight`;
+  const typical = per.every((x) => TIERS[x.level] === fromMaxes) ? `typical for ${fromMaxes}` : `together, typical for ${fromMaxes}`;
+  const cap = hist ? HISTORY_CAP[hist] : "elite";
+  const level = tierIndex(fromMaxes) > tierIndex(cap) ? cap : fromMaxes;
+  const capped = level !== fromMaxes;
+  const reason = capped
+    ? `${lifted}: ${typical}. But ${HISTORY_WORDS[hist]}, so we suggest ${level} for now.`
+    : `${lifted}: ${typical}.${hist ? ` ${HISTORY_TEXT[hist]}` : ""}`;
+  return { level, basis: "maxes", reason, estimated: true, ...(capped ? { capped: true, fromMaxes } : {}),
+    perLift: per.map(({ k, r, level: l }) => ({ lift: k, ratio: Math.round(r * 100) / 100, level: TIERS[l] })) };
 }
 
 // Starting max without a max (§d.11, decision 3): bodyweight x guess, flagged estimated.

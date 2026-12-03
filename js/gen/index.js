@@ -14,6 +14,6 @@ export { trainingMaxes, updateTrainingMax, trainingMaxFold, personalRecords } fr
 export { resolveSwap, resolveSwapEstimate, swapCandidates, blockEndReview, activeSwaps, findSwap, swapKey, hasEquipment, upgradeSwapKeys, upgradeProgramStateSwaps } from "./swaps.js";
 export { prescribeLift, prescribeAccessory, prescribeConditioning, prescribeRun, prescribeSkill, nextLoad, liftText } from "./prescribe.js";
 export { sessionsForDate, stillToDo, planText, unitOptions, testWeekPlan, tmCtxFor, WEEK_LABEL } from "./sessions.js";
-export { defaultProfile, defaultProgramSettings, newProgramState, suggestLevel, startingMax, estimateEvent, templateOffer, dismissOffer,
+export { defaultProfile, defaultProgramSettings, newProgramState, suggestLevel, HISTORY_LEVEL, HISTORY_CAP, startingMax, estimateEvent, templateOffer, dismissOffer,
   acceptTemplateOffer, previewPlanChange, applyPlanChange, saveLayout, resetLayout, dayNoteFor, pauseProgram, resumeProgram, RESUME_WITHIN_WEEKS, effectiveWeekFor } from "./profile.js";
 export { migrate, isMigrated, ARCHIVE_KEY } from "./migrate.js";
