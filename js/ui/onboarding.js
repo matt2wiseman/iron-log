@@ -117,7 +117,7 @@ export function layoutPreview(d){
     const key = programKeyOf(d);
     const r = G.defaultLayout(key, d.level, d.days, d.weekdays);
     const prog = PROGRAMS()[key];
-    const text = r.layout.map((xs, i) => xs.length ? `${DAY3[i]} ${xs.map(k => (prog.sessions[k] && prog.sessions[k].label) || k).join(" + ")}` : null).filter(Boolean).join(" · ");
+    const text = r.layout.map((xs, i) => xs.length ? `${DAY3[i]} ${xs.map(k => G.sessionLabel(prog.sessions[k], d.level) || k).join(" + ")}` : null).filter(Boolean).join(" · ");
     return { text, blocked: r.blocked, warned: r.warned };
   }catch{ return null; }
 }

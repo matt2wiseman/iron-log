@@ -14,6 +14,14 @@ export const inTier = (part, tier) => {
   return true;
 };
 export const partsForTier = (session, tier) => session.parts.filter((p) => inTier(p, tier));
+// A session's label from the parts this tier has (audit C5): `labelParts`
+// [{ text, part? }] keeps a segment only when its part is in the tier.
+export function sessionLabel(session, tier) {
+  if (!session) return "";
+  if (!Array.isArray(session.labelParts) || !tier) return session.label || "";
+  const ids = new Set(partsForTier(session, tier).map((p) => p.id));
+  return session.labelParts.filter((s) => !s.part || ids.has(s.part)).map((s) => s.text).join(session.labelJoin ?? " / ") || session.label || "";
+}
 export function sessionAvailable(session, tier) {
   if (!session) return false;
   if (session.tiers && !session.tiers.includes(tier)) return false;

@@ -280,7 +280,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
     if (!parts.length) return;
     // boutVisit: the template's visit (1 = AM / first, 2 = PM), from the entry's origin "day:visit".
     const boutVisit = Number(/^\d+:(\d+)$/.exec(String(x.origin || ""))?.[1]) || 1;
-    out.sessions.push({ sessionKey: x.session, entryKey: x.key, visit: visitIdx + 1, boutVisit, label: session.label || x.session, kind: session.kind || null,
+    out.sessions.push({ sessionKey: x.session, entryKey: x.key, visit: visitIdx + 1, boutVisit, label: A.sessionLabel(session, tier) || x.session, kind: session.kind || null,
       testSession, tags: [...(x.tags || [])], ...(x.movedFrom != null ? { movedFrom: x.movedFrom } : {}), parts });
   });
   out.rest = out.sessions.length === 0;

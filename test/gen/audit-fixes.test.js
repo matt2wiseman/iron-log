@@ -580,3 +580,30 @@ test("M6: CrossFit 3/4-day weeks have Olympic work; Hyrox intermediate 3 days ha
   const lifts = new Set(weekParts(cfg, [], 0).filter((p) => p.kind === "lift" && D.library.byId[p.exercise]?.equipment?.includes("barbell")).map((p) => p.lift));
   assert.ok(lifts.has("squat") && lifts.has("hinge"), `hyrox intermediate 3 days: ${[...lifts]}`);
 });
+
+test("C1, C2, C4, C5: EMOM calories, rep ranges, easy-set wording, labels from the parts there", () => {
+  const texts = [];
+  for (const [program, tier, days] of [["crossfit", "intermediate", 4], ["crossfitClass", "intermediate", 4], ["powerlifting", "advanced", 4], ["powerlifting", "intermediate", 5], ["powerlifting", "advanced", 6], ["hybrid", "intermediate", 4]]) {
+    const cfg = setup(program, tier, { days, L: 6 });
+    for (let w = 0; w < 6; w++) for (const dt of daysOf(w)) {
+      const day = G.sessionsForDate(cfg.state, cfg.profile, null, [], dt);
+      for (const s of day.sessions) {
+        const lifts = s.parts.filter((p) => p.kind === "lift");
+        // C5: a label naming a lift's variation or light day has that part.
+        if (/light Squat/.test(s.label)) assert.ok(lifts.some((p) => p.lift === "squat" && p.role === "light"), `${program} ${tier}: "${s.label}" has a light squat`);
+        if (/Hinge variation/.test(s.label)) assert.ok(lifts.some((p) => p.lift === "deadlift" || p.lift === "hinge"), `${program} ${tier}: "${s.label}" has a hinge`);
+        if (/Bench light/.test(s.label)) assert.ok(lifts.some((p) => p.lift === "bench" && p.role === "light"), `${program} ${tier}: "${s.label}" has a light bench`);
+        assert.ok(!/benchmark/.test(s.label) || s.parts.some((p) => p.kind === "conditioning"), `${program}: "${s.label}" has a benchmark part`);
+        for (const p of s.parts) texts.push(`${p.name}: ${p.prescription.text || ""}`);
+      }
+    }
+  }
+  for (const t of texts) {
+    assert.ok(!/\b\d+ \d+ cal\b/.test(t), `C1: ${t}`);
+    for (const [, a, b] of t.matchAll(/\b\d+ x (\d+)-(\d+)\b/g)) assert.ok(+a <= +b, `C2: ${t}`);
+    for (const [, r] of t.matchAll(/RIR (\d+(?:\.\d+)?)/g)) assert.ok(+r < 6, `C4: ${t}`);
+  }
+  assert.ok(texts.some((t) => /easy, technique sets/.test(t)), "C4: light sets say easy, technique sets");
+  assert.equal(G.sessionLabel(D.programs.powerlifting.sessions.pl4d, "advanced"), "Bench variation");
+  assert.equal(G.sessionLabel(D.programs.powerlifting.sessions.pl4d, "elite"), "Bench variation / light Squat");
+});

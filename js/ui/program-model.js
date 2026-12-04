@@ -76,7 +76,7 @@ export function weekView(programKey, { tier, templateSet, layout, weekType = "W"
   return tagged.map(d => {
     const tags = [...new Set(d.flatMap(x => [...x.tags]))];
     const chips = G.dayFatigueChips(tags, { data });
-    return { title: d.map(x => p.sessions[x.session]?.label || x.key).join(" + "), chips: chipLabels(chips, rules), tags };
+    return { title: d.map(x => G.sessionLabel(p.sessions[x.session], tier) || x.key).join(" + "), chips: chipLabels(chips, rules), tags };
   });
 }
 

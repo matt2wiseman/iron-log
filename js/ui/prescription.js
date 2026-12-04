@@ -39,6 +39,7 @@ export function rirLine(rx){
   let words;
   if(r <= 0.5) words = "0-1 reps left in the tank";
   else if(r === 1) words = "about 1 rep left in the tank";
+  else if(r >= 6) words = "easy, technique sets - stop well before it gets hard";   // audit C4
   else if(r >= 5) words = `${r}+ reps left in the tank - should feel easy`;
   else words = `about ${r} reps left in the tank`;
   const near = (rx.role === "heavy" || rx.role === "volume") && r <= 1.5 && rx.kg;
@@ -47,7 +48,7 @@ export function rirLine(rx){
 }
 
 const kgText = kg => `${Math.round(kg * 10) / 10}`;
-const repsText = r => Array.isArray(r) ? `${r[0]}-${r[1]}` : r;
+const repsText = r => Array.isArray(r) ? `${Math.min(...r)}-${Math.max(...r)}` : r;   // low-high (audit C2)
 
 // Beginner linear progression (ux §6.4): the engine gives the numbers
 // (rx.model "lp": kg, outcome, lpStage); the words are the UI's.

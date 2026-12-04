@@ -6,7 +6,7 @@ export { loadPct, e1rm, roundDown, prescribeKg, incrementFor } from "./loadtable
 export { weekIdAt, planDateKey, dateKeyOf, addDays, addWeeks, weeksBetween, weekdayOf, mondayOf, localDateKey } from "./dates.js";
 export { weekLayout, distributeWeeks, selectPhases, allocatePhases, buildWeekPlan } from "./phases.js";
 export { planBlock, blockShape, describeLayout, WEEK_KIND } from "./planner.js";
-export { sessionTags, templateFor as templateForProgram, templateLayout, planTestWeek, evaluateWeek } from "./adjacency.js";
+export { sessionTags, templateFor as templateForProgram, templateLayout, planTestWeek, evaluateWeek, sessionLabel } from "./adjacency.js";
 export { defaultLayout, arrange, suggestWeekdays, evaluateLayout, checkLayout, validateMove, swapDays, dayFatigueChips, validDayCounts, layoutKey, weekLayoutKey } from "./scheduler.js";
 export { positionAt, settingsAt, dayLayoutFor } from "./position.js";
 export { paces, vdotFrom, raceTime, latestTimeTrial, fillPaceTokens } from "./paces.js";

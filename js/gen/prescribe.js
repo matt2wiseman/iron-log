@@ -12,7 +12,8 @@ import { r05, clamp } from "./util.js";
 
 export const FIND_RIR = 3;
 const pick = (v, k) => (Array.isArray(v) ? v[Math.min(k, v.length - 1)] : v);
-const repsText = (r) => (Array.isArray(r) ? `${r[0]}-${r[r.length - 1]}` : String(r));
+// A rep range prints low-high (audit C2).
+const repsText = (r) => (Array.isArray(r) ? `${Math.min(...r)}-${Math.max(...r)}` : String(r));
 const repsLo = (r) => (Array.isArray(r) ? r[0] : typeof r === "string" ? parseInt(r, 10) || 8 : r);
 const repsHi = (r) => (Array.isArray(r) ? r[r.length - 1] : repsLo(r));
 // 1 decimal, or 2 for quarter-kilo plate steps (101.25 kg).
@@ -36,6 +37,10 @@ export const weekCtx = (pos) => {
   return { nW, j: Math.max(0, builds - 1), p: nW === 1 ? 1 : Math.max(0, builds - 1) / (nW - 1) };
 };
 
+// A falling rep array in a phase ([6, 5]) is a ramp across its weeks, not a
+// range (audit C2); a rising one ([6, 8]) stays a double-progression range.
+const repsAt = (r, k, n) => (Array.isArray(r) && r[0] > r[r.length - 1] ? r[n === 1 ? 0 : Math.round((k * (r.length - 1)) / (n - 1))] : r);
+
 // Heavy row for build week j (rirLoad / percent / addedLoad phases).
 function phaseRow(block, alloc, j, nW) {
   const { index: pi, k, n } = phaseAt(alloc, j);
@@ -47,7 +52,7 @@ function phaseRow(block, alloc, j, nW) {
   else if (block.rir) rir = r05(block.rir.start - (block.rir.start - block.rir.end) * (nW === 1 ? 1 : j / (nW - 1)) ** 1.5);
   const pct = ph.pctStart != null ? ph.pctStart + ((ph.pctEnd ?? ph.pctStart) - ph.pctStart) * (n === 1 ? 1 : k / (n - 1)) : null;
   const phRir = ph.rir == null ? null : typeof ph.rir === "number" ? ph.rir : ramp(ph.rir);
-  return { ph, pi, k, n, rir, phRir, pct, sets: pick(ph.sets ?? ph.backoff?.sets ?? 3, k), reps: ph.topSet?.reps ?? ph.reps };
+  return { ph, pi, k, n, rir, phRir, pct, sets: pick(ph.sets ?? ph.backoff?.sets ?? 3, k), reps: ph.topSet?.reps ?? repsAt(ph.reps, k, n) };
 }
 
 // One lift part. ctx = { program, tier, pos, role, tested, tm, bodyweightKg, ex, weekType, logs, templateSet, liftKey }.
@@ -365,6 +370,7 @@ export function doubleProgression(part, ex, logs = [], { tm = null, weekType = "
   return { sets: Math.max(1, Math.round(sets * factor)), reps: part.reps, rir: weekType === "D" ? Math.max(2, wt.accessoryMinRir ?? 3) : 2, kg, find, outcome, style: style || null };
 }
 
+export const EASY_RIR = 6;
 export function liftText(rx) {
   if (rx.isTest) {
     if (rx.testProtocol === "repMax") return `${rx.reps}RM test${rx.kg ? ` - aim for ${kgText(rx.kg)}` : ""}`;
@@ -374,9 +380,11 @@ export function liftText(rx) {
     return `Work up to a single at RPE 8.5-9${rx.kg ? ` - about ${kgText(rx.kg)} (go heavier if it moves fast)` : ""}, then 2 x 3 at RIR 3`;
   }
   if (rx.retest) return `Retest: 1 set of as many good reps as possible${rx.kg != null ? ` @ ${kgText(rx.kg)}` : ""}`;
-  const rirT = rx.rir != null ? ` (RIR ${rx.rir})` : "";
+  // RIR 6+ (light and deload sets) reads as a typo as a number (audit C4).
+  const rirOf = (r) => (r == null ? "" : r >= EASY_RIR ? " (easy, technique sets)" : ` (RIR ${r})`);
+  const rirT = rirOf(rx.rir);
   const load = (kg) => (kg == null ? "" : rx.loadMode === "addedLoad" ? (kg > 0 ? ` @ +${kgText(kg)}` : " @ bodyweight") : ` @ ${kgText(kg)}`);
-  if (rx.top && rx.backoff) return `1 x ${rx.top.reps}${load(rx.top.kg)}${rirT}, then ${rx.backoff.sets} x ${rx.backoff.reps}${load(rx.backoff.kg)}${rx.backoff.rir != null ? ` (RIR ${rx.backoff.rir})` : ""}`;
+  if (rx.top && rx.backoff) return `1 x ${rx.top.reps}${load(rx.top.kg)}${rirT}, then ${rx.backoff.sets} x ${rx.backoff.reps}${load(rx.backoff.kg)}${rirOf(rx.backoff.rir)}`;
   const unit = rx.repUnit === "s" ? " sec" : rx.repUnit === "m" ? "m" : "";
   const base = `${rx.sets} x ${repsText(rx.reps)}${unit}${rx.perSide ? " each side" : ""}`;
   if (rx.find) return `${base} - find your weight: stop with ${rx.kind === "lift" ? FIND_RIR : rx.rir ?? FIND_RIR} reps in reserve`;

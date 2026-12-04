@@ -1426,6 +1426,19 @@ export default {
       15
      ]
     }
+   ],
+   "labelParts": [
+    {
+     "text": "Bench heavy"
+    },
+    {
+     "text": "Squat medium",
+     "part": "lift2"
+    },
+    {
+     "text": "Squat variation",
+     "part": "lift3"
+    }
    ]
   },
   "pl4a": {
@@ -1638,6 +1651,15 @@ export default {
       15
      ]
     }
+   ],
+   "labelParts": [
+    {
+     "text": "Bench variation"
+    },
+    {
+     "text": "light Squat",
+     "part": "lift2"
+    }
    ]
   },
   "pl5a": {
@@ -1839,6 +1861,22 @@ export default {
       12
      ]
     }
+   ],
+   "labelParts": [
+    {
+     "text": "Squat medium",
+     "part": "lift1"
+    },
+    {
+     "text": "Squat variation",
+     "part": "lift2"
+    },
+    {
+     "text": "Bench medium"
+    },
+    {
+     "text": "Press"
+    }
    ]
   },
   "pl5e": {
@@ -1892,6 +1930,15 @@ export default {
       12,
       20
      ]
+    }
+   ],
+   "labelParts": [
+    {
+     "text": "Bench variation"
+    },
+    {
+     "text": "Hinge variation",
+     "part": "lift2"
     }
    ]
   },
@@ -2142,6 +2189,15 @@ export default {
       10,
       15
      ]
+    }
+   ],
+   "labelParts": [
+    {
+     "text": "Hinge variation"
+    },
+    {
+     "text": "Bench light",
+     "part": "lift2"
     }
    ]
   },

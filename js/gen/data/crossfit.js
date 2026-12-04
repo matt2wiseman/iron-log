@@ -2079,19 +2079,19 @@ export default {
     "gymnasticsVolume",
     "glycolytic"
    ],
-   "text": "EMOM {dur} min: odd - {nA} {mvA}; even - {nB} {mvB}",
+   "text": "EMOM {dur} min: odd - {nA} {mvA}; even - {evenB}",
    "rotation": [
     {
      "mvA": "{mv:pull.vertical}",
-     "mvB": "{mv:gym.hspu}"
+     "evenB": "{nB} {mv:gym.hspu}"
     },
     {
      "mvA": "{mv:gym.toesToBar}",
-     "mvB": "Burpee"
+     "evenB": "{nB} Burpee"
     },
     {
      "mvA": "{mv:gym.muscleUp.bar}",
-     "mvB": "{cal} cal Bike"
+     "evenB": "{cal} cal Bike"
     }
    ],
    "tiers": {
@@ -2997,7 +2997,7 @@ export default {
    ]
   },
   "cfTestLower": {
-   "label": "Test: lower lifts + lower benchmark",
+   "label": "Test: lower lifts",
    "kind": "test",
    "parts": [
     {
