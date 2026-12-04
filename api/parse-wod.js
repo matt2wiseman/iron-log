@@ -55,6 +55,28 @@ export function originAllowed(headers = {}, env = process.env) {
   return !!(preview && pattern && pattern.test(preview));
 }
 
+// A best-effort abuse limit (REVIEW: "no rate limit"): reads per client IP
+// per window, counted in this warm instance's memory. Instances don't share
+// it, so it slows a script down rather than capping spend; a Vercel firewall
+// rate-limit rule on /api/parse-wod is the durable limit.
+export const RATE_LIMIT = { max: 20, windowMs: 10 * 60_000 };
+const hits = new Map();
+export function clientIp(headers = {}) {
+  const fwd = headers["x-vercel-forwarded-for"] || headers["x-forwarded-for"] || headers["x-real-ip"] || "";
+  return String(fwd).split(",")[0].trim() || null;
+}
+export function rateLimited(ip, now = Date.now(), store = hits) {
+  if (!ip) return false;
+  const rec = store.get(ip);
+  if (!rec || now - rec.start >= RATE_LIMIT.windowMs) {
+    if (store.size >= 10_000) for (const [k, v] of store) if (now - v.start >= RATE_LIMIT.windowMs) store.delete(k);
+    store.set(ip, { start: now, n: 1 });
+    return false;
+  }
+  rec.n += 1;
+  return rec.n > RATE_LIMIT.max;
+}
+
 // The shape the model must reply with. Every field is required and "" means
 // "not given", which keeps the schema free of nullable unions; cleanParsed
 // turns "" back into null (or drops an empty load).
@@ -157,6 +179,10 @@ export default async function handler(req, res) {
   const { rawText } = req.body || {};
   if (typeof rawText === "string" && rawText.length > MAX_RAW_CHARS) {
     return res.status(413).json({ error: `That's too long to read - ${MAX_RAW_CHARS} characters at most.` });
+  }
+
+  if (rateLimited(clientIp(req.headers || {}))) {
+    return res.status(429).json({ error: "That's a lot of workouts in a short time. Try again in a few minutes." });
   }
 
   const apiKey = process.env.ANTHROPIC_API_KEY;

@@ -4,7 +4,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { parseWod } from "../js/api.js";
-import handler, { originAllowed, cleanParsed, buildRequest, MAX_RAW_CHARS, MAX_TOKENS, MODEL, API_URL, API_VERSION, WOD_SCHEMA, SYSTEM_PROMPT, UPSTREAM_TIMEOUT_MS } from "../api/parse-wod.js";
+import handler, { originAllowed, cleanParsed, rateLimited, clientIp, RATE_LIMIT, buildRequest, MAX_RAW_CHARS, MAX_TOKENS, MODEL, API_URL, API_VERSION, WOD_SCHEMA, SYSTEM_PROMPT, UPSTREAM_TIMEOUT_MS } from "../api/parse-wod.js";
 
 function mockRes(){
   const r = { statusCode: 0, body: undefined };
@@ -220,4 +220,23 @@ test("model output is checked and coerced", async () => {
   assert.equal((await call(post({ rawText: "x" }), replyWith(message([])))).res.statusCode, 422, "no text block");
   assert.equal((await call(post({ rawText: "x" }), replyWith({}))).res.statusCode, 422, "not a message at all");
   assert.equal(cleanParsed({ movements: [{ name: "Row" }] }).title, "Custom WOD");
+});
+
+test("a best-effort per-IP limit answers 429 before calling the model (REVIEW: no rate limit)", async () => {
+  const store = new Map(), t0 = 1_000_000;
+  for (let i = 0; i < RATE_LIMIT.max; i++) assert.equal(rateLimited("1.2.3.4", t0 + i, store), false);
+  assert.equal(rateLimited("1.2.3.4", t0 + 100, store), true);
+  assert.equal(rateLimited("5.6.7.8", t0 + 100, store), false, "other clients are not affected");
+  assert.equal(rateLimited("1.2.3.4", t0 + RATE_LIMIT.windowMs, store), false, "a new window starts over");
+  assert.equal(rateLimited(null, t0, store), false);
+  assert.equal(clientIp({ "x-forwarded-for": "9.9.9.9, 10.0.0.1" }), "9.9.9.9");
+  // Through the handler: the 21st read from one IP is refused without an upstream call.
+  const headers = { ...SITE, "x-forwarded-for": "203.0.113.7" };
+  let upstream = 0;
+  const fetchImpl = async () => { upstream++; return { ok: true, status: 200, json: async () => message([{ type: "text", text: JSON.stringify(ROW) }]) }; };
+  for (let i = 0; i < RATE_LIMIT.max; i++) assert.equal((await call(post({ rawText: "row 500m" }, headers), fetchImpl)).res.statusCode, 200);
+  const { res } = await call(post({ rawText: "row 500m" }, headers), fetchImpl);
+  assert.equal(res.statusCode, 429);
+  assert.match(res.body.error, /Try again in a few minutes/);
+  assert.equal(upstream, RATE_LIMIT.max);
 });
