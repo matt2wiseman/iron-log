@@ -112,6 +112,11 @@ export function prescribeLift(part, ctx) {
   const lf = row.ph.loadFactor ?? 1;
   let sets = row.sets, reps = row.reps, rir = row.rir, pct = row.pct, top = null, backoff = null;
   const percent = model === "percent" || (pct != null && rir == null && lm !== "addedLoad");
+  // Audit M4: hybrid emphasis (sets x emphasisScale[emphasis], min 2; the
+  // default is balanced) and a lift's setsDelta (deadlift one set fewer).
+  const es = block.emphasisScale?.[ctx.emphasis || "balanced"] ?? 1;
+  const lo = block.liftOverrides?.[part.lift] || {};
+  const adj = (n, min = 2) => (typeof n !== "number" ? n : Math.max(min, Math.round(n * es) + (lo.setsDelta ?? 0)));
 
   if (role === "volume") {
     const v = { sets: 3, reps: [10, 8], rirStart: 3, rirEnd: 1, ...(block.volume || {}) };
@@ -119,34 +124,36 @@ export function prescribeLift(part, ctx) {
     sets = pick(v.sets, 0); reps = Array.isArray(v.reps) ? Math.round(v.reps[0] + (v.reps[v.reps.length - 1] - v.reps[0]) * t) : v.reps;
     rir = r05(v.rirStart + (v.rirEnd - v.rirStart) * t); pct = null;
     if (Array.isArray(v.sets)) sets = Math.round(v.sets[0] + (v.sets[v.sets.length - 1] - v.sets[0]) * t);
+    sets = adj(sets);
     return dropWeek(finish({ sets, reps, rir, kg: kgFor(loadPct(reps, rir) * (v.loadFactor ?? 1)), style: v.style || null }), ctx, { kgFor, lf: v.loadFactor ?? 1, block, part });
   }
   const aux = { kgFor, lf, block, part };
   if (row.ph.topSet && role === "heavy") {
     const topKg = kgFor(loadPct(row.ph.topSet.reps, rir) * lf);
-    const delta = block.liftOverrides?.[part.lift]?.backoffSetsDelta ?? 0;
+    const delta = lo.backoffSetsDelta ?? lo.setsDelta ?? 0;
+    const bs = (n) => Math.max(1, Math.round(n * es) + delta);
     top = { sets: 1, reps: row.ph.topSet.reps, rir, kg: topKg };
     if (row.ph.backoff) {
-      const bSets = Math.max(1, pick(row.ph.backoff.sets ?? 3, row.k) + delta);
+      const bSets = bs(pick(row.ph.backoff.sets ?? 3, row.k));
       const bKg = topKg != null ? prescribeKg(topKg * (1 - (row.ph.backoff.drop ?? 0.1)), ex) : null;
       backoff = { sets: bSets, reps: row.ph.backoff.reps ?? row.ph.topSet.reps, kg: bKg, drop: row.ph.backoff.drop ?? 0.1 };
     } else {
       // Top set then straight work sets at the phase's own RIR (audit P5:
       // "single at RPE 8, then 4 x 2 at RIR 2.5 -> 1.5").
       const bReps = repsLo(row.ph.reps ?? row.ph.topSet.reps), bRir = row.phRir ?? clamp(rir + 1, 1, 4);
-      backoff = { sets: Math.max(1, pick(row.ph.sets ?? 3, row.k) + delta), reps: bReps, rir: bRir, kg: kgFor(loadPct(bReps, bRir) * lf) };
+      backoff = { sets: bs(pick(row.ph.sets ?? 3, row.k)), reps: bReps, rir: bRir, kg: kgFor(loadPct(bReps, bRir) * lf) };
       if (backoff.kg != null && topKg != null) backoff.kg = Math.min(backoff.kg, topKg);
     }
     return dropWeek(finish({ sets: 1 + backoff.sets, reps: row.ph.topSet.reps, rir, kg: topKg, top, backoff, style: style(row.ph.style) }), ctx, aux);
   }
   if (role === "medium") {
-    sets = Math.max(2, sets - 1);
+    sets = adj(Math.max(2, sets - 1));
     reps = row.ph.backoff?.reps ?? (row.ph.topSet ? row.ph.reps ?? reps : reps);
     if (percent) pct = pct * 0.9; else rir = clamp((row.phRir ?? rir ?? 2) + 2, 3, 4);
   } else if (role === "light") {
     sets = 3; reps = Math.min(repsLo(reps), 3);
     if (percent) pct = pct * 0.8; else rir = clamp((rir ?? 2) + 4, 5, 7);
-  }
+  } else sets = adj(sets);
   let kg;
   if (percent) kg = kgFor((pct ?? 0.7) * lf);
   else {
@@ -540,6 +547,7 @@ export function prescribeRun(part, ctx) {
   const wu = rp.common?.warmupMin ?? 10, cd = rp.common?.cooldownMin ?? 10;
   const ladder = (lad) => (lad || [[0, 3]]).filter(([t]) => t <= p + 1e-9).pop()?.[1] ?? 3;
   const base = { kind: "run", run: kind, exercise: "run", isTest: false };
+  const trim = weekType === "W" ? qualityTrim(kind, ctx) : null;
   if (weekType === "X" && kind !== "timeTrial" && !ctx.tested) {
     const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * vf * (program.weekTypes?.X?.easyFactor ?? 0.7));
     return { ...base, easy: true, minutes: m, text: `${m} min easy @ ${P("E")}` };
@@ -551,15 +559,16 @@ export function prescribeRun(part, ctx) {
   }
   if (kind === "intervals" || kind === "threshold" || kind === "tempoLite") {
     const cfg = rp[kind] || {};
-    const doseMin = Math.max(1, Math.round((dose(cfg.doseMin?.[tier]) ?? 15) * factor));
+    const doseMin = Math.max(1, Math.round((dose(cfg.doseMin?.[tier]) ?? 15) * factor) - (trim?.dose ?? 0));
     const repMin = ladder(cfg.repMinLadder?.[tier]);
     const reps = Math.max(kind === "intervals" ? 3 : 1, Math.round(doseMin / repMin));
     const k = kind === "intervals" ? "I" : "T";
-    return { ...base, minutes: doseMin, text: `${wu} min easy, then ${reps} x ${repMin} min @ ${P(k)} with ${kind === "intervals" ? "equal" : "short"} easy jog, then ${cd} min easy` };
+    // Session minutes and minutes at quality pace, for the weekly quality cap.
+    return withMinutes({ ...base, minutes: doseMin, text: `${wu} min easy, then ${reps} x ${repMin} min @ ${P(k)} with ${kind === "intervals" ? "equal" : "short"} easy jog, then ${cd} min easy` }, { qualityMin: reps * repMin, totalMin: wu + cd + reps * repMin * (kind === "intervals" ? 2 : 1) });
   }
   if (kind === "subThreshold") {
-    const doseMin = Math.round((dose(rp.subThreshold?.doseMin?.[tier]) ?? 30) * factor);
-    return { ...base, minutes: doseMin, text: `${wu} min easy, then ${doseMin} min in 6-min reps @ ${P("S" in (pace || {}) ? "S" : "T")} with 60 s easy, then ${cd} min easy` };
+    const doseMin = Math.round((dose(rp.subThreshold?.doseMin?.[tier]) ?? 30) * factor) - (trim?.dose ?? 0);
+    return withMinutes({ ...base, minutes: doseMin, text: `${wu} min easy, then ${doseMin} min in 6-min reps @ ${P("S" in (pace || {}) ? "S" : "T")} with 60 s easy, then ${cd} min easy` }, { qualityMin: doseMin, totalMin: wu + cd + doseMin });
   }
   if (kind === "longRun") {
     const lr = rp.longRun || {};
@@ -574,11 +583,45 @@ export function prescribeRun(part, ctx) {
     m = Math.min(ceil, Math.round((m * vf) / 5) * 5);
     m = Math.round(m * (weekType === "D" ? (program.weekTypes?.D?.longRunFactor ?? 0.8) : 1));
     const fin = lr.finish?.[tier];
-    const finish = fin && p >= fin.fromP && weekType === "W" ? Math.round(fin.minMin + (fin.maxMin - fin.minMin) * Math.min(1, (p - fin.fromP) / Math.max(0.01, 1 - fin.fromP))) : 0;
-    return { ...base, minutes: m, text: `${m} min @ ${P("E")}${finish ? `, last ${finish} min @ ${P(lr.finishPace?.[gk] ?? "T")}` : ""}` };
+    const finish0 = fin && p >= fin.fromP && weekType === "W" ? Math.round(fin.minMin + (fin.maxMin - fin.minMin) * Math.min(1, (p - fin.fromP) / Math.max(0.01, 1 - fin.fromP))) : 0;
+    const finish = Math.max(0, finish0 - (trim?.finish ?? 0));
+    return withMinutes({ ...base, minutes: m, text: `${m} min @ ${P("E")}${finish ? `, last ${finish} min @ ${P(lr.finishPace?.[gk] ?? "T")}` : ""}` }, { qualityMin: finish, totalMin: m });
   }
   const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * factor * vf);
-  return { ...base, minutes: m, text: `${m} min easy @ ${P("E")}${kind === "easyStrides" ? ", then 4-6 x 20 s strides" : ""}` };
+  return withMinutes({ ...base, minutes: m, text: `${m} min easy @ ${P("E")}${kind === "easyStrides" ? ", then 4-6 x 20 s strides" : ""}` }, { qualityMin: 0, totalMin: m });
 }
+// A run's session minutes and minutes at quality pace (the weekly quality cap).
+const withMinutes = (o, fields) => Object.assign(o, fields);
+
+// Weekly quality cap (audit M4, hybrid runProgressions.common.qualityCap):
+// when minutes at T/I/S pace plus the long-run finish pass the run tier's
+// maxQualityShareOfRunTime of the week's run minutes, trim the long-run
+// finish first, then the threshold dose, then intervals. ctx.weekRuns: the
+// week's run parts. Returns this part's trim { finish } or { dose }.
+const QUALITY_KINDS = { threshold: "T", tempoLite: "T", subThreshold: "T", intervals: "I" };
+function qualityTrim(kind, ctx) {
+  const tier = ctx.runTier || ctx.tier;
+  const cap = ctx.program.runTiers?.[tier]?.run?.maxQualityShareOfRunTime;
+  if (!cap || !ctx.weekRuns?.length || !(kind === "longRun" || QUALITY_KINDS[kind])) return null;
+  const week = ctx.weekRuns.map((rp) => prescribeRun(rp, { ...ctx, weekRuns: null })).filter((rx) => rx && !rx.isTest && rx.totalMin != null);
+  let Q = week.reduce((a, r) => a + r.qualityMin, 0), T = week.reduce((a, r) => a + r.totalMin, 0);
+  if (Q <= cap * T) return null;
+  const finishes = week.filter((r) => r.run === "longRun").reduce((a, r) => a + r.qualityMin, 0);
+  let cutF = Math.min(finishes, Math.ceil(Q - cap * T));
+  if (finishes - cutF < 5) cutF = finishes;   // no 2-minute finishes
+  Q -= cutF;
+  const cut = { longRun: cutF };
+  for (const [k, perMin] of [["T", 1], ["I", 2]]) {
+    const runs = week.filter((r) => QUALITY_KINDS[r.run] === k);
+    const room = runs.reduce((a, r) => a + Math.max(0, r.qualityMin - (k === "I" ? 9 : 10)), 0);
+    const need = Q > cap * T ? Math.ceil((Q - cap * T) / (1 - perMin * cap)) : 0;
+    const x = Math.min(room, need);
+    cut[k] = runs.length ? x / runs.length : 0;
+    Q -= x; T -= x * perMin;
+  }
+  if (kind === "longRun") return { finish: Math.ceil(cut.longRun / Math.max(1, week.filter((r) => r.run === "longRun").length)) };
+  return { dose: Math.round(cut[QUALITY_KINDS[kind]] || 0) };
+}
+
 // Hybrid goal distance key from profile.runGoal ({ distanceM }).
 const goalKeyOf = (g) => (!(g?.distanceM > 0) ? null : g.distanceM <= 5000 ? "5k" : g.distanceM <= 10000 ? "10k" : "half");

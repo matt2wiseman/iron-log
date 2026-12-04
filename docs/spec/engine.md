@@ -57,7 +57,7 @@ Each line: the decision, then why. Research docs: SH = strength-hypertrophy.md, 
 | D26 | Test-week mapping modes: `heavyBecomesTest` (powerlifting, strength, crossfitClass), `firstSessions` (crossfit), `byEntry` (hyrox, hybrid). | Matches each doc's test design. |
 | D27 | No hard-coded default maxes (old 120/100/140/60). Starting TM = user entry, else tier/bodyweight/sex suggestion (§d.11) flagged estimate, else first-session RIR discovery. | REVIEW: invented maxes drove real prescriptions. |
 | D28 | Hyrox loads use the 2025/26 rulebook table in `loads.json` (100 wall balls in every division). Doubles/relay train with their division's load set. | PLAN. |
-| D29 | SH `fitRule` (auto-fit volume to targets) is not in v1; templates are pre-fitted. `accessoryRamp` and `specialization` (SH advanced/elite) are in. | Removes a solver; weekly volumes were checked by hand in SH. |
+| D29 | SH `fitRule` (auto-fit volume to targets) is not in v1; templates are pre-fitted (audit M5 refitted them to the bottom of each tier's range). `accessoryRamp` and `specialization` (SH advanced/elite) are **not in v1** (audit M4): the ramp starts at x0.8, which would put the first weeks under the targets the templates now meet, and specialization needs priority muscles the app has no way to choose. | Removes a solver; weekly volumes were checked by hand in SH. |
 | D30 | CF 6/7-day templates and Hyrox 2/5/6-day templates were edited so default layouts pass the merged rules (§c.6). | Research layouts broke D10/D12 for some tiers. |
 | D31 | Derived state: training maxes, LP state, block position, VDOT, PRs and skill levels are folds over logs plus explicit user events. Nothing derived is stored as truth. | Deleting a test log then restores the previous state with no restore trail. |
 | D32 | Day notes are per weekday (0-6) on the profile, shared by every program. Moving a session does not move its note. | Owner decision; rehab follows the person. |
@@ -350,7 +350,7 @@ Common optional fields: `id` (unique in session), `tiers[]`, `minTier`, `maxTier
 
 ### c.3 Blocks
 
-Block fields used by the engine: `model` (`lp`, `rirLoad`, `percent`, `double`, `addedLoad`), `exercise`, `rir {start,end}`, `phases[] { sets, reps, share, priority?, keep?, rir?, topSet?, backoff?, pctStart?, pctEnd?, loadFactor?, style }`, `volume { sets, reps[start,end], rirStart, rirEnd }`, `taper`, `test`, `testType`, `tierOverrides[tier]` (replaces `rir`, `phases`, `volume`, `test`, `testType`, `progression`), `liftOverrides[lift]` (e.g. `backoffSetsDelta`), `lp { stages[], increment{lift:[first, later]}, startRir, resetFactor, liftOverrides }`, `beginnerModel` (`lp` when beginners use linear progression), `roleTags[role]` (extra fatigue tags), `cutback`, `emphasisScale`, `accessoryRamp`, `specialization`. Blocks with `existing: true` in CF were merged with the old app's block of the same key.
+Block fields used by the engine: `model` (`lp`, `rirLoad`, `percent`, `double`, `addedLoad`), `exercise`, `rir {start,end}`, `phases[] { sets, reps, share, priority?, keep?, rir?, topSet?, backoff?, pctStart?, pctEnd?, loadFactor?, style }`, `volume { sets, reps[start,end], rirStart, rirEnd }`, `taper`, `test`, `testType`, `tierOverrides[tier]` (replaces `rir`, `phases`, `volume`, `test`, `testType`, `progression`), `liftOverrides[lift]` (`backoffSetsDelta`, `setsDelta`), `lp { stages[], increment{lift:[first, later]}, startRir, resetFactor, liftOverrides }`, `beginnerModel` (`lp` when beginners use linear progression), `roleTags[role]` (extra fatigue tags), `cutback`, `emphasisScale`. `accessoryRamp` and `specialization` stay in the data but are not used in v1 (D29). Blocks with `existing: true` in CF were merged with the old app's block of the same key.
 
 ### c.4 Templates
 
@@ -452,7 +452,7 @@ Week types: `D`: `sets = max(minSets, round(sets x setsFactor))`, reps = last W 
 
 Autoregulation inside a session (intermediate, SH): after the first work set, if logged RPE differs from target by ≥ 1, adjust remaining sets ±3% per RPE point for lower body, ±2.5% upper, capped at +5% / -7.5%. Missed reps on a heavy set: remaining sets -5%. Two missed heavy sessions in a row on the same lift: that lift's next week is a reactive deload (D rules). Advanced/elite: back-offs recalculated from the logged top set's e1RM.
 
-Hybrid emphasis: sets x `block.emphasisScale[emphasis]`, min 2. Hybrid `hybridTempo`: note only.
+Hybrid emphasis: sets x `block.emphasisScale[emphasis]`, min 2; the default emphasis is `balanced` (there is no setting for it yet). A lift's `liftOverrides[lift].setsDelta` (powerlifting/SH deadlift: one set fewer) adds to its work sets, and to top-set work sets when there is no `backoffSetsDelta`. Hybrid `hybridTempo`: note only.
 
 ### d.4 Percent-based Olympic lifts (`model: "percent"`)
 
@@ -508,7 +508,7 @@ raceTime(vdot, m) = bisection on sec in [60, 36000], 60 iterations, solving vdot
 | easy | `runProgressions.easy` | E pace |
 | timeTrial | goal distance x `goal` factor (beginner 5 km) | all-out; result updates VDOT |
 
-D (cutback) weeks: run minutes x `weekTypes.D.runFactor[tier]`, long run x 0.8. X weeks: non-test runs become easy x 0.7, the long run is replaced by the time trial. `keyAlternating`: odd build weeks intervals, even build weeks threshold; beginners tempoLite. A long-run finish segment does not change the session's fatigue tags (D37). Weekly guards (`carryOver`, `spikeGuard`, `qualityCap`) as in `runProgressions.common`.
+D (cutback) weeks: run minutes x `weekTypes.D.runFactor[tier]`, long run x 0.8. X weeks: non-test runs become easy x 0.7, the long run is replaced by the time trial. `keyAlternating`: odd build weeks intervals, even build weeks threshold; beginners tempoLite. A long-run finish segment does not change the session's fatigue tags (D37). Weekly guards as in `runProgressions.common`: `carryOver` (audit P6) and `qualityCap` (audit M4: minutes at T/I/S pace plus the long-run finish over `runTiers[tier].run.maxQualityShareOfRunTime` of the week's run minutes trims the finish first, dropping it under 5 min, then the threshold dose, then intervals; interval jogs count as run time). **Not in v1:** `spikeGuard` (the app cannot tell an unlogged run from one not run, so a cap from logged runs would cut the long run for anyone who logs only some runs), `weeklyGuard` (the planned growth never passes the x1.30 clamp except beginner 10 km week 3, and only beginners pass the x1.15 warning, at week 3), and `intervals.goalBias` (R reps for 5 km goals, a second threshold week for half goals).
 
 ### d.9 Conditioning templates (CrossFit, Hyrox)
 

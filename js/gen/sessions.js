@@ -224,6 +224,8 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
     return parts.some((p) => p.kind === "lift" && program.lifts?.[p.lift]?.bodyHalf === "lower" && (testParts?.has(p.id) || (x.testSession && (p.role === "test" || p.test))));
   });
   const beforeLowerTest = !pos.staggered && pos.weekType === "X" && weekday < 6 && lowerTestOn(weekday + 1);
+  // The week's run parts, for the hybrid weekly quality cap (audit M4).
+  const weekRuns = program.runTiers ? tagged.flat().flatMap((x) => (program.sessions[x.session] ? A.partsForTier(program.sessions[x.session], tier) : []).filter((p) => p.kind === "run")) : null;
   const dayEntries = tagged[weekday] || [];
   dayEntries.forEach((x, visitIdx) => {
     const session = program.sessions[x.session];
@@ -240,7 +242,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
       const postponed = part.kind === "lift" && wt === "X" && !!postponeSwaps.length && !!findSwap(postponeSwaps, { key: swapKey(part, "program"), sessionKey: x.session, date: dateKey });
       const tested = !postponed && (wt === "X") && (x.testParts?.has(part.id) || (testSession && (part.role === "test" || part.test)));
       const ctxBase = { program, tier, pos: liftPos, weekType: wt, tested, logs, paces, library: D.library, loads: D.loads, loadSet, runTier, runGoal,
-        bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, beforeLowerTest, tmOf: (id) => tms[id]?.kg ?? null,
+        bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, beforeLowerTest, emphasis: s.emphasis, weekRuns, tmOf: (id) => tms[id]?.kg ?? null,
         swapFor: (k) => findSwap(allSwaps, { key: k, sessionKey: x.session, date: dateKey })?.exercise ?? null };
       let rx = null, exercise = part.exercise ?? null, swapped = null;
       if (part.kind === "lift") {

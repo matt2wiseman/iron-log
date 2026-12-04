@@ -513,3 +513,29 @@ test("M3: a Hyrox lift whose test clashes in the layout is tested next block, it
     if (moved) assert.ok(b1.days[moved.day].some((x) => x.movedFrom === moved.movedFrom && x.testParts?.has(moved.part)), "the session sits on its new day");
   }
 });
+
+test("M4: deadlift setsDelta (one set fewer) and hybrid emphasisScale", () => {
+  const cfg = setup("powerlifting", "intermediate", { days: 4, L: 6 });
+  const wk = weekParts(cfg, [], 0);
+  const sq = wk.find((p) => p.lift === "squat" && p.role === "heavy").prescription, dl = wk.find((p) => p.lift === "deadlift" && p.role === "heavy").prescription;
+  assert.equal(dl.sets, sq.sets - 1, `plWeekly deadlift ${dl.text} vs squat ${sq.text}`);
+  const P = D.programs.hybrid, b = P.blocks.hybridSquat;
+  const { prescribeLift } = G;
+  const pos = { weekIndex: 0, layout: "WWWX", block: 0, flags: {} };
+  const part = { id: "lift1", kind: "lift", lift: "squat", role: "heavy" };
+  const rx = (emphasis) => prescribeLift(part, { program: P, tier: "intermediate", pos, weekType: "W", logs: [], library: D.library, loads: D.loads, blockInfo: { block: b }, ex: D.library.byId["back-squat"], tm: 150, exerciseId: "back-squat", emphasis });
+  assert.equal(rx(undefined).sets, rx("balanced").sets, "balanced is the default");
+  assert.equal(rx("run").sets, Math.max(2, Math.round(rx("balanced").sets * b.emphasisScale.run)), "run emphasis: sets x 0.6, min 2");
+});
+
+test("M4: hybrid weekly quality minutes stay under the run tier's cap", () => {
+  for (const [tier, days] of [["intermediate", 4], ["advanced", 5], ["elite", 6]]) {
+    const cfg = setup("hybrid", tier, { days, L: 8, runGoal: { distanceM: 10000, timeSec: 2700 } });
+    const cap = D.programs.hybrid.runTiers[cfg.settings.runTier || tier].run.maxQualityShareOfRunTime;
+    for (const w of [0, 4, 6]) {
+      const runs = weekParts(cfg, [], w).filter((p) => p.kind === "run" && !p.prescription.isTest);
+      const q = runs.reduce((a, p) => a + p.prescription.qualityMin, 0), t = runs.reduce((a, p) => a + p.prescription.totalMin, 0);
+      assert.ok(q <= cap * t + 0.5, `hybrid ${tier} ${days}d week ${w + 1}: ${q} of ${t} min at quality pace, cap ${cap}`);
+    }
+  }
+});
