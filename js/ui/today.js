@@ -98,7 +98,8 @@ function planBanner(day){
   }
   if(day.weekType === "D") return box("info", "trend", "#7FA7D9", lead(t("today.deload"), "#7FA7D9"));
   if(day.weekType === "T") return box("info", "trend", "#7FA7D9", lead(t("today.taper"), "#7FA7D9"));
-  if(day.weekType === "R") return box("test", "flame", GOOD, lead(t("today.race"), GOOD));
+  // Race week until race day; after it (or with the date cleared) the post-race card speaks.
+  if(day.weekType === "R") return day.daysToRace >= 0 ? box("test", "flame", GOOD, lead(t("today.race"), GOOD)) : "";
   return "";
 }
 function liftName(lift){
