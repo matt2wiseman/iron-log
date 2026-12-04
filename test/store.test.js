@@ -379,3 +379,23 @@ test("backups fail silently when storage is unavailable", async () => {
   assert.equal(await b.autoDaily({ data: {} }), null);
   assert.equal(await b.get("x"), null);
 });
+
+test("reread: a second tab takes the first tab's saves before writing its own (release QA)", async () => {
+  const backend = memoryBackend(v2Storage(validData()));
+  const a = createStore({ backend, logger: quiet }), b = createStore({ backend, logger: quiet });
+  await a.load({ now: NOW }); await b.load({ now: NOW });
+  const logA = { ...validData().logs[0], id: "from-a" };
+  await a.set("logs", [logA, ...a.snapshot().data.logs]);
+  // Tab B hears the "storage" event and re-reads; its next save keeps A's log.
+  const fresh = b.reread({ now: NOW });
+  assert.ok(fresh.logs.some(l => l.id === "from-a"));
+  await b.set("logs", [{ ...validData().logs[0], id: "from-b" }, ...fresh.logs]);
+  const stored = JSON.parse(backend.read(STORAGE_KEYS.logs));
+  assert.deepEqual(stored.map(l => l.id).slice(0, 2), ["from-b", "from-a"]);
+  // Re-reading never writes.
+  const before = JSON.stringify(backend.map);
+  backend.failWrites = true;
+  b.reread({ now: NOW });
+  assert.equal(JSON.stringify(backend.map), before);
+  assert.equal(b.saveFailing, false);
+});

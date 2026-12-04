@@ -771,6 +771,14 @@ export function createStore({ backend = localStorageBackend(), backups = null, l
       if(!failing.size) lastSavedAt = new Date();
       return { data: { ...cache }, repairs: [], schemaVersion: 0, fresh: true };
     },
+    // Re-read every key after another tab changed them (a "storage" event),
+    // so this tab's next save doesn't write back stale data. Repairs are
+    // applied in memory only: nothing is written here.
+    reread({ now = new Date() } = {}){
+      const { parsed } = readKeys(DATA_KEYS, storageKey);
+      keep(repairData(parsed, { now }).data);
+      return { ...cache };
+    },
     async get(key){ return cache[key]; },
     async set(key, value){
       if(!DATA_KEYS.includes(key)) throw new Error(`unknown key ${key}`);

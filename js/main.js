@@ -2,7 +2,7 @@
 // keeps the app usable when something goes wrong (render errors stay inside
 // the tab; failed saves show a persistent banner).
 
-import { STATE, hooks, loadState, autoBackup, markSeen, rollover, activeProgram, now } from "./state.js";
+import { STATE, hooks, loadState, autoBackup, markSeen, rollover, activeProgram, now, syncFromOtherTab } from "./state.js";
 import { store } from "./store.js";
 import { ACCENT, ICONS, esc, iconSpan } from "./ui/html.js";
 import { renderToday, attachTodayHandlers } from "./ui/today.js";
@@ -186,6 +186,19 @@ function checkRollover(){
   if(STATE.loaded && rollover()) render();
 }
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') checkRollover(); });
+
+// Another tab saved. Take its data so this tab never writes stale data back
+// over it (the last write used to win). While a save is failing this tab
+// keeps its own unsaved data. A field being typed in keeps its focus: the
+// data is current at once, and the screen catches up on the next render.
+window.addEventListener('storage', e => {
+  if(!STATE.loaded || STATE.bootError || store.saveFailing) return;
+  if(e.key !== null && !/^ironlog:(v2:|archive:)/.test(e.key)) return;
+  syncFromOtherTab();
+  const a = document.activeElement;
+  if(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && document.visibilityState === 'visible') return;
+  render();
+});
 window.addEventListener('focus', checkRollover);
 
 boot();

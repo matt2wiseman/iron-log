@@ -333,6 +333,24 @@ export async function loadState(){
 // Re-read STATE from the store's current data (after import or restore).
 export function reloadFromStore(){ initFromData(store.snapshot().data); }
 
+// Another tab saved: take its data, keeping this tab's typing and screen
+// (release QA: a stale second tab used to overwrite the first tab's logs).
+export function syncFromOtherTab(){
+  const data = store.reread({ now: now() });
+  invalidate();
+  STATE.profile = data.profile;
+  STATE.programStates = data.programStates;
+  STATE.logs = data.logs;
+  STATE.journal = data.journal;
+  STATE.dayNotes = data.dayNotes || {};
+  STATE.legacyPrs = data.legacyPrs || [];
+  STATE.meta = data.meta || {};
+  const week = thisWeekId();
+  STATE.dayWods = Object.fromEntries(Object.entries(data.dayWods || {}).filter(([date]) => date >= week));
+  const t = data.setTicks || {};
+  STATE.setTicks = t.weekId === week ? t.ticks || {} : {};
+}
+
 export function initFromData(data){
   invalidate();
   STATE.profile = data.profile;
