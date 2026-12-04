@@ -1,7 +1,7 @@
 // Training maxes (engine.md §f, D19, D31): a fold over seed events and logs.
 // Nothing derived is stored, so deleting a log and re-running the fold
 // restores the earlier value.
-import { loadPct, setRir } from "./loadtable.js";
+import { loadPct, setRir, incrementFor, testTargetKg } from "./loadtable.js";
 import { weekIdAt, dateKeyOf, daysBetween } from "./dates.js";
 import { dataOf } from "./context.js";
 import { round1 } from "./util.js";
@@ -50,7 +50,15 @@ export function updateTrainingMax(tm, item, ctx = {}) {
   } else if (item.isTest) {
     const sets = (item.setDetails || []).filter(validSet);
     if (sets.length) {
-      const best = Math.max(...sets.map((s) => setValue(s, testRir(s, item))));
+      const top = sets.reduce((a, s) => (setValue(s, testRir(s, item)) > setValue(a, testRir(a, item)) ? s : a));
+      const best = setValue(top, testRir(top, item));
+      // Done exactly as shown (audit P1): the target weight for those reps,
+      // no RPE logged. The test confirms the max; it does not move it.
+      if (state.kg != null && ctx.inc > 0 && !ctx.noMatch && setRir(top) == null && !["amrap", "true1RM"].includes(item.testProtocol)
+        && Math.abs(top.weight - testTargetKg(state.kg, top.reps, ctx.inc)) <= ctx.inc / 2 + 1e-9) {
+        state.window = [];
+        return { tm: state, change: { reason: "test", from: round1(before), to: round1(before), asPrescribed: true } };
+      }
       if (state.kg != null && !ctx.noConfirm && needsConfirm(best, state.kg) && !item.tmConfirmed) {
         reason = "needsConfirm";
         return { tm: state, change: { reason, from: round1(before), to: round1(before), proposed: round1(best), needsConfirm: true } };
@@ -150,6 +158,8 @@ export function trainingMaxes(state, logs = [], at = null, { data, ctxFor, bodyw
     const added = isAddedLoad(lib);
     const src = added && bw ? toSystemMass(seedsBy[ex] || [], logsBy[ex] || [], bw) : { seeds: seedsBy[ex] || [], logs: logsBy[ex] || [] };
     // Added kg alone (no bodyweight) is too small a number for a % check.
+    // The step a test target was rounded to (P1); added-load maxes have no plain target.
+    if (!added) ctx.inc = incrementFor(lib); else ctx.noMatch = true;
     const r = trainingMaxFold(ex, src.seeds, src.logs, added && !bw ? { ...ctx, noConfirm: true } : ctx);
     if (r.tm == null) continue;
     out[ex] = { kg: r.tm, source: r.source, estimate: r.estimate, updatedAt: r.updatedAt, history: r.trail };

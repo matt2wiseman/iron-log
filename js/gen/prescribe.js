@@ -4,7 +4,7 @@
 import { dataOf } from "./context.js";
 import { allocatePhases } from "./phases.js";
 import { effectiveBlock, phaseAt } from "./planner.js";
-import { loadPct, prescribeKg, roundDown, incrementFor, setRir, EMPTY_BAR_KG } from "./loadtable.js";
+import { loadPct, prescribeKg, roundDown, incrementFor, setRir, EMPTY_BAR_KG, testTargetKg } from "./loadtable.js";
 import { daysBetween } from "./dates.js";
 import { liftBlockKey } from "./adjacency.js";
 import { fillPaceTokens, mmss } from "./paces.js";
@@ -78,7 +78,10 @@ export function prescribeLift(part, ctx) {
   if (role === "test") {
     const proto = program.tiers[tier].testProtocol || block.test?.protocol || (block.testType === "repMax" ? "repMax" : "e1rmTopSingle");
     const reps = block.testReps || block.test?.reps || (proto === "repMax" ? 5 : proto === "topTriple" ? 3 : 1);
-    const target = tm ? kgFor(loadPct(proto === "repMax" ? reps : proto === "topTriple" ? 3 : 1, proto === "repMax" ? 1 : 1)) : null;
+    const n = proto === "repMax" ? reps : proto === "topTriple" ? 3 : 1;
+    // Rounded to the nearest step, not down (audit P1): tm.js reads this
+    // exact weight back as the same max.
+    const target = !tm ? null : lm === "addedLoad" ? kgFor(loadPct(n, 1)) : Math.max((ex?.equipment || []).includes("barbell") ? EMPTY_BAR_KG : 0, testTargetKg(tm, n, incrementFor(ex)));
     return finish({ isTest: true, testProtocol: proto, sets: 1, reps, kg: target, style: block.test?.style || null });
   }
 
@@ -272,9 +275,9 @@ export function liftText(rx) {
   if (rx.isTest) {
     if (rx.testProtocol === "repMax") return `${rx.reps}RM test${rx.kg ? ` - aim for ${kgText(rx.kg)}` : ""}`;
     if (rx.loadMode === "addedLoad") return `Max added weight for 1 rep${rx.kg ? ` - aim for +${kgText(rx.kg)}` : ""}`;
-    if (rx.testProtocol === "topTriple") return `Top triple at RPE 9${rx.kg ? ` - about ${kgText(rx.kg)}` : ""}`;
+    if (rx.testProtocol === "topTriple") return `Top triple at RPE 9${rx.kg ? ` - about ${kgText(rx.kg)} (go heavier if it moves fast)` : ""}`;
     if (rx.testProtocol === "amrap") return `1 set of as many good reps as possible${rx.kg ? ` @ ${kgText(rx.kg)}` : ""}`;
-    return `Work up to a single at RPE 8.5-9${rx.kg ? ` - about ${kgText(rx.kg)}` : ""}, then 2 x 3 at RIR 3`;
+    return `Work up to a single at RPE 8.5-9${rx.kg ? ` - about ${kgText(rx.kg)} (go heavier if it moves fast)` : ""}, then 2 x 3 at RIR 3`;
   }
   if (rx.retest) return `Retest: 1 set of as many good reps as possible${rx.kg != null ? ` @ ${kgText(rx.kg)}` : ""}`;
   const rirT = rx.rir != null ? ` (RIR ${rx.rir})` : "";

@@ -225,3 +225,37 @@ test("P2: an easy early session (last set +5 reps) adds two increments; deadlift
   const dl = weekParts(cfg, [], 0).find((p) => p.lift === "deadlift" && p.role === "heavy");
   assert.equal(dl.prescription.sets, 2, "deadlift LP is 2 x 5 (lp.liftOverrides)");
 });
+
+test("P1: a test done exactly as shown keeps the max, in every program", () => {
+  const tms = { ...MALE_TMS, "front-squat": 135, "power-clean": 100, "push-press": 85, "romanian-deadlift": 150, "trap-bar-deadlift": 210 };
+  let checked = 0;
+  for (const program of ["powerlifting", "strength", "crossfit", "hyrox", "hybrid", "crossfitClass"]) {
+    for (const tier of ["intermediate", "advanced"]) {
+      const cfg = setup(program, tier, { tms });
+      const L = cfg.settings.blockWeeks;
+      const tests = [];
+      for (let w = 0; w < L && !tests.length; w++) tests.push(...weekParts(cfg, [], w).filter((p) => p.isTest && p.kind === "lift" && p.prescription.kg > 0 && p.prescription.loadMode !== "addedLoad"));
+      const logs = tests.map((p, i) => ({ id: `t${i}`, date: p.date, programKey: program, exercise: p.exercise, isTest: true, role: "test", testProtocol: p.prescription.testProtocol,
+        setDetails: [{ weight: p.prescription.kg, reps: p.prescription.testProtocol === "amrap" ? 5 : p.prescription.reps }] })).filter((l) => l.testProtocol !== "amrap");
+      const after = G.trainingMaxes(cfg.state, logs, G.addWeeks(START, L + 1));
+      for (const l of logs) {
+        assert.equal(after[l.exercise].kg, tms[l.exercise], `${program} ${tier} ${l.exercise} ${l.testProtocol} @ ${l.setDetails[0].weight}`);
+        checked++;
+      }
+    }
+  }
+  assert.ok(checked >= 10, `${checked} tests checked`);
+  // Beating the target still raises it; missing it still lowers it.
+  const state = { events: [{ type: "tmSet", at: AT, exercise: "back-squat", kg: 160, source: "user" }] };
+  const one = (weight) => G.trainingMaxes(state, [{ id: "t", date: "2027-01-06", exercise: "back-squat", isTest: true, testProtocol: "e1rmTopSingle", setDetails: [{ weight, reps: 1 }] }], "2027-01-10")["back-squat"].kg;
+  assert.equal(one(152.5), 160, "160 x 95.5% = 152.8, shown as 152.5");
+  assert.ok(one(157.5) > 160);
+  assert.ok(one(147.5) < 160);
+});
+
+test("P1: the shown single is rounded to the nearest plate step and says to go up if it moves fast", () => {
+  const cfg = setup("powerlifting", "intermediate", { days: 4, L: 8 });
+  const t = weekParts(cfg, [], 7).find((p) => p.isTest && p.lift === "squat");
+  assert.equal(t.prescription.kg, 152.5);
+  assert.match(t.prescription.text, /about 152.5kg \(go heavier if it moves fast\)/);
+});

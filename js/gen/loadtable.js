@@ -64,3 +64,14 @@ export function prescribeKg(kg, ex) {
   if ((ex?.equipment || []).includes("barbell") && v < EMPTY_BAR_KG) v = EMPTY_BAR_KG;
   return Math.max(0, v);
 }
+
+// The weight a test shows for `reps` (a top single, triple or rep max at
+// RPE 9): TM x pct(reps, RIR 1), to the NEAREST step (audit P1). tm.js reads
+// a test logged at exactly this weight back as the same TM, so a lifter who
+// does what the test says keeps their max.
+export const TEST_RIR = 1;
+export function testTargetKg(tm, reps, step) {
+  if (!(tm > 0)) return null;
+  return roundNearest(tm * loadPct(reps, TEST_RIR), step);
+}
+
