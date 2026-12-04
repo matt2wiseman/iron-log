@@ -487,13 +487,24 @@ export function prescribeRun(part, ctx) {
   if (kind === "keyAlternating") kind = tier === "beginner" ? "tempoLite" : pos.flags?.even ? "threshold" : "intervals";
   const pace = ctx.paces && !ctx.paces.rejected ? ctx.paces : null;
   const P = (k) => (pace ? (Array.isArray(pace[k]) ? pace[k].map(mmss).join("-") : mmss(pace[k])) + "/km" : { E: "easy", T: "threshold", I: "interval", H: "half-marathon" }[k] + " pace");
-  const dose = (d) => (d ? Math.min(d.ceiling, d.start + d.step * Math.floor((p * (d.ceiling - d.start)) / d.step)) : null);
+  // Goal (audit P6, hybrid research goal / goalScaling): easy and long-run
+  // minutes x weeklyVolumeFactor^0.5; the long-run ceiling moves by
+  // longRunCeilingDeltaMin. No goal = the program default (10k, factor 1).
+  const gk = goalKeyOf(ctx.runGoal) ?? program.goal?.default?.distance ?? "10k";
+  const goal = program.goal?.distances?.[gk] || {};
+  const vf = Math.sqrt(goal.weeklyVolumeFactor ?? 1);
+  // carryOver: from the second block on, doses start at 85% of the last
+  // block's peak (never below the tier start), so a new block does not drop
+  // back to week-1 volume. Peaks converge, so a few blocks back is enough.
+  const blocksBack = Math.min(Math.max(0, pos.block || 0), 4);
+  const startOf = (d) => { let st = d.start; for (let b = 0; b < blocksBack; b++) st = Math.max(d.start, Math.round(0.85 * Math.min(d.ceiling, st + d.step * Math.floor((d.ceiling - st) / d.step)))); return st; };
+  const dose = (d) => { if (!d) return null; const st = startOf(d); return Math.min(d.ceiling, st + d.step * Math.floor((p * (d.ceiling - st)) / d.step)); };
   const factor = weekType === "D" ? (program.weekTypes?.D?.runFactor?.[tier] ?? 0.75) : 1;
   const wu = rp.common?.warmupMin ?? 10, cd = rp.common?.cooldownMin ?? 10;
   const ladder = (lad) => (lad || [[0, 3]]).filter(([t]) => t <= p + 1e-9).pop()?.[1] ?? 3;
   const base = { kind: "run", run: kind, exercise: "run", isTest: false };
   if (weekType === "X" && kind !== "timeTrial" && !ctx.tested) {
-    const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * (program.weekTypes?.X?.easyFactor ?? 0.7));
+    const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * vf * (program.weekTypes?.X?.easyFactor ?? 0.7));
     return { ...base, easy: true, minutes: m, text: `${m} min easy @ ${P("E")}` };
   }
   if (kind === "timeTrial" || (weekType === "X" && ctx.tested)) {
@@ -515,14 +526,22 @@ export function prescribeRun(part, ctx) {
   }
   if (kind === "longRun") {
     const lr = rp.longRun || {};
-    const start = lr.start?.[tier] ?? 45, ceil = lr.ceiling?.[tier] ?? 80;
-    let m = start;
-    for (let i = 0; i < j; i++) m = Math.min(ceil, floor5(Math.min(m * 1.1, m + 10)));
+    const start = lr.start?.[tier] ?? 45, ceil = (lr.ceiling?.[tier] ?? 80) + (goal.longRunCeilingDeltaMin ?? 0);
+    // At least +5 min a build week (audit P6: floor5(33) = 30 kept a 30-min
+    // long run flat all block), at most +10% / +10 min, up to the ceiling.
+    const grow = (m) => Math.min(ceil, Math.max(m + 5, floor5(Math.min(m * 1.1, m + 10))));
+    let m0 = start;
+    for (let b = 0; b < blocksBack; b++) { let pk = m0; for (let i = 0; i < nW - 1; i++) pk = grow(pk); m0 = Math.max(start, floor5(0.85 * pk)); }
+    let m = m0;
+    for (let i = 0; i < j; i++) m = grow(m);
+    m = Math.min(ceil, Math.round((m * vf) / 5) * 5);
     m = Math.round(m * (weekType === "D" ? (program.weekTypes?.D?.longRunFactor ?? 0.8) : 1));
     const fin = lr.finish?.[tier];
     const finish = fin && p >= fin.fromP && weekType === "W" ? Math.round(fin.minMin + (fin.maxMin - fin.minMin) * Math.min(1, (p - fin.fromP) / Math.max(0.01, 1 - fin.fromP))) : 0;
-    return { ...base, minutes: m, text: `${m} min @ ${P("E")}${finish ? `, last ${finish} min @ ${P("T")}` : ""}` };
+    return { ...base, minutes: m, text: `${m} min @ ${P("E")}${finish ? `, last ${finish} min @ ${P(lr.finishPace?.[gk] ?? "T")}` : ""}` };
   }
-  const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * factor);
+  const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * factor * vf);
   return { ...base, minutes: m, text: `${m} min easy @ ${P("E")}${kind === "easyStrides" ? ", then 4-6 x 20 s strides" : ""}` };
 }
+// Hybrid goal distance key from profile.runGoal ({ distanceM }).
+const goalKeyOf = (g) => (!(g?.distanceM > 0) ? null : g.distanceM <= 5000 ? "5k" : g.distanceM <= 10000 ? "10k" : "half");

@@ -364,3 +364,26 @@ test("P9: beginner LP deloads and goes light in test weeks; light logs do not re
   const x = weekParts(six, [], 5).filter((p) => p.kind === "lift" && !p.isTest);
   assert.ok(x.length && x.every((p) => p.prescription.light && p.prescription.sets <= 2), x.map((p) => p.prescription.text).join(" | "));
 });
+
+test("P6: hybrid run volume follows the goal, the beginner long run grows, and blocks carry over", () => {
+  const minutes = (tier, days, L, distanceM, weeks) => {
+    const cfg = setup("hybrid", tier, { days, L, runGoal: { distanceM, timeSec: distanceM * 0.27 } });
+    // The block's tests, logged, so the next block starts.
+    const logs = weekParts(cfg, [], L - 1).filter((p) => p.isTest).map((p, i) => (p.kind === "run"
+      ? { id: `tt${i}`, date: p.date, programKey: "hybrid", type: "run", isTest: true, exercise: "run", km: p.prescription.km, sec: p.prescription.km * 270, testProtocol: "timeTrial" }
+      : { id: `tt${i}`, date: p.date, programKey: "hybrid", isTest: true, role: "test", exercise: p.exercise, testProtocol: p.prescription.testProtocol, setDetails: [{ weight: p.prescription.kg || 60, reps: 1 }] }));
+    return weeks.map((w) => {
+      let tot = 0, long = 0;
+      for (const p of weekParts(cfg, logs, w)) if (p.kind === "run") { tot += p.prescription.minutes || 0; if (p.prescription.run === "longRun") long = p.prescription.minutes; }
+      return { tot, long };
+    });
+  };
+  const [k5, k10, half] = [5000, 10000, 21097.5].map((d) => minutes("intermediate", 4, 8, d, [0, 6, 8]));
+  assert.ok(k5[1].tot < k10[1].tot && k10[1].tot < half[1].tot, `5k ${k5[1].tot} < 10k ${k10[1].tot} < half ${half[1].tot}`);
+  assert.ok(half[1].long > k10[1].long && k5[1].long < k10[1].long);
+  assert.ok(k10[2].tot >= 0.8 * k10[1].tot, `next block starts at ${k10[2].tot}, not back at ${k10[0].tot}`);
+  assert.ok(k10[2].tot > k10[0].tot);
+  const beg = minutes("beginner", 3, 8, 10000, [0, 1, 2, 4, 5, 6]).map((x) => x.long).filter((x) => x > 0);
+  assert.ok(beg[beg.length - 1] > beg[0], `beginner long run grows: ${beg}`);
+  assert.ok(beg.every((m, i) => !i || m <= beg[i - 1] * 1.2 + 1e-9 || m - beg[i - 1] <= 5), `at most +5 min or 20%: ${beg}`);
+});
