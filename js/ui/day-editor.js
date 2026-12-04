@@ -14,6 +14,7 @@ import { STATE, renderMain, activeKey, activeProgram, weekSettings, weekLayout, 
          planSnapshot, restorePlan, weekPlan, position, thisWeekId, setDayNote } from "../state.js";
 import { DAY_ORDER } from "../engine/dates.js";
 import { cardFor, logForCard } from "../engine/logbook.js";
+import { plannedDatesIn } from "./cards.js";
 import { ICONS, esc } from "./html.js";
 import { openSheet, snackbar, sheetIsOpen } from "./sheet.js";
 import { renderDayNotes, attachDayNotes } from "./day-notes.js";
@@ -121,7 +122,7 @@ function dayInfo(d, i, program){
   for(const x of d.sessions) for(const p of x.parts){
     if(p.kind === "note") continue;
     parts++;
-    if(logForCard(STATE.logs, cardFor(d, x, p), { weekOf: G.weekIdAt })){ logged++; if(p.isTest) loggedTest = true; }
+    if(logForCard(STATE.logs, cardFor(d, x, p), { weekOf: G.weekIdAt, plannedDates: d.weekId ? plannedDatesIn(d.weekId) : null })){ logged++; if(p.isTest) loggedTest = true; }
   }
   return { i, name: DAY_ORDER[i], short: M.WD_SHORT[i].toUpperCase(), date: d.date, rest: !d.sessions.length,
     title: d.sessions.map(x => x.label).join(" + "), chips, done: parts > 0 && logged === parts, loggedTest, plan: d };

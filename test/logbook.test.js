@@ -103,6 +103,26 @@ test("logForCard: same slot on another date is a different card; old logs match 
   assert.equal(LB.logForCard([{ ...legacy, day: card.day === "Monday" ? "Tuesday" : "Monday" }], card), null, "another weekday doesn't count");
 });
 
+test("logForCard: a slot planned on two days this week keeps each day's log apart; a moved session still finds its log", () => {
+  // Hybrid advanced 7 days plans the easy run on Tuesday and Friday (same slot).
+  const slotId = "hybrid:runEasy:run1", weekId = "2027-02-08";
+  const card = date => ({ slotId, planDate: date, weekId, day: "x" });
+  const tue = { id: "tue", exerciseId: slotId, planDate: "2027-02-09", date: "2027-02-09T08:00:00.000Z" };
+  const twice = () => ["2027-02-09", "2027-02-12"];
+  assert.equal(LB.logForCard([tue], card("2027-02-09"), { plannedDates: twice }).id, "tue");
+  assert.equal(LB.logForCard([tue], card("2027-02-12"), { plannedDates: twice }), null, "Friday's run is still to do");
+  // Without plan information (or planned once) the old rule holds: moved after logging.
+  assert.equal(LB.logForCard([tue], card("2027-02-12")).id, "tue");
+  assert.equal(LB.logForCard([tue], card("2027-02-11"), { plannedDates: () => ["2027-02-11"] }).id, "tue");
+  // Tuesday's logged run moved to Wednesday; Friday's still planned: Wednesday has it.
+  const moved = () => ["2027-02-10", "2027-02-12"];
+  assert.equal(LB.logForCard([tue], card("2027-02-10"), { plannedDates: moved }).id, "tue");
+  assert.equal(LB.logForCard([tue], card("2027-02-12"), { plannedDates: moved }), null);
+  // Both logged on their own days: each card has its own.
+  const fri = { ...tue, id: "fri", planDate: "2027-02-12" };
+  assert.equal(LB.logForCard([tue, fri], card("2027-02-12"), { plannedDates: twice }).id, "fri");
+});
+
 test("ticked subset: logs only those sets and hitTarget reflects it", () => {
   const card = { slotId: "lp:squat", exercise: "back-squat", name: "Back Squat", kind: "lift", lift: "squat", sets: 4, reps: 5,
     planDate: "2026-12-02", weekId: "2026-11-30", programKey: "powerlifting" };

@@ -9,7 +9,7 @@
 // enough. Drafts and set ticks use the same key.
 
 import * as G from "../gen/index.js";
-import { STATE, now, setTicksFor, maxes, position, currentPaces, activeProgram } from "../state.js";
+import { STATE, now, setTicksFor, maxes, position, currentPaces, activeProgram, weekPlan } from "../state.js";
 import { logLine } from "../engine/copytext.js";
 import { fmtTime } from "../engine/paces.js";
 import { cardFor, logForCard, lastLogFor } from "../engine/logbook.js";
@@ -32,8 +32,11 @@ const draftFor = key => (STATE.drafts && STATE.drafts[key]) || {};
 const repsOf = r => Array.isArray(r) ? r[0] : r;
 const weekOf = d => G.weekIdAt(d);
 
-// This card's entry this week, if logged.
-export const loggedFor = card => logForCard(STATE.logs, card, { weekOf });
+// This card's entry this week, if logged. plannedDates tells a slot planned
+// on several days this week (hybrid easy runs, Hyrox race week) apart from a
+// session moved to another day after logging.
+export const plannedDatesIn = weekId => slotId => weekPlan(weekId).filter(d => d.sessions.some(s => s.parts.some(p => p.slotId === slotId))).map(d => d.date);
+export const loggedFor = card => logForCard(STATE.logs, card, { weekOf, plannedDates: card.weekId ? plannedDatesIn(card.weekId) : null });
 export const isLoggable = part => part.kind !== "note";
 
 // Small progress line so a part-finished lift is obvious at a glance. Always

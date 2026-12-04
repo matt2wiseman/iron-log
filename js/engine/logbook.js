@@ -190,21 +190,38 @@ export function updateWodLog(book, logId, w, ctx){
 // A log is "this card's entry" when it was logged against the same slot for
 // the same planned date. Old logs (no planDate) match on the weekday they
 // were logged under, within the same training week. A session moved to
-// another day after logging keeps its log: a slot is planned once a week, so
-// the same slot logged earlier in the card's week is this card's entry.
-export function logForCard(logs, card, { weekOf = weekIdAt } = {}){
+// another day after logging keeps its log: the same slot logged on another
+// day of the card's week is this card's entry.
+// Some weeks plan one slot on several days (hybrid easy runs, Hyrox elite
+// easy work, Hyrox race week). plannedDates(slotId) -> the week's dates that
+// plan it; with two or more, a log made on one of those days stays that day's,
+// and only a log whose day no longer plans the slot (moved in the day editor)
+// goes to the nearest of them without its own log (release QA: logging
+// Tuesday's easy run showed Friday's as done, so Friday's could not be logged).
+export function logForCard(logs, card, { weekOf = weekIdAt, plannedDates = null } = {}){
   const ids = new Set([card.slotId, card.slotId.replace(/:test$/, ""), `${card.slotId.replace(/:test$/, "")}:test`]);
-  let legacy = null, moved = null;
+  let legacy = null;
+  const others = [];
   for(const l of logs){
     if(!ids.has(l.exerciseId)) continue;
     if(l.planDate){
       if(l.planDate === card.planDate) return l;
-      if(!moved && weekOf && l.exerciseId === card.slotId && card.weekId && weekOf(l.planDate) === card.weekId) moved = l;
+      if(weekOf && l.exerciseId === card.slotId && card.weekId && weekOf(l.planDate) === card.weekId) others.push(l);
       continue;
     }
     if(!legacy && weekOf && l.day === card.day && weekOf(l.date) === card.weekId) legacy = l;
   }
-  return moved || legacy;
+  if(!others.length) return legacy;
+  const planned = plannedDates ? plannedDates(card.slotId) || [] : [];
+  if(planned.length < 2) return others[0];
+  const free = planned.filter(d => !logs.some(x => ids.has(x.exerciseId) && x.planDate === d));
+  const gap = (a, b) => Math.abs(Date.parse(`${a}T12:00:00Z`) - Date.parse(`${b}T12:00:00Z`));
+  for(const l of others){
+    if(planned.includes(l.planDate)) continue;
+    const near = free.slice().sort((a, b) => gap(a, l.planDate) - gap(b, l.planDate) || (a < b ? -1 : 1))[0];
+    if(near === card.planDate) return l;
+  }
+  return legacy;
 }
 
 // The most recent earlier log of the same exercise (any program), for "Last time".
