@@ -49,13 +49,18 @@ function sourceLine(m){
   return t("lifts.src.user", { date: fmtDate(m.updatedAt) });
 }
 
-// Exercises the current week's plan loads from a max, in plan order.
+// Exercises the current week's plan loads from a max, in plan order, and
+// the estimate the plan uses for any of them with no max of its own
+// (release QA: these showed "No max yet" while Today prescribed a weight).
 function planLifts(){
-  const seen = new Set(), out = [];
+  const seen = new Set(), out = [], est = {};
   for(const d of weekPlan()) for(const x of d.sessions) for(const p of x.parts){
-    if(p.kind !== "lift" || !p.exercise || p.prescription?.loadMode === "bodyweight" || seen.has(p.exercise)) continue;
+    if(p.kind !== "lift" || !p.exercise || p.prescription?.loadMode === "bodyweight") continue;
+    if(p.prescription?.estimateKg > 0 && !est[p.exercise]) est[p.exercise] = { kg: p.prescription.estimateKg, from: p.prescription.estimateFrom };
+    if(seen.has(p.exercise)) continue;
     seen.add(p.exercise); out.push(p.exercise);
   }
+  out.estimates = est;
   return out;
 }
 
@@ -81,8 +86,17 @@ function renderRunning(){
   </div>`;
 }
 
-function maxCard(exercise, m){
+function maxCard(exercise, m, est){
   const editing = STATE.editingLift === exercise;
+  if(!m && est && !editing) return `<div class="card max-card">
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
+      <div class="xsmall muted" style="text-transform:uppercase;line-height:1.2">${esc(nameOf(exercise))}</div>
+      <button class="edit-lift-btn" data-lift="${esc(exercise)}" aria-label="Edit ${esc(nameOf(exercise))} max" style="background:none;border:none;cursor:pointer;padding:0">${iconSpan('pencil',13,'#8B8F96')}</button>
+    </div>
+    <div class="small muted" style="margin-top:6px">${esc(t("lifts.none"))}</div>
+    <div class="xsmall accent" style="margin-top:2px">${esc(est.from ? t("lifts.src.ratio", { kg: est.kg, original: nameOf(est.from) }) : t("lifts.src.estimate"))}</div>
+    ${liftErrorLine(exercise)}
+  </div>`;
   return `<div class="card max-card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
       <div class="xsmall muted" style="text-transform:uppercase;line-height:1.2">${esc(nameOf(exercise))}</div>
@@ -106,9 +120,9 @@ export function renderLifts(){
   html += `<div style="margin-bottom:16px">
     <div class="disp" style="font-size:24px;text-transform:uppercase;font-weight:600">${esc(t("lifts.title"))}</div>
     <p class="xsmall muted" style="margin-top:4px">${esc(t("lifts.help"))}</p>
-    ${Object.values(tms).some(m => m.estimate) ? `<p class="xsmall muted" style="margin-top:4px">${esc(t("lifts.estimates"))}</p>` : ''}</div>`;
+    ${Object.values(tms).some(m => m.estimate) || inPlan.some(k => !tms[k] && inPlan.estimates[k]) ? `<p class="xsmall muted" style="margin-top:4px">${esc(t("lifts.estimates"))}</p>` : ''}</div>`;
   const group = (title, list) => list.length ? `<div style="margin-bottom:20px"><div class="xsmall muted" style="text-transform:uppercase;margin-bottom:8px">${esc(title)}</div>
-    <div class="grid2">${list.map(k => maxCard(k, tms[k])).join('')}</div></div>` : '';
+    <div class="grid2">${list.map(k => maxCard(k, tms[k], (inPlan.estimates || {})[k])).join('')}</div></div>` : '';
   html += group(t("lifts.inPlan"), inPlan) + group(t("lifts.other"), other);
 
   // PR history: records from the logs, then the old app's list.

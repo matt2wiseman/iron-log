@@ -84,3 +84,19 @@ test("A beginner rep-max check-in is never lighter than the LP weight it follows
   }
   assert.ok(seen.filter((x) => x.test).length >= 2, JSON.stringify(seen));
 });
+
+test("A planned lift with no max carries the estimate it is loaded from, for the Lifts tab", () => {
+  const program = "hybrid", tier = "advanced";
+  const settings = G.defaultProgramSettings(program, tier, { sex: "male" });
+  settings.daysPerWeek = 7;
+  settings.preferredWeekdays = [0, 1, 2, 3, 4, 5, 6];
+  const profile = { ...G.defaultProfile(), bodyweightKg: 84, sex: "male", activeProgram: program, programs: { [program]: settings } };
+  const state = G.newProgramState(program, { now: `${START}T08:00:00.000Z`, tms: { "front-squat": 115, "bench-press": 100, deadlift: 170 } });
+  const parts = weekDays(0).flatMap((d) => G.sessionsForDate(state, profile, null, [], d).sessions.flatMap((s) => s.parts));
+  const clean = parts.find((p) => p.exercise === "clean" && p.prescription.kg > 0);
+  assert.ok(clean, "the clean is loaded");
+  assert.equal(clean.prescription.estimateFrom, "front-squat");
+  assert.ok(clean.prescription.estimateKg > 0);
+  // A lift with its own max carries no estimate.
+  assert.ok(parts.filter((p) => p.exercise === "front-squat").every((p) => p.prescription.estimateKg == null));
+});

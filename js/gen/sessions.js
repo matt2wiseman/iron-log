@@ -258,7 +258,11 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
         else if (bi.block) {
           const tmx = tms[exercise] ?? variationEstimate(program, part, exercise, tms, { data, bodyweightKg: profile.bodyweightKg ?? null });
           rx = prescribeLift(part, { ...ctxBase, blockInfo: bi, ex: D.library.byId[exercise], tm: tmx?.kg ?? null, exerciseId: exercise });
-          if (rx && tmx?.estimate) rx.estimated = true;
+          if (rx && tmx?.estimate) {
+            rx.estimated = true;
+            // The Lifts tab lists this estimate for a lift with no max of its own.
+            if (!tms[exercise] && tmx.kg > 0) Object.assign(rx, { estimateKg: tmx.kg, estimateFrom: tmx.from ?? null });
+          }
         }
       } else if (part.kind === "accessory") {
         const sw = findSwap(allSwaps, { key: swapKey(part, "program"), altKeys: [swapKey(part, "session", x.session)], sessionKey: x.session, date: dateKey });

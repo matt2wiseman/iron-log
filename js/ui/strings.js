@@ -172,6 +172,7 @@ export const STRINGS = {
   "lifts.src.user": "Set by you {date}",
   "lifts.src.carried": "Carried over from before the upgrade",
   "lifts.src.estimate": "Estimated max",
+  "lifts.src.ratio": "about {kg} kg · estimated from {original}",
   "lifts.estimates": "Estimated maxes come from a guess or another lift, not from a test. Log your sets and they correct themselves.",
   "lifts.none": "No max yet",
   "lifts.goal": "Goal: {distance} in {time}",
