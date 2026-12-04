@@ -105,7 +105,7 @@ function header(card, extra = ''){
   const logged = loggedFor(card);
   return `<div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
       <div style="min-width:0">
-        <div class="disp" style="font-size:16px;font-weight:600">${esc(card.name)}${roleChip(cardRole(card.part))}${estimateChip(rx)}</div>
+        <div class="disp" style="font-size:16px;font-weight:600">${esc(card.name)}${roleChip(cardRole(card.part), { linear: linearFor(card) })}${estimateChip(rx)}</div>
         ${swapBadge(card)}
         ${extra}
       </div>
@@ -135,6 +135,10 @@ function postponedLine(card){
   const m = maxes(card.planDate)[def];
   return `<div class="xsmall muted postponed-line">${esc(ts("card.postponed", { original: G.exerciseName(G.defaultData().library, def), max: m ? `${m.kg} kg` : "current" }))}</div>`;
 }
+
+// Beginners (linear) see "check-in" where others see "test" (ux §6.4).
+const linearFor = card => G.isLinear(STATE.profile && STATE.profile.programs && STATE.profile.programs[card.programKey]);
+const testWord = (card, linearWord, word) => linearFor(card) ? linearWord : word;
 
 // "Week 3 of 6" for a lift that runs its own block (staggered programs).
 function liftWeekBadge(card){
@@ -207,7 +211,7 @@ export function liftCard(card){
     ${already ? loggedLine(already) : tickProgress(card.key, prefill.length)}
     <div style="margin-top:12px">${setRows(card, prefill, { weight: !bodyweight, weightLabel: added ? "Added kg" : "Weight kg" })}</div>
     <div class="xsmall accent form-error" role="alert"></div>
-    ${actions(already, "log-sets-btn", card.isTest ? "Log Test" : "Log Sets", "update-sets-btn")}
+    ${actions(already, "log-sets-btn", card.isTest ? testWord(card, "Log Check-in", "Log Test") : "Log Sets", "update-sets-btn")}
   </div>`;
 }
 
@@ -301,7 +305,7 @@ export function resultCard(card){
     <input type="text" class="result-input" style="margin-top:12px"
       value="${esc(draftFor(card.key).result ?? (already ? already.result : ''))}" placeholder="${esc(placeholder)}"/>
     <div class="xsmall accent form-error" role="alert"></div>
-    ${actions(already, "log-text-btn", card.isTest ? "Log Test Result" : "Log Result", "update-text-btn")}
+    ${actions(already, "log-text-btn", card.isTest ? testWord(card, "Log Check-in Result", "Log Test Result") : "Log Result", "update-text-btn")}
   </div>`;
 }
 

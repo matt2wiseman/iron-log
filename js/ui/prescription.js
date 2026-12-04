@@ -7,8 +7,8 @@ import { t } from "./strings.js";
 const ROLE_LABEL = { heavy: "Heavy", medium: "Medium", light: "Light", volume: "Volume", test: "Test", deload: "Deload",
   accessory: "", run: "Run" };
 
-export function roleChip(role){
-  const label = ROLE_LABEL[role] ?? role;
+export function roleChip(role, { linear = false } = {}){
+  const label = role === "test" && linear ? "Check-in" : ROLE_LABEL[role] ?? role;
   if(!role || !label) return '';
   const bg = role === "heavy" ? ACCENT : role === "test" ? GOOD : role === "volume" ? "#3B5B7A" : role === "deload" ? "#2D5D8A" : "#26292E";
   const fg = role === "heavy" || role === "test" ? "#121316" : role === "volume" || role === "deload" ? "#DCE8F4" : "#9CA0A7";

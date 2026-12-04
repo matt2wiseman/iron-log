@@ -11,6 +11,7 @@ import { swapMovements, condSwapKey } from "./cond-swap.js";
 import { prescribeLift, prescribeAccessory, prescribeSkill, prescribeConditioning, prescribeRun, liftBlockFor } from "./prescribe.js";
 import { planDateKey, weekIdAt, weekdayOf, dateKeyOf, daysBetween, isDateKey } from "./dates.js";
 import { WEEKDAY_NAMES, memo } from "./util.js";
+import { isLinear } from "./progress.js";
 
 export const WEEK_LABEL = { W: "Build", D: "Deload", T: "Taper", X: "Test week", R: "Race week" };
 const planCache = new Map();
@@ -290,7 +291,10 @@ export function planText(state, profile, data, logs, date, opts = {}) {
   const day = sessionsForDate(state, profile, data, logs, date, opts);
   const program = D.programs[state.program];
   const title = day.sessions.map((x) => x.label).join(" + ");
-  const wk = day.weekIndex != null ? `Week ${day.weekIndex + 1} of ${day.blockWeeks}${day.weekType !== "W" ? ` (${WEEK_LABEL[day.weekType]}${day.overdue ? ", overdue" : ""})` : ""}` : "";
+  // Beginners have no blocks, only a check-in (ux §6.4, as Program and Today say).
+  const linear = isLinear(profile.programs?.[state.program]);
+  const wk = linear ? (day.weekType === "X" ? `Check-in week${day.overdue ? " (overdue)" : ""}` : day.weekType === "D" ? "Lighter week" : "")
+    : day.weekIndex != null ? `Week ${day.weekIndex + 1} of ${day.blockWeeks}${day.weekType !== "W" ? ` (${WEEK_LABEL[day.weekType]}${day.overdue ? ", overdue" : ""})` : ""}` : "";
   const head = `${WEEKDAY_NAMES[day.weekday]} Workout${title ? ` - ${title}` : ""}\n${program.name || state.program}${wk ? ` - ${wk}` : ""}`;
   const parts = [head];
   if (day.notes.trim()) parts.push(`Warm-up & rehab:\n${day.notes.trim()}`);
@@ -302,6 +306,6 @@ export function planText(state, profile, data, logs, date, opts = {}) {
   });
   if (!lines.length) lines.push("Rest day");
   parts.push(lines.join("\n"));
-  if (day.notTestedThisBlock.length && day.weekType === "X") parts.push(`Not tested this block: ${day.notTestedThisBlock.map((c) => c.lift || c.sessionKey || c.id).join(", ")}`);
+  if (day.notTestedThisBlock.length && day.weekType === "X") parts.push(`${linear ? "Not in this check-in" : "Not tested this block"}: ${day.notTestedThisBlock.map((c) => c.lift || c.sessionKey || c.id).join(", ")}`);
   return asciiSafe(parts.join("\n\n"));
 }

@@ -407,3 +407,14 @@ test("P8: CrossFit test week: lighter metcons and an easy flush the day before a
   assert.ok(before.every((p) => p.prescription.flush || !/For time|AMRAP|Thruster/.test(p.prescription.text)), before.map((p) => p.prescription.text).join(" | "));
   for (const d of x) for (const p of partsOn(cfg, [], d)) if (p.kind === "conditioning" && !p.isTest && !p.prescription.flush) assert.ok(p.prescription.volumeFactor < 1 || /deload|easy/i.test(p.prescription.text), p.prescription.text);
 });
+
+test("Beginner copy plan says check-in, not test week", () => {
+  const cfg = setup("powerlifting", "beginner", { days: 3, L: 6 });
+  const xDay = daysOf(5).find((d) => partsOn(cfg, [], d).some((p) => p.isTest));
+  const text = G.planText(cfg.state, cfg.profile, null, [], xDay);
+  assert.match(text, /Check-in week/);
+  assert.doesNotMatch(text, /Week \d+ of \d+|Test week/);
+  assert.doesNotMatch(G.planText(cfg.state, cfg.profile, null, [], START), /Week \d+ of/);
+  const inter = setup("powerlifting", "intermediate", { days: 4, L: 8 });
+  assert.match(G.planText(inter.state, inter.profile, null, [], START), /Week 1 of 8/);
+});
