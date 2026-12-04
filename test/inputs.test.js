@@ -55,3 +55,12 @@ test("readSets: errors name the set; empty Log says so", () => {
   assert.deepEqual(readSets([{ reps: "8" }], {}).sets, [{ reps: 8, weight: 0 }], "bodyweight rows have no weight field");
 });
 
+
+test("readSets: a blank weight is an error where a weight is needed; 0 is accepted (REVIEW)", () => {
+  const r = readSets([{ reps: "5", weight: "" }, { reps: "5", weight: "0" }, { reps: "", weight: "" }], { weightRequired: true });
+  assert.deepEqual(r.errors.map(e => [e.row, e.field]), [[0, "weight"]]);
+  assert.match(r.errors[0].message, /^Set 1: enter the weight/);
+  assert.deepEqual(readSets([{ reps: "5", weight: "0" }], { weightRequired: true }).sets, [{ reps: 5, weight: 0 }]);
+  assert.deepEqual(readSets([{ reps: "8" }], { weightRequired: true }).sets, [{ reps: 8, weight: 0 }], "bodyweight rows have no weight field");
+  assert.deepEqual(readSets([{ reps: "5", weight: "" }]).sets, [{ reps: 5, weight: 0 }], "added-load rows: blank is bodyweight only");
+});

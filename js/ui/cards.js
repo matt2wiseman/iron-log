@@ -56,7 +56,7 @@ export function setRows(card, prefill, { weight = true, weightLabel = "Weight kg
       <input type="checkbox" class="settick" data-tickidx="${i}" ${ticks[i]?'checked':''} aria-label="Set ${i+1} done"/>
       <div class="setno">${i+1}</div>
       ${numInput('f-reps', p.reps ?? repsOf(card.reps) ?? '', '')}
-      ${weight ? numInput('f-weight', p.weight ? p.weight : '', '-') : `<div class="xsmall muted" style="text-align:center">bodyweight</div>`}
+      ${weight ? numInput('f-weight', p.weight || p.weight === 0 ? p.weight : '', '-') : `<div class="xsmall muted" style="text-align:center">bodyweight</div>`}
     </div>`;
   }
   return rows;

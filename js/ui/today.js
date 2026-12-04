@@ -297,18 +297,20 @@ export function attachTodayHandlers(){
     if(!c) return;
     const logId = el.dataset.logid;
     const repUnit = c.repUnit === "m" || c.repUnit === "s" ? c.repUnit : undefined;
+    // Added-load lifts (weighted pull-up) treat a blank as bodyweight only.
+    const weightRequired = !(c.rx && c.rx.loadMode === "addedLoad");
     // Log records only the ticked rows when some (not all) are ticked.
     const logBtn = el.querySelector('.log-sets-btn');
     if(logBtn) logBtn.onclick = () => {
       const rows = rawSetRows(el);
-      const r = readSets(rows, { repUnit, ticks: setTicksFor(c.key, rows.length) });
+      const r = readSets(rows, { repUnit, weightRequired, ticks: setTicksFor(c.key, rows.length) });
       if(r.errors.length) return showFormErrors(el, r.errors);
       const patch = LB.logSets(book(), c, r.sets, cardCtx(c));
       if(apply(patch)){ clearDraft(c.key); clearSetTicks(c.key); renderMain(); checkTestMax(c, patch.logs[0].id); }
     };
     const updBtn = el.querySelector('.update-sets-btn');
     if(updBtn && logId) updBtn.onclick = () => {
-      const r = readSets(rawSetRows(el), { repUnit });
+      const r = readSets(rawSetRows(el), { repUnit, weightRequired });
       if(r.errors.length) return showFormErrors(el, r.errors);
       if(apply(LB.updateSetLog(book(), logId, c, r.sets, cardCtx(c)))){ clearDraft(c.key); renderMain(); checkTestMax(c, logId); }
     };

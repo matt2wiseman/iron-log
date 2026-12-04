@@ -58,7 +58,10 @@ export function rowsToLog(rowCount, ticks){
 
 // Turn the raw rows of a set card into set details.
 //   rows:  [{ reps: "5", weight: "100" }]  (weight undefined for bodyweight)
-//   opts:  { repUnit, ticks }  ticks only when logging (not when updating)
+//   opts:  { repUnit, ticks, weightRequired }  ticks only when logging (not
+//          when updating); weightRequired: a set with reps but a blank weight
+//          is an error, not 0 kg (REVIEW "a blank weight is saved as 0"); an
+//          explicit 0 is still accepted
 // Returns { sets, errors, used } where errors are { row, field, message } and
 // row is the 0-based index; an empty result carries one { row: null } error.
 export function readSets(rows, opts = {}){
@@ -67,7 +70,8 @@ export function readSets(rows, opts = {}){
   used.forEach(i => {
     const r = rows[i] || {};
     const reps = checkReps(r.reps, opts.repUnit);
-    const weight = r.weight === undefined ? { value: 0 } : checkWeight(r.weight);
+    const blankWeight = opts.weightRequired && r.weight !== undefined && String(r.weight).trim() === "" && reps.value != null;
+    const weight = r.weight === undefined ? { value: 0 } : blankWeight ? { error: "enter the weight (type 0 if there was none)" } : checkWeight(r.weight);
     if(reps.error) errors.push({ row: i, field: "reps", message: `Set ${i + 1}: ${reps.error}` });
     if(weight.error) errors.push({ row: i, field: "weight", message: `Set ${i + 1}: ${weight.error}` });
     if(!reps.error && !weight.error && reps.value != null) sets.push({ reps: reps.value, weight: weight.value });
