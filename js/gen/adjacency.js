@@ -240,6 +240,19 @@ export function testCandidates(program, tier, template, days) {
   }
   return cands;
 }
+// Candidates for one lift's own test (staggered programs). A lift with no
+// heavy part in the week (CF Class 2 days: the press and the Olympic slot
+// are medium) is checked on its first part instead, so its clock can move on
+// rather than sit in a test week with nothing to log (release QA).
+export function liftTestCandidates(program, tier, template, days, lift) {
+  const cands = testCandidates(program, tier, template, days).filter((c) => c.kind === "lift" && c.lift === lift);
+  if (cands.length || program.testWeek?.mode !== "heavyBecomesTest") return cands;
+  for (let di = 0; di < days.length; di++) for (const x of days[di]) {
+    const p = partsForTier(program.sessions[x.session], tier).find((q) => q.kind === "lift" && q.lift === lift);
+    if (p) return [{ kind: "lift", lift, key: x.key, part: p.id, day: di }];
+  }
+  return [];
+}
 export function applyCandidate(program, tier, days, c) {
   const out = days.map((d) => d.map((x) => ({ ...x, testParts: x.testParts ? new Set(x.testParts) : undefined })));
   if (c.kind === "day") out[c.day] = c.sessions.filter((s) => sessionAvailable(program.sessions[s], tier)).map((s) => ({ key: s, session: s, origin: `test:${c.day}`, testSession: true }));
@@ -254,8 +267,7 @@ export function planTestWeek(program, rules, library, tier, template, layout, op
   const blocksOf = (iss) => new Set(iss.filter((i) => i.severity === "block").map((i) => `${i.ruleId}|${i.a}|${i.b}|${i.days}`));
   let base = blocksOf(evalX(days));
   const prio = program.testWeek?.priority || ["day", "lift", "run", "cond"];
-  let cands = testCandidates(program, tier, template, days);
-  if (opts.onlyLift) cands = cands.filter((c) => c.kind === "lift" && c.lift === opts.onlyLift);
+  let cands = opts.onlyLift ? liftTestCandidates(program, tier, template, days, opts.onlyLift) : testCandidates(program, tier, template, days);
   cands = cands.map((c, i) => ({ c, i })).sort((a, b) => prio.indexOf(a.c.kind) - prio.indexOf(b.c.kind) || a.i - b.i).map((x) => x.c);
   const tested = [], skipped = [];
   const usedDays = new Set();

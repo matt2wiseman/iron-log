@@ -42,7 +42,7 @@ function planTestWeekFirst(program, rules, library, tier, template, layout, opts
   const orig = A.testCandidates;
   // Reorder by wrapping the priority: candidates in `first` sort ahead of the rest.
   const days0 = A.resolveWeek(p2, tier, template, layout, { odd: true });
-  const cands = orig(p2, tier, template, days0);
+  const cands = opts.onlyLift ? A.liftTestCandidates(p2, tier, template, days0, opts.onlyLift) : orig(p2, tier, template, days0);
   // The program's first priority (hyrox: the time trial) stays first; last
   // block's skipped tests come next, then the rest in the usual order.
   const rank = (c) => (c.kind === prio[0] ? 0 : first.includes(candidateId(c)) ? 1 : 2);
@@ -278,7 +278,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
       const ex = D.library.byId[exercise];
       parts.push({ slotId: rx.isTest ? `${slotId}:test` : slotId, partId: part.id, kind: part.kind, lift: lift ?? null, role: rx.role ?? part.role ?? null, exercise,
         name: partName(program, part, rx, ex, exercise),
-        ...(swapped ? { swapped } : {}), ...(postponed ? { postponed: true } : {}), isTest: !!rx.isTest, prescription: rx });
+        ...(swapped ? { swapped } : {}), ...(postponed ? { postponed: true } : {}), ...(pos.staggered ? { weekType: wt } : {}), isTest: !!rx.isTest, prescription: rx });
     }
     if (!parts.length) return;
     // boutVisit: the template's visit (1 = AM / first, 2 = PM), from the entry's origin "day:visit".

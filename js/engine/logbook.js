@@ -30,7 +30,10 @@ export function cardFor(day, session, part){
     key: `${day.date}|${part.slotId}`, slotId: part.slotId, exercise: part.exercise, name: part.name,
     kind: part.kind, lift: part.lift, role: part.isTest ? "test" : part.role, programKey: day.program,
     sessionKey: session.sessionKey, partId: part.partId, planDate: day.date, day: DAY_ORDER[weekdayOf(day.date)],
-    weekId: day.weekId, blockId: day.blockId, weekType: rx.deload ? "D" : rx.taper ? "T" : day.weekType,
+    // A lift on its own clock (CF Class) logs its own week type, not the
+    // day's: the day reads "X" whenever any lift tests, and the LP fold skips
+    // X-week logs (release QA).
+    weekId: day.weekId, blockId: day.blockId, weekType: rx.deload ? "D" : rx.taper ? "T" : part.weekType || day.weekType,
     isTest: !!part.isTest, testProtocol: rx.testProtocol || (part.kind === "run" && part.isTest ? "timeTrial" : undefined),
     sets: rx.sets, reps: rx.reps, estimate: !!rx.estimated, repUnit: rx.repUnit, perSide: !!rx.perSide,
     rx, swapped: part.swapped || null, part,
