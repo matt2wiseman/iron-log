@@ -153,6 +153,7 @@ export function blockStatus(pos, { linear = false } = {}){
   if(!pos || pos.staggered) return "";
   const k = linear ? "prog.checkin" : "prog.block";
   if(pos.testOpen) return tp(`${k}.testOpen`);
+  if(pos.testSkipped) return tp(`${k}.testSkipped`);
   if(pos.overdue) return tp(`${k}.overdue`);
   const lay = pos.layout || "";
   if(pos.weekType === "R") return "";

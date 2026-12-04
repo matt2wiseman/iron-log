@@ -162,9 +162,12 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   // build week with last block's test still loggable (staggered: its lifts).
   if (pos?.overdue) out.overdueWeeks = pos.overdueWeeks;
   if (pos?.testOpen) out.testOpen = true;
+  if (pos?.testSkipped) out.testSkipped = true;
   if (pos?.staggered) {
     const open = Object.values(pos.perLift).filter((p) => p.testOpen).map((p) => p.lift);
-    const late = Object.values(pos.perLift).filter((p) => p.overdue && !p.testOpen).map((p) => p.lift);
+    const late = Object.values(pos.perLift).filter((p) => p.overdue && !p.testOpen && !p.testSkipped).map((p) => p.lift);
+    const skippedLifts = Object.values(pos.perLift).filter((p) => p.testSkipped).map((p) => p.lift);
+    if (skippedLifts.length) out.skippedLifts = skippedLifts;
     if (open.length) out.testOpenLifts = open;
     if (late.length) out.overdueLifts = late;
   }
@@ -366,8 +369,8 @@ export function planText(state, profile, data, logs, date, opts = {}) {
   const title = day.sessions.map((x) => x.label).join(" + ");
   // Beginners have no blocks, only a check-in (ux §6.4, as Program and Today say).
   const linear = isLinear(profile.programs?.[state.program]);
-  const wk = linear ? (day.weekType === "X" ? `Check-in week${day.overdue ? " (overdue)" : ""}` : day.testOpen ? "Check-in still open" : day.weekType === "D" ? "Lighter week" : "")
-    : day.weekIndex != null ? `Week ${day.weekIndex + 1} of ${day.blockWeeks}${day.testOpen ? " (test still open)" : day.weekType !== "W" ? ` (${WEEK_LABEL[day.weekType]}${day.overdue ? ", overdue" : ""})` : ""}` : "";
+  const wk = linear ? (day.weekType === "X" ? `Check-in week${day.testSkipped ? " (skipped)" : day.overdue ? " (overdue)" : ""}` : day.testOpen ? "Check-in still open" : day.weekType === "D" ? "Lighter week" : "")
+    : day.weekIndex != null ? `Week ${day.weekIndex + 1} of ${day.blockWeeks}${day.testOpen ? " (test still open)" : day.weekType !== "W" ? ` (${WEEK_LABEL[day.weekType]}${day.testSkipped ? ", skipped" : day.overdue ? ", overdue" : ""})` : ""}` : "";
   const head = `${WEEKDAY_NAMES[day.weekday]} Workout${title ? ` - ${title}` : ""}\n${program.name || state.program}${wk ? ` - ${wk}` : ""}`;
   const parts = [head];
   if (day.notes.trim()) parts.push(`Warm-up & rehab:\n${day.notes.trim()}`);

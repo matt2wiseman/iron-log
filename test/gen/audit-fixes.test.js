@@ -471,6 +471,11 @@ test("M7: an overdue test can be skipped; from the second overdue week it's a no
     const skipped = { ...cfg.state, events: [...cfg.state.events, { type: "testSkipped", at: `${late1}T09:00:00.000Z`, weekId: late1, source: "user" }] };
     const next = G.positionAt(skipped, [], late2, { settings: cfg.settings });
     assert.equal(next.weekIndex, 0); assert.equal(next.startWeekId, late2); assert.equal(next.block, 1);
+    // The skipped week itself says so (Today drops the skip button).
+    const ds = day(late1, [], skipped);
+    assert.ok(ds.testSkipped && ds.weekType === "X", `${tier}: the skipped week is marked`);
+    assert.match(G.planText(skipped, cfg.profile, null, [], late1), tier === "beginner" ? /Check-in week \(skipped\)/ : /\(Test week, skipped\)/);
+    assert.ok(!day(late1).testSkipped);
     // Not skipped: the second overdue week trains as the last build week, test still open.
     const d2 = day(late2);
     assert.equal(d2.weekType, "W", `${tier}: training as normal`);
@@ -496,9 +501,9 @@ test("M7: an overdue test can be skipped; from the second overdue week it's a no
 
 test("M7: Today words for the skip and the open test, test and check-in", async () => {
   const S = await import("../../js/ui/strings.js");
-  for (const k of ["today.test.skip", "today.checkin.skip", "today.test.open", "today.checkin.open", "card.stillToDo.open", "card.stillToDo.openCheckin"]) assert.ok(S.t(k) && S.t(k) !== k, k);
+  for (const k of ["today.test.skip", "today.checkin.skip", "today.test.open", "today.checkin.open", "card.stillToDo.open", "card.stillToDo.openCheckin", "today.test.skipped", "today.checkin.skipped", "today.test.liftsSkipped", "today.checkin.liftsSkipped"]) assert.ok(S.t(k) && S.t(k) !== k, k);
   assert.equal(S.t("today.checkin.skip"), "Skip the check-in");
-  assert.ok(!/test/i.test(S.t("today.checkin.open")) && !/test/i.test(S.t("today.checkin.overdue")), "no test words for beginners");
+  for (const k of ["today.checkin.open", "today.checkin.overdue", "today.checkin.skipped", "today.checkin.liftsSkipped"]) assert.ok(!/test/i.test(S.t(k)), `no test words for beginners: ${k}`);
 });
 
 test("M3: a Hyrox lift whose test clashes in the layout is tested next block, its session moved", () => {

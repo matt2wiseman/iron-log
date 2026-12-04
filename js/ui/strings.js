@@ -45,6 +45,8 @@ export const STRINGS = {
   "today.test.overdue": "Test week overdue. Log your tests this week, or skip the test and your next block starts on Monday. Next week training carries on as normal, with the test still open.",
   // Audit M7: skip an overdue test; from the second overdue week, a normal week with the test still open.
   "today.test.skip": "Skip the test",
+  "today.test.skipped": "Test skipped. Your next block starts on Monday off your current maxes. You can still log a test below this week.",
+  "today.test.liftsSkipped": "Skipped: {lifts}. Each restarts at week 1 on Monday.",
   "today.test.open": "Test still open. This is a normal training week. Last week's tests are below if you still want to log one; your next block starts next week either way.",
   "today.test.liftsOpen": "Test still open for {lifts}: it's below if you still want to log it. Training carries on as normal.",
   "today.test.lifts": "Test week for {lifts}. {plan}. Each restarts at week 1 off its new max.",
@@ -62,6 +64,8 @@ export const STRINGS = {
   "today.checkin": "Check-in week. One hard set on each main lift to see how far you've come. {plan}. Then you keep adding weight each session.",
   "today.checkin.overdue": "Check-in overdue. Do it this week, or skip it and keep adding weight each session. Next week training carries on as normal, with the check-in still open.",
   "today.checkin.skip": "Skip the check-in",
+  "today.checkin.skipped": "Check-in skipped. Keep adding weight each session; normal training is back on Monday.",
+  "today.checkin.liftsSkipped": "Check-in skipped for {lifts}.",
   "today.checkin.open": "Check-in still open. This is a normal training week. Last week's check-in is below if you still want to do it.",
   "today.checkin.liftsOpen": "Check-in still open for {lifts}: it's below if you still want to do it. Training carries on as normal.",
   "today.checkin.lifts": "Check-in week for {lifts}. {plan}. Then you keep adding weight each session.",

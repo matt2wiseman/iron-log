@@ -54,7 +54,8 @@ function testPlan(week, onlyLifts = null){
 // race block's taper leads to the race, not a test week.
 const CHECKIN = { "today.test": "today.checkin", "today.test.overdue": "today.checkin.overdue", "today.test.lifts": "today.checkin.lifts",
   "today.test.liftsOverdue": "today.checkin.liftsOverdue", "today.notTested": "today.notCheckedIn", "today.test.skip": "today.checkin.skip",
-  "today.test.open": "today.checkin.open", "today.test.liftsOpen": "today.checkin.liftsOpen", "card.stillToDo.open": "card.stillToDo.openCheckin" };
+  "today.test.open": "today.checkin.open", "today.test.liftsOpen": "today.checkin.liftsOpen", "card.stillToDo.open": "card.stillToDo.openCheckin",
+  "today.test.skipped": "today.checkin.skipped", "today.test.liftsSkipped": "today.checkin.liftsSkipped" };
 function bannerWords(pos){
   const linear = G.isLinear(settingsFor()), race = !!(pos && /R/.test(pos.layout || ""));
   return (key, vars) => t(linear && CHECKIN[key] ? CHECKIN[key] : race && key === "today.taper" ? "today.taper.race" : key, vars);
@@ -79,15 +80,18 @@ function planBanner(day){
     const openLine = open.length ? `<div class="xsmall muted" style="margin-top:6px">${esc(t("today.test.liftsOpen", { lifts: open.join(", ") }))}</div>` : "";
     if(lifts.length){
       const names = lifts.map(l => liftName(l));
-      const late = lifts.filter(l => pos.perLift[l] && pos.perLift[l].overdue);
+      const late = lifts.filter(l => pos.perLift[l] && pos.perLift[l].overdue && !pos.perLift[l].testSkipped);
+      const skippedNames = lifts.filter(l => pos.perLift[l] && pos.perLift[l].testSkipped).map(l => liftName(l));
+      const skippedLine = skippedNames.length ? `<div class="xsmall muted" style="margin-top:6px">${esc(t("today.test.liftsSkipped", { lifts: skippedNames.join(", ") }))}</div>` : "";
       const plan = testPlan(weekPlan(day.weekId), lifts) || "Any day this week";
       return box("test", "trend", GOOD, lead(t("today.test.lifts", { lifts: names.join(", "), plan }), GOOD)
-        + (late.length ? `<div class="xsmall accent" style="margin-top:6px">${esc(t("today.test.liftsOverdue", { lifts: late.map(l => liftName(l)).join(", ") }))}</div>${skip(late)}` : "") + openLine + notTested);
+        + (late.length ? `<div class="xsmall accent" style="margin-top:6px">${esc(t("today.test.liftsOverdue", { lifts: late.map(l => liftName(l)).join(", ") }))}</div>${skip(late)}` : "") + skippedLine + openLine + notTested);
     }
     return open.length ? box("info", "refresh", "#7FA7D9", openLine.replace(' style="margin-top:6px"', "")) : "";
   }
   if(day.testOpen) return box("info", "refresh", "#7FA7D9", lead(t("today.test.open"), "#7FA7D9"));
   if(day.weekType === "X"){
+    if(day.testSkipped) return box("info", "refresh", "#7FA7D9", lead(t("today.test.skipped"), "#7FA7D9"));
     if(day.overdue) return box("warn", "refresh", ACCENT, lead(t("today.test.overdue"), ACCENT) + skip(null) + notTested);
     const plan = testPlan(weekPlan(day.weekId)) || "Tests through the week";
     return box("test", "trend", GOOD, lead(t("today.test", { plan }), GOOD) + notTested);

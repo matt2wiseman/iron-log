@@ -133,7 +133,7 @@ function foldClock({ program, programKey, settings, events, logs, target, anchor
     const type = layout[idx];
     const tested = tests.has(w);
     const early = tested && type !== "X" && type !== "R" && idx > 0;
-    if (w === target) return describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied });
+    if (w === target) return describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied, skippedNow: type === "X" && !tested && skipped.has(w) });
     // advance one week
     const last = idx >= L - 1;
     if (type === "R" || early || (type === "X" && (tested || skipped.has(w)))) { block++; startBlock(addWeeks(w, 1), 0); }
@@ -146,7 +146,7 @@ function foldClock({ program, programKey, settings, events, logs, target, anchor
   }
 }
 
-function describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied }) {
+function describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied, skippedNow = false }) {
   const s = settingsAt(settings, events, target);
   const testOpen = !early && layout[idx] === "X" && overdue >= OPEN_TEST_FROM;
   const type = early ? "X" : testOpen ? "W" : layout[idx];
@@ -155,6 +155,8 @@ function describe({ program, settings, events, target, block, blockStart, idx, L
   const flags = weekFlags(program, s.tier, buildIndex, { every: compWeekEvery(program, s.tier) });
   return { block, blockId: `${program.key}:${blockStart}${lift ? ":" + lift : ""}`, startWeekId: blockStart, weekId: target,
     weekIndex: idx, weekType: type, buildIndex, flags, overdue: overdue > 0, overdueWeeks: overdue, testedEarly: early, ...(testOpen ? { testOpen: true } : {}),
+    // The user skipped this test week's test (M7): the next block starts next week.
+    ...(skippedNow ? { testSkipped: true } : {}),
     blockWeeks: L, layout, race, tier: s.tier, ...(lift ? { lift } : {}), impliedEvents: implied.slice() };
 }
 
