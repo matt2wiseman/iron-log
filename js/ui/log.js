@@ -6,6 +6,11 @@ import * as LB from "../engine/logbook.js";
 import { ACCENT, ICONS, esc, fmtDate, iconSpan } from "./html.js";
 import { swappedFromName } from "./cards.js";
 
+// History lists the newest 60 first; "Show older" adds 60 more (release QA:
+// an upgraded user's old sessions dropped off the list after a few weeks).
+const PAGE = 60;
+let shown = PAGE;
+
 export function renderLog(){
   let html = `<div class="flex-gap" style="margin-bottom:16px">
     <button class="pill ${STATE.logSubTab==='history'?'active':''}" data-logsub="history">History</button>
@@ -54,7 +59,8 @@ function renderLogResults(){
   if(!filtered.length){
     return `<div class="card small muted">${STATE.logs.length===0 ? "Nothing logged yet." : "No matches for that search."}</div>`;
   }
-  return filtered.slice(0,60).map(l=>`<div class="card" style="padding:12px">
+  const more = filtered.length - shown;
+  return filtered.slice(0,shown).map(l=>`<div class="card" style="padding:12px">
     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
       <div class="small" style="font-weight:500;flex:1">${esc(logName(l))}
         ${l.isTest?`<span class="xsmall good" style="margin-left:6px">TEST</span>`:''}${swappedFromName(l) ? `<div class="xsmall muted">${esc(swappedFromName(l, true))}</div>` : ''}</div>
@@ -62,7 +68,8 @@ function renderLogResults(){
       <button class="hist-del-btn" data-logid="${esc(l.id)}" title="Delete"
         style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('trash',13,'#5c6067')}</button>
     </div>
-    <div class="xsmall muted tab-num" style="margin-top:2px;white-space:pre-line">${esc(logLine(l))}</div></div>`).join('');
+    <div class="xsmall muted tab-num" style="margin-top:2px;white-space:pre-line">${esc(logLine(l))}</div></div>`).join('')
+    + (more > 0 ? `<button class="btn btn-ghost" id="log-more">Show older (${more} more)</button>` : '');
 }
 
 export function attachLogHandlers(){
@@ -73,6 +80,8 @@ export function attachLogHandlers(){
     const res = document.getElementById('log-results');
     const paint = () => {
       res.innerHTML = renderLogResults();
+      const more = document.getElementById('log-more');
+      if(more) more.onclick = () => { shown += PAGE; paint(); document.getElementById('log-more')?.focus(); };
       res.querySelectorAll('.hist-del-btn').forEach(b=>{
         b.onclick = () => {
           const entry = STATE.logs.find(l=>l.id===b.dataset.logid);
@@ -82,7 +91,7 @@ export function attachLogHandlers(){
     };
     paint();
     const s = document.getElementById('log-search');
-    s.oninput = () => { STATE.logSearch = s.value; paint(); };
+    s.oninput = () => { STATE.logSearch = s.value; shown = PAGE; paint(); };
   } else {
     const add = document.getElementById('journal-add-btn');
     const inp = document.getElementById('journal-input');
