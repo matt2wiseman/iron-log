@@ -85,6 +85,8 @@ export function compactLibrary(lib) {
     progressions: lib.progressions,
     programRules: lib.programRules,
     legacyNames: lib.legacyNames,
+    // Hyrox stations and their alternatives (ux §4.3): the station swap sheet.
+    hyroxStations: { run: lib.hyroxStations.run, stations: lib.hyroxStations.stations },
   };
 }
 

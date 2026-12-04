@@ -7,6 +7,7 @@ import { positionAt, settingsAt, dayLayoutFor } from "./position.js";
 import { trainingMaxes } from "./tm.js";
 import { paces as pacesFor, latestTimeTrial } from "./paces.js";
 import { activeSwaps, findSwap, swapKey, upgradeSwapKeys } from "./swaps.js";
+import { swapMovements, condSwapKey } from "./cond-swap.js";
 import { prescribeLift, prescribeAccessory, prescribeSkill, prescribeConditioning, prescribeRun, liftBlockFor } from "./prescribe.js";
 import { planDateKey, weekIdAt, weekdayOf, dateKeyOf, daysBetween, isDateKey } from "./dates.js";
 import { WEEKDAY_NAMES, memo } from "./util.js";
@@ -206,8 +207,13 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
         if (sw) swapped = { from: part.exercise, swapId: sw.id, scope: sw.scope };
         rx = prescribeAccessory(part, { ...ctxBase, ex: D.library.byId[exercise], tm: tms[exercise]?.kg ?? null });
       } else if (part.kind === "skill") rx = prescribeSkill(part, ctxBase);
-      else if (part.kind === "conditioning") { rx = prescribeConditioning(part, ctxBase); exercise = rx?.exercise ?? null; }
-      else if (part.kind === "run") rx = prescribeRun(part, ctxBase);
+      else if (part.kind === "conditioning" || part.kind === "run") {
+        rx = part.kind === "run" ? prescribeRun(part, ctxBase) : prescribeConditioning(part, ctxBase);
+        exercise = part.kind === "run" ? exercise : rx?.exercise ?? null;
+        // A movement swapped inside it (ux §4.3): text and amounts rewritten.
+        if (rx) ({ rx, exercise, swapped } = swapMovements(part, rx, { program, library: D.library,
+          find: (id) => findSwap(allSwaps, { key: condSwapKey(id), altKeys: [condSwapKey(id, "session", x.session, part.id)], sessionKey: x.session, date: dateKey }) }));
+      }
       else if (part.kind === "note") rx = { kind: "note", text: part.text };
       if (!rx) continue;
       const ex = D.library.byId[exercise];

@@ -18,5 +18,6 @@ export { defaultProfile, defaultProgramSettings, newProgramState, suggestLevel, 
   acceptTemplateOffer, previewPlanChange, applyPlanChange, saveLayout, resetLayout, dayNoteFor, pauseProgram, resumeProgram, RESUME_WITHIN_WEEKS, effectiveWeekFor } from "./profile.js";
 export { migrate, isMigrated, ARCHIVE_KEY } from "./migrate.js";
 export { isLinear, cleanSessionStreak } from "./progress.js";
+export { condSwapKey, convertAmount, findMovements, partMovements, rewriteMovement, swapMovements, stationOf, movementCandidates } from "./cond-swap.js";
 export { RECOMMENDED_BLOCK_WEEKS, recommendedBlockWeeks, DAY_WORDS, sessionItems, describeDays } from "./guidance.js";
 export { GEAR_CHECKLIST, GEAR_IDS, ALWAYS_AVAILABLE, NOT_ON_CHECKLIST, isFullGym, expandEquipment, missingEquipment, checklistFor } from "./equipment.js";
