@@ -3,20 +3,21 @@
 import { isThisTrainingWeek } from "./dates.js";
 import { defaultData, exerciseName } from "../gen/index.js";
 
-export function setsSummary(sd){
+// `unit` ("m" or "s") follows each count for carries, lunges and holds.
+export function setsSummary(sd, unit = ""){
   if(!sd || !sd.length) return "";
   const allSame = sd.every(s => s.reps===sd[0].reps && s.weight===sd[0].weight);
   if(allSame){
-    return sd[0].weight ? `${sd.length} x ${sd[0].reps} @ ${sd[0].weight}kg` : `${sd.length} x ${sd[0].reps}`;
+    return sd[0].weight ? `${sd.length} x ${sd[0].reps}${unit} @ ${sd[0].weight}kg` : `${sd.length} x ${sd[0].reps}${unit}`;
   }
-  return sd.map(s => s.weight ? `${s.reps}@${s.weight}kg` : `${s.reps}`).join(", ");
+  return sd.map(s => s.weight ? `${s.reps}${unit}@${s.weight}kg` : `${s.reps}${unit}`).join(", ");
 }
 
 export function logLine(l){
   if(l.type==="strength" || l.type==="accessory"){
     // Pull-up loads are added weight, so show them as +kg.
     if(l.setDetails && l.setDetails.length){
-      const t = setsSummary(l.setDetails);
+      const t = setsSummary(l.setDetails, l.repUnit === "m" || l.repUnit === "s" ? l.repUnit : "");
       return l.lift === "weightedPullup" || l.exercise === "weighted-pull-up" ? t.replace(/@ ?(?=\d)/g, m => m + "+") : t;
     }
     if(l.reps == null) return "No sets recorded";

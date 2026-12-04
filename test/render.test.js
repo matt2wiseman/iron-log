@@ -60,3 +60,10 @@ test("copy text: plain Unicode by default, no WHOOP wording", () => {
     "Wednesday Workout\n\nHandstand - hold - 3  30s\n\nNotes:\nFelt \"sharp\"");
   assert.equal(buildDayCopyText("Thursday", logs, journal, null, { now }), null);
 });
+
+test("logLine shows metres and seconds for distance and time sets (release QA)", () => {
+  const sd = [{ reps: 20, weight: 20 }, { reps: 20, weight: 20 }];
+  assert.equal(logLine({ type: "strength", repUnit: "m", setDetails: sd }), "2 x 20m @ 20kg");
+  assert.equal(logLine({ type: "accessory", repUnit: "s", setDetails: [{ reps: 30, weight: null }, { reps: 45, weight: null }] }), "30s, 45s");
+  assert.equal(logLine({ type: "strength", setDetails: sd }), "2 x 20 @ 20kg");
+});

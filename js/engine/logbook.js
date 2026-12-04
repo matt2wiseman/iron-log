@@ -213,7 +213,13 @@ export function lastLogFor(logs, card, excludeId){
   const byDate = (a, b) => (a.date < b.date ? 1 : a.date > b.date ? -1 : 0);
   const base = card.slotId.replace(/:test$/, "");
   const prior = logs.filter(l => l.id !== excludeId && l.type !== "customWod");
-  const same = prior.filter(l => l.exerciseId && l.exerciseId.replace(/:test$/, "") === base && !l.isTest).sort(byDate)[0];
+  // In this slot, a log done as a substitute counts only while the card shows
+  // that substitute; after switching back the original's own logs count
+  // (ux §4.7; release QA: a reverted run or Hyrox station showed the
+  // substitute's last result).
+  const sw = card.swapped;
+  const sameDone = l => sw ? l.swappedFrom === sw.from && (l.exerciseName === card.name || (has(card.exercise) && card.exercise !== "run" && l.exercise === card.exercise)) : !l.swappedFrom;
+  const same = prior.filter(l => l.exerciseId && l.exerciseId.replace(/:test$/, "") === base && !l.isTest && sameDone(l)).sort(byDate)[0];
   if(same) return same;
   if(!has(card.exercise) || card.exercise === "run") return null;
   return prior.filter(l => l.exercise === card.exercise && !l.isTest).sort(byDate)[0] || null;

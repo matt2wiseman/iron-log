@@ -139,3 +139,20 @@ test("journal notes can be added, edited and deleted", () => {
   assert.equal(LB.deleteJournal(ed, "j2").journal.length, 1);
   assert.equal(LB.updateJournal(book, "j1", "   ", ctx), null);
 });
+
+test("Last time follows what was done: a substitute's log only shows on the swapped card (release QA)", () => {
+  const card = { slotId: "hyrox:lowerSleds:cond1", exercise: "sled-push", name: "Sled Push", swapped: null };
+  const swappedCard = { ...card, exercise: "unpowered-treadmill-push", name: "Unpowered Treadmill Push", swapped: { from: "sled-push", scope: "program" } };
+  const orig = { id: "o", date: "2027-01-01T08:00:00.000Z", type: "conditioning", exerciseId: card.slotId, exercise: "sled-push", exerciseName: "Sled Push", result: "6:10" };
+  const sub = { id: "s", date: "2027-01-04T08:00:00.000Z", type: "conditioning", exerciseId: card.slotId, exercise: "unpowered-treadmill-push", exerciseName: "Unpowered Treadmill Push", swappedFrom: "sled-push", result: "9:45" };
+  assert.equal(LB.lastLogFor([sub, orig], swappedCard).id, "s");
+  assert.equal(LB.lastLogFor([sub, orig], card).id, "o", "switched back: the original's own last result");
+  assert.equal(LB.lastLogFor([sub], card), null);
+  // Runs log exercise "run" whatever was done; the name tells them apart.
+  const run = { slotId: "hybrid:int:run", exercise: "run", name: "Run", swapped: null };
+  const tread = { ...run, name: "Treadmill Run", swapped: { from: "run", scope: "program" } };
+  const r1 = { id: "r1", date: "2026-12-08T08:00:00.000Z", type: "run", exerciseId: run.slotId, exercise: "run", exerciseName: "Run", result: "8 km" };
+  const r2 = { id: "r2", date: "2026-12-15T08:00:00.000Z", type: "run", exerciseId: run.slotId, exercise: "run", exerciseName: "Treadmill Run", swappedFrom: "run", result: "1.7 km" };
+  assert.equal(LB.lastLogFor([r2, r1], tread).id, "r2");
+  assert.equal(LB.lastLogFor([r2, r1], run).id, "r1");
+});
