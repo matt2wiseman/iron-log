@@ -10,6 +10,7 @@ export const QUALIFYING_ROLES = ["heavy", "medium", "volume"];
 export const WINDOW_DAYS = 21, WINDOW_SIZE = 3;
 export const BUDGET = { lower: 0.025, upper: 0.02 };
 export const FALL_BELOW = 0.97, FALL_FLOOR = 0.95;
+export const PROBE_AGREE = 0.05;
 
 const LOWER_PATTERNS = /^(squat|hinge|lunge|singleLeg|hipExtension|kneeFlexion|kneeExtension|calf|olympic|carry|sled)/i;
 // "lower" or "upper" for an exercise: program lift bodyHalf, else LIB pattern.
@@ -65,6 +66,18 @@ export function updateTrainingMax(tm, item, ctx = {}) {
       }
       state.kg = best; state.window = []; reason = "test";
     } else reason = "invalidTest";
+  } else if (state.kg == null && item.findRir != null && QUALIFYING_ROLES.includes(item.role) && ctx.estimateMax !== false) {
+    // No max yet (audit M1, §h.2 step 4): a "find your weight" session at the
+    // prescribed RIR gives a provisional e1RM; two sessions within 21 days
+    // that agree within 5% set the max (their mean) as an estimate.
+    const q = (item.setDetails || []).filter((s) => validSet(s) && s.reps <= 10);
+    if (q.length) {
+      const v = Math.max(...q.map((s) => setValue(s, setRir(s) ?? item.findRir)));
+      state.probe = [...(state.probe || []).filter((w) => daysBetween(w.date, date) <= WINDOW_DAYS), { date, v }].slice(-2);
+      const [a, b] = state.probe;
+      if (b && Math.abs(a.v - b.v) <= PROBE_AGREE * Math.max(a.v, b.v)) { state.kg = (a.v + b.v) / 2; state.probe = []; reason = "found"; }
+      else reason = "probe";
+    } else reason = "notQualifying";
   } else if (QUALIFYING_ROLES.includes(item.role) && !item.estimate && !ctx.testsOnly && ctx.estimateMax !== false) {
     const q = (item.setDetails || []).filter(validSet).map((s) => ({ ...s, rir: setRir(s) ?? (s.amrap ? 0 : null) }))
       .filter((s) => s.reps <= 6 && s.rir != null && s.rir <= 3);
@@ -107,6 +120,7 @@ export function trainingMaxFold(exercise, seeds, logs, ctx = {}) {
     const r = updateTrainingMax(tm, it, ctx);
     tm = r.tm;
     if (r.change.reason === "seed") { estimate = !!it.estimate; source = it.source ?? "user"; updatedAt = it.date; pendingConfirm = null; }
+    else if (r.change.reason === "found") { estimate = true; source = "training"; updatedAt = it.date; }
     else if (["test", "raise", "capped", "fall"].includes(r.change.reason)) { estimate = false; source = r.change.reason === "test" ? "test" : "training"; updatedAt = it.date; }
     if (r.change.reason === "test") pendingConfirm = null;
     if (r.change.needsConfirm) pendingConfirm = { logId: it.id, date: it.date, kg: r.change.proposed, from: r.change.from, pct: Math.round((r.change.proposed / r.change.from - 1) * 100) };

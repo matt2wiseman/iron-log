@@ -104,7 +104,7 @@ export const STRINGS_SETUP = {
   "onb.max.useMax": "Enter a max instead",
   "onb.max.estimate": "≈ {kg} kg estimated max",
   "onb.max.tooManyReps": "Use a set of 10 reps or fewer for a fair estimate.",
-  "onb.max.dontKnow.help": "No problem. Your first {lift} session finds your working weight. You'll do sets of 5 and stop with about 2 reps left in the tank, meaning you could have done 2 more. We'll set your weights from there.",
+  "onb.max.dontKnow.help": "No problem. Your first {lift} sessions find your working weight. Do the sets shown and stop with about 3 reps left in the tank, meaning you could have done 3 more. Once two sessions agree, we'll set your weights from there.",
   "onb.max.run": "Recent 5k or 10k time",
   "onb.max.run.dontKnow": "Run the first sessions by feel. Log a 5k or 10k and we'll set your paces.",
   "onb.max.beginner.title": "Starting weights (optional)",

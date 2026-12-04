@@ -239,6 +239,7 @@ test("P1: a test done exactly as shown keeps the max, in every program", () => {
         setDetails: [{ weight: p.prescription.kg, reps: p.prescription.testProtocol === "amrap" ? 5 : p.prescription.reps }] })).filter((l) => l.testProtocol !== "amrap");
       const after = G.trainingMaxes(cfg.state, logs, G.addWeeks(START, L + 1));
       for (const l of logs) {
+        if (!(l.exercise in tms)) continue;   // an estimated max (M2) becomes a real one
         assert.equal(after[l.exercise].kg, tms[l.exercise], `${program} ${tier} ${l.exercise} ${l.testProtocol} @ ${l.setDetails[0].weight}`);
         checked++;
       }
@@ -417,4 +418,39 @@ test("Beginner copy plan says check-in, not test week", () => {
   assert.doesNotMatch(G.planText(cfg.state, cfg.profile, null, [], START), /Week \d+ of/);
   const inter = setup("powerlifting", "intermediate", { days: 4, L: 8 });
   assert.match(G.planText(inter.state, inter.profile, null, [], START), /Week 1 of 8/);
+});
+
+test("M1 + C6: with no max, two find sessions that agree set an estimated max; find asks for RIR 3", async () => {
+  const cfg = setup("strength", "intermediate", { days: 4, L: 8, tms: {} });
+  const first = weekParts(cfg, [], 0).find((p) => p.lift === "squat" && p.role === "heavy");
+  assert.equal(first.prescription.find, true);
+  assert.match(first.prescription.text, /find your weight: stop with 3 reps in reserve/);
+  const LB = await import("../../js/engine/logbook.js");
+  const card = { kind: "lift", exercise: "back-squat", lift: "squat", role: "heavy", sets: first.prescription.sets, reps: first.prescription.reps, rx: first.prescription, slotId: first.slotId, planDate: first.date };
+  const reps = Array.isArray(first.prescription.reps) ? first.prescription.reps[0] : first.prescription.reps;
+  const set = (w) => Array.from({ length: first.prescription.sets }, () => ({ weight: w, reps }));
+  let book = { logs: [], journal: [] };
+  book = { ...book, ...LB.logSets(book, card, set(100), { now: new Date(`${first.date}T18:00:00Z`) }) };
+  assert.equal(book.logs[0].findRir, 3);
+  assert.equal(G.trainingMaxes(cfg.state, book.logs, G.addDays(first.date, 1))["back-squat"], undefined, "one session is not enough");
+  const second = G.addDays(first.date, 7);
+  book = { ...book, ...LB.logSets(book, { ...card, planDate: second }, set(102.5), { now: new Date(`${second}T18:00:00Z`) }) };
+  const tm = G.trainingMaxes(cfg.state, book.logs, G.addDays(second, 1))["back-squat"];
+  const e = (w) => w / G.loadPct(reps, 3);
+  assert.equal(tm.kg, Math.round((e(100) + e(102.5)) / 2 * 10) / 10);
+  assert.equal(tm.estimate, true);
+  const next = weekParts(cfg, book.logs, 2).find((p) => p.lift === "squat" && p.role === "heavy");
+  assert.ok(next.prescription.kg > 0 && next.prescription.estimated, next.prescription.text);
+  // Disagreeing sessions (> 5% apart) keep finding.
+  const far = [{ id: "a", date: START, exercise: "back-squat", role: "heavy", findRir: 3, setDetails: [{ weight: 100, reps: 5 }] }, { id: "b", date: G.addDays(START, 3), exercise: "back-squat", role: "heavy", findRir: 3, setDetails: [{ weight: 120, reps: 5 }] }];
+  assert.equal(G.trainingMaxes(cfg.state, far, G.addDays(START, 4))["back-squat"], undefined);
+});
+
+test("M2: a variation with no max of its own gets an estimate from its parent lift", () => {
+  const cfg = setup("powerlifting", "advanced", { days: 4, L: 8, tms: { "back-squat": 160, "bench-press": 115, deadlift: 200 } });
+  const pause = weekParts(cfg, [], 0).find((p) => p.exercise === "pause-back-squat");
+  assert.ok(pause, "advanced has a pause squat");
+  assert.ok(pause.prescription.kg > 0 && !pause.prescription.find, pause.prescription.text);
+  assert.equal(pause.prescription.estimated, true);
+  assert.ok(pause.prescription.kg <= 0.88 * 160, "LIB ratio 0.88 x 160 = 140.8 as the max");
 });

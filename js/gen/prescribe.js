@@ -10,6 +10,7 @@ import { liftBlockKey } from "./adjacency.js";
 import { fillPaceTokens, mmss } from "./paces.js";
 import { r05, clamp } from "./util.js";
 
+export const FIND_RIR = 3;
 const pick = (v, k) => (Array.isArray(v) ? v[Math.min(k, v.length - 1)] : v);
 const repsText = (r) => (Array.isArray(r) ? `${r[0]}-${r[r.length - 1]}` : String(r));
 const repsLo = (r) => (Array.isArray(r) ? r[0] : typeof r === "string" ? parseInt(r, 10) || 8 : r);
@@ -70,7 +71,8 @@ export function prescribeLift(part, ctx) {
   };
   const finish = (o) => {
     const out = { ...base, ...o };
-    if (out.kg == null && !tm && !out.isTest && lm !== "addedLoad") out.find = true;
+    // "Find your weight" (§h.2 step 4, audit C6): the rep target at RIR 3.
+    if (out.kg == null && !tm && !out.isTest && lm !== "addedLoad") { out.find = true; out.rir = out.top ? out.rir : FIND_RIR; }
     out.text = liftText(out);
     return out;
   };
@@ -368,7 +370,7 @@ export function liftText(rx) {
   if (rx.top && rx.backoff) return `1 x ${rx.top.reps}${load(rx.top.kg)}${rirT}, then ${rx.backoff.sets} x ${rx.backoff.reps}${load(rx.backoff.kg)}${rx.backoff.rir != null ? ` (RIR ${rx.backoff.rir})` : ""}`;
   const unit = rx.repUnit === "s" ? " sec" : rx.repUnit === "m" ? "m" : "";
   const base = `${rx.sets} x ${repsText(rx.reps)}${unit}${rx.perSide ? " each side" : ""}`;
-  if (rx.find) return `${base} - find your weight${rx.rir != null ? `: stop with ${rx.rir} reps in reserve` : ""}`;
+  if (rx.find) return `${base} - find your weight: stop with ${rx.kind === "lift" ? FIND_RIR : rx.rir ?? FIND_RIR} reps in reserve`;
   if (rx.kg != null) return `${base}${load(rx.kg)}${rirT}${rx.lastSetAmrap ? ", last set as many good reps as possible" : ""}`;
   if (rx.pct != null) return `${base} @ ${Math.round(rx.pct * 100)}%`;
   return `${base}${rirT}`;

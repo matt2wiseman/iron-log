@@ -61,6 +61,9 @@ function baseEntry(card, ctx, type){
   if(card.lift){ e.lift = card.lift; e.slot = card.lift; }
   if(card.isTest && card.testProtocol) e.testProtocol = card.testProtocol;
   if(card.estimate) e.estimate = true;
+  // A "find your weight" session asked to stop at this RIR (audit M1): two
+  // such sessions that agree set a first, estimated max.
+  if(card.kind === "lift" && card.rx && card.rx.find && card.rx.kg == null) e.findRir = typeof card.rx.rir === "number" ? card.rx.rir : 3;
   if(card.swapped && card.swapped.from){ e.swappedFrom = card.swapped.from; e.swapScope = card.swapped.scope; }
   for(const k of Object.keys(e)) if(e[k] === undefined) delete e[k];
   return e;

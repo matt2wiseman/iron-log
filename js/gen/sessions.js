@@ -6,7 +6,7 @@ import * as A from "./adjacency.js";
 import { positionAt, settingsAt, dayLayoutFor } from "./position.js";
 import { trainingMaxes } from "./tm.js";
 import { paces as pacesFor, latestTimeTrial } from "./paces.js";
-import { activeSwaps, findSwap, swapKey, upgradeSwapKeys } from "./swaps.js";
+import { activeSwaps, findSwap, swapKey, upgradeSwapKeys, resolveSwapEstimate } from "./swaps.js";
 import { swapMovements, condSwapKey } from "./cond-swap.js";
 import { prescribeLift, prescribeAccessory, prescribeSkill, prescribeConditioning, prescribeRun, liftBlockFor } from "./prescribe.js";
 import { planDateKey, weekIdAt, weekdayOf, dateKeyOf, daysBetween, isDateKey } from "./dates.js";
@@ -92,6 +92,18 @@ function raceDayFor(program, s, pos, dateKey) {
   if (!(pos.weekType === "R" && Math.abs(toRace) <= 6) && !(toRace > 0 && toRace <= 5)) return null;
   const e = days[String(toRace)];
   return { toRace, entry: e ? { ...e, toRace } : null };
+}
+
+// A max for a lift with none of its own (audit M2, D20): the LIB ratio from
+// a lift that has one (pause squat = 0.88 x back squat), else the parent
+// lift's max x the variant's loadFactor. Flagged as an estimate.
+function variationEstimate(program, part, exercise, tms, { data, bodyweightKg }) {
+  const r = resolveSwapEstimate(exercise, tms, { data, bodyweightKg });
+  if (r.estimate?.kind === "ratio" && r.estimate.kg > 0) return { kg: r.estimate.kg, estimate: true, from: r.estimate.fromId };
+  const v = part.variant ? program.variants?.[part.variant] : null;
+  const parent = program.lifts?.[v?.parentLift ?? part.lift]?.exercise;
+  if (v && parent && parent !== exercise && tms[parent]?.kg > 0) return { kg: Math.round(tms[parent].kg * (v.loadFactor ?? 1) * 10) / 10, estimate: true, from: parent };
+  return null;
 }
 
 // Exercise id a lift part trains this block (before swaps).
@@ -209,8 +221,11 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
         exercise = sw?.exercise ?? def;
         if (sw) swapped = { from: def, swapId: sw.id, scope: sw.scope };
         if (!bi.block && bi.skillKey) rx = prescribeSkill({ skill: bi.skillKey }, { ...ctxBase });
-        else if (bi.block) rx = prescribeLift(part, { ...ctxBase, blockInfo: bi, ex: D.library.byId[exercise], tm: tms[exercise]?.kg ?? null, exerciseId: exercise });
-        if (rx && tms[exercise]?.estimate) rx.estimated = true;
+        else if (bi.block) {
+          const tmx = tms[exercise] ?? variationEstimate(program, part, exercise, tms, { data, bodyweightKg: profile.bodyweightKg ?? null });
+          rx = prescribeLift(part, { ...ctxBase, blockInfo: bi, ex: D.library.byId[exercise], tm: tmx?.kg ?? null, exerciseId: exercise });
+          if (rx && tmx?.estimate) rx.estimated = true;
+        }
       } else if (part.kind === "accessory") {
         const sw = findSwap(allSwaps, { key: swapKey(part, "program"), altKeys: [swapKey(part, "session", x.session)], sessionKey: x.session, date: dateKey });
         exercise = sw?.exercise ?? part.exercise;
