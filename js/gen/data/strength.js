@@ -824,7 +824,7 @@ export default {
      "kind": "accessory",
      "pattern": "horizontalPull",
      "exercise": "chest-supported-db-row",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       8,
       12
@@ -835,7 +835,7 @@ export default {
      "kind": "accessory",
      "pattern": "lateralDelt",
      "exercise": "db-lateral-raise",
-     "sets": 2,
+     "sets": 4,
      "reps": [
       12,
       20
@@ -846,7 +846,7 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
-     "sets": 2,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -857,6 +857,28 @@ export default {
      "kind": "accessory",
      "pattern": "kneeFlexion",
      "exercise": "lying-leg-curl",
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "kneeExtension",
+     "exercise": "leg-extension",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "acc6",
+     "kind": "accessory",
+     "pattern": "elbowExtension",
+     "exercise": "db-overhead-triceps-extension",
      "sets": 2,
      "reps": [
       10,
@@ -886,7 +908,7 @@ export default {
      "kind": "accessory",
      "pattern": "verticalPull",
      "exercise": "lat-pulldown",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       8,
       12
@@ -897,7 +919,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeDominantUnilateral",
      "exercise": "bulgarian-split-squat",
-     "sets": 2,
+     "sets": 4,
      "reps": [
       8,
       12
@@ -908,7 +930,7 @@ export default {
      "kind": "accessory",
      "pattern": "chestIsolation",
      "exercise": "cable-fly",
-     "sets": 2,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -919,7 +941,40 @@ export default {
      "kind": "accessory",
      "pattern": "elbowExtension",
      "exercise": "db-overhead-triceps-extension",
-     "sets": 2,
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "kneeFlexion",
+     "exercise": "lying-leg-curl",
+     "sets": 3,
+     "reps": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "acc6",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 3,
+     "reps": [
+      12,
+      20
+     ]
+    },
+    {
+     "id": "acc7",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 3,
      "reps": [
       10,
       15
@@ -959,7 +1014,7 @@ export default {
      "kind": "accessory",
      "pattern": "lateralDelt",
      "exercise": "db-lateral-raise",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       12,
       20
@@ -970,6 +1025,28 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "kneeFlexion",
+     "exercise": "lying-leg-curl",
+     "sets": 3,
+     "reps": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "chestIsolation",
+     "exercise": "cable-fly",
      "sets": 2,
      "reps": [
       10,
@@ -1021,7 +1098,18 @@ export default {
      "kind": "accessory",
      "pattern": "elbowExtension",
      "exercise": "db-overhead-triceps-extension",
-     "sets": 2,
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 3,
      "reps": [
       10,
       15
@@ -1061,7 +1149,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeFlexion",
      "exercise": "lying-leg-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1076,6 +1164,17 @@ export default {
      "reps": [
       10,
       15
+     ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 3,
+     "reps": [
+      12,
+      20
      ]
     }
    ]
@@ -1102,7 +1201,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeFlexion",
      "exercise": "lying-leg-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1180,6 +1279,28 @@ export default {
       10,
       15
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ]
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 2,
+     "reps": [
+      12,
+      20
+     ]
     }
    ]
   },
@@ -1255,7 +1376,7 @@ export default {
      "kind": "accessory",
      "pattern": "horizontalPull",
      "exercise": "chest-supported-db-row",
-     "sets": 3,
+     "sets": 2,
      "reps": [
       8,
       12
@@ -1266,7 +1387,7 @@ export default {
      "kind": "accessory",
      "pattern": "lateralDelt",
      "exercise": "db-lateral-raise",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       12,
       20
@@ -1277,7 +1398,7 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
-     "sets": 2,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1306,7 +1427,7 @@ export default {
      "kind": "accessory",
      "pattern": "horizontalPull",
      "exercise": "chest-supported-db-row",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       8,
       12
@@ -1317,7 +1438,7 @@ export default {
      "kind": "accessory",
      "pattern": "lateralDelt",
      "exercise": "db-lateral-raise",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       12,
       20
@@ -1328,11 +1449,59 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "kneeFlexion",
+     "exercise": "lying-leg-curl",
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "elbowExtension",
+     "exercise": "db-overhead-triceps-extension",
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc6",
+     "kind": "accessory",
+     "pattern": "chestIsolation",
+     "exercise": "cable-fly",
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc7",
+     "kind": "accessory",
+     "pattern": "kneeExtension",
+     "exercise": "leg-extension",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1368,7 +1537,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeDominantUnilateral",
      "exercise": "bulgarian-split-squat",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       8,
       12
@@ -1379,11 +1548,47 @@ export default {
      "kind": "accessory",
      "pattern": "elbowExtension",
      "exercise": "db-overhead-triceps-extension",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 4,
+     "reps": [
+      12,
+      20
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "kneeFlexion",
+     "exercise": "lying-leg-curl",
+     "sets": 3,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc6",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1419,7 +1624,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeFlexion",
      "exercise": "lying-leg-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1446,6 +1651,30 @@ export default {
       10,
       15
      ]
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 3,
+     "reps": [
+      12,
+      20
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc6",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1471,7 +1700,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeFlexion",
      "exercise": "lying-leg-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1498,6 +1727,30 @@ export default {
       8,
       12
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 2,
+     "reps": [
+      12,
+      20
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "kneeExtension",
+     "exercise": "leg-extension",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1545,11 +1798,47 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       8,
       12
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 4,
+     "reps": [
+      12,
+      20
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "chestIsolation",
+     "exercise": "cable-fly",
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc6",
+     "kind": "accessory",
+     "pattern": "elbowExtension",
+     "exercise": "db-overhead-triceps-extension",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1575,7 +1864,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeExtension",
      "exercise": "leg-extension",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1586,7 +1875,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeFlexion",
      "exercise": "lying-leg-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1602,6 +1891,18 @@ export default {
       10,
       15
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1660,7 +1961,7 @@ export default {
      "kind": "accessory",
      "pattern": "elbowExtension",
      "exercise": "db-overhead-triceps-extension",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1671,7 +1972,7 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
-     "sets": 2,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1717,6 +2018,18 @@ export default {
       10,
       15
      ]
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 2,
+     "reps": [
+      12,
+      20
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1768,6 +2081,30 @@ export default {
       10,
       15
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 4,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 4,
+     "reps": [
+      12,
+      20
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1820,7 +2157,7 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1850,7 +2187,7 @@ export default {
      "kind": "accessory",
      "pattern": "chestIsolation",
      "exercise": "cable-fly",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1877,6 +2214,18 @@ export default {
       10,
       15
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -1970,7 +2319,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeFlexion",
      "exercise": "lying-leg-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -1986,6 +2335,18 @@ export default {
       10,
       15
      ]
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "kneeExtension",
+     "exercise": "leg-extension",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -2021,7 +2382,7 @@ export default {
      "kind": "accessory",
      "pattern": "lateralDelt",
      "exercise": "db-lateral-raise",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       12,
       20
@@ -2037,6 +2398,18 @@ export default {
       8,
       12
      ]
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "elbowFlexion",
+     "exercise": "db-curl",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -2084,11 +2457,23 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       8,
       12
      ]
+    },
+    {
+     "id": "acc5",
+     "kind": "accessory",
+     "pattern": "lateralDelt",
+     "exercise": "db-lateral-raise",
+     "sets": 2,
+     "reps": [
+      12,
+      20
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -2114,7 +2499,7 @@ export default {
      "kind": "accessory",
      "pattern": "kneeExtension",
      "exercise": "leg-extension",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15
@@ -2130,6 +2515,18 @@ export default {
       10,
       15
      ]
+    },
+    {
+     "id": "acc3",
+     "kind": "accessory",
+     "pattern": "kneeFlexion",
+     "exercise": "lying-leg-curl",
+     "sets": 2,
+     "reps": [
+      10,
+      15
+     ],
+     "minTier": "intermediate"
     }
    ]
   },
@@ -2234,7 +2631,7 @@ export default {
      "kind": "accessory",
      "pattern": "elbowFlexion",
      "exercise": "db-curl",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       10,
       15

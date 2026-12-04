@@ -147,7 +147,9 @@ export function prescribeLift(part, ctx) {
     return dropWeek(finish({ sets: 1 + backoff.sets, reps: row.ph.topSet.reps, rir, kg: topKg, top, backoff, style: style(row.ph.style) }), ctx, aux);
   }
   if (role === "medium") {
-    sets = adj(Math.max(2, sets - 1));
+    // block.mediumSetsDelta: extra medium-day sets (audit M5, fitted to the
+    // research's weekly hard-set targets).
+    sets = adj(Math.max(2, sets - 1 + (block.mediumSetsDelta ?? 0)));
     reps = row.ph.backoff?.reps ?? (row.ph.topSet ? row.ph.reps ?? reps : reps);
     if (percent) pct = pct * 0.9; else rir = clamp((row.phRir ?? rir ?? 2) + 2, 3, 4);
   } else if (role === "light") {

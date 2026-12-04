@@ -539,3 +539,34 @@ test("M4: hybrid weekly quality minutes stay under the run tier's cap", () => {
     }
   }
 });
+
+test("M5: the default week meets the bottom of each tier's weekly hard-set range", async () => {
+  const fs = await import("node:fs");
+  const LIBM = Object.fromEntries(JSON.parse(fs.readFileSync(new URL("../../docs/research/exercise-library.json", import.meta.url))).exercises.map((e) => [e.id, e.muscles || []]));
+  const setsOf = (rx) => (rx.top && rx.backoff ? 1 + rx.backoff.sets : rx.sets || 0);
+  const hard = (p) => (p.kind === "lift" || p.kind === "accessory") && p.role !== "light" && !p.prescription.isTest && !(p.prescription.rir > 4);
+  const PL = { squat: ["squat"], bench: ["horizontal-push"], hinge: ["hinge"], upperBackPull: ["horizontal-pull", "vertical-pull"] };
+  const MUS = { chest: ["pecs", "upper-pecs"], back: ["lats", "upper-back"], quads: ["quads"], hamstrings: ["hamstrings"], sideDelts: ["side-delts"], biceps: ["biceps"], triceps: ["triceps"] };
+  for (const program of ["powerlifting", "strength"]) for (const tier of ["beginner", "intermediate", "advanced", "elite"]) {
+    if (program === "strength" && tier === "elite") continue;   // elite targets need specialization (not in v1)
+    const P = D.programs[program], target = P.volumeTargets[tier];
+    for (const days of G.validDayCounts(program, tier).options.map((o) => o.n)) {
+      const cfg = setup(program, tier, { days, L: 8 });
+      const parts = daysOf(0).flatMap((dt) => G.sessionsForDate(cfg.state, cfg.profile, null, [], dt).sessions.flatMap((s) => s.parts.map((p) => ({ ...p, session: s.sessionKey })))).filter(hard);
+      const n = {};
+      for (const p of parts) {
+        if (program === "powerlifting") {
+          const raw = P.sessions[p.session]?.parts.find((q) => q.id === p.partId);
+          for (const [k, pats] of Object.entries(PL)) if (raw?.countsAs ? raw.countsAs === k : pats.includes(D.library.byId[p.exercise]?.pattern)) n[k] = (n[k] || 0) + setsOf(p.prescription);
+        } else for (const [k, list] of Object.entries(MUS)) {
+          const i = (LIBM[p.exercise] || []).findIndex((m) => list.includes(m));
+          if (i >= 0) n[k] = (n[k] || 0) + setsOf(p.prescription) * (i === 0 ? 1 : 0.5);
+        }
+      }
+      for (const k of Object.keys(program === "powerlifting" ? PL : MUS)) {
+        const lo = program === "powerlifting" ? target[k][0] : target.default[0];
+        assert.ok((n[k] || 0) >= lo, `${program} ${tier} ${days} days: ${k} ${n[k] || 0} hard sets, research minimum ${lo}`);
+      }
+    }
+  }
+});

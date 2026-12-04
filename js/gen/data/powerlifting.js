@@ -645,13 +645,14 @@ export default {
    ],
    "liftOverrides": {
     "deadlift": {
-     "backoffSetsDelta": -1
+     "backoffSetsDelta": -1,
+     "setsDelta": -1
     }
    },
    "volume": {
     "sets": [
-     3,
-     4
+     5,
+     6
     ],
     "reps": [
      5,
@@ -678,7 +679,8 @@ export default {
     "protocol": "e1rmTopSingle",
     "trueMaxWhen": "L >= 8 and 12+ weeks since the last true max"
    },
-   "model": "rirLoad"
+   "model": "rirLoad",
+   "mediumSetsDelta": 2
   },
   "plElite": {
    "key": "plElite",
@@ -753,8 +755,8 @@ export default {
    },
    "volume": {
     "sets": [
-     3,
-     4
+     5,
+     6
     ],
     "reps": [
      5,
@@ -790,7 +792,8 @@ export default {
     "protocol": "e1rmTopSingle",
     "trueMaxWhen": "meet date, or L >= 8 with T, and 12+ weeks since the last true max"
    },
-   "model": "rirLoad"
+   "model": "rirLoad",
+   "mediumSetsDelta": 2
   }
  },
  "tiers": {
@@ -922,6 +925,17 @@ export default {
      "role": "heavy"
     },
     {
+     "id": "acc9",
+     "kind": "accessory",
+     "pattern": "hinge",
+     "exercise": "db-romanian-deadlift",
+     "sets": 2,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
      "id": "lift2",
      "kind": "lift",
      "lift": "bench",
@@ -995,6 +1009,17 @@ export default {
      "kind": "lift",
      "lift": "deadlift",
      "role": "heavy"
+    },
+    {
+     "id": "acc9",
+     "kind": "accessory",
+     "pattern": "hinge",
+     "exercise": "db-romanian-deadlift",
+     "sets": 2,
+     "reps": [
+      8,
+      12
+     ]
     },
     {
      "id": "lift2",
@@ -1152,6 +1177,17 @@ export default {
      "role": "heavy"
     },
     {
+     "id": "acc9",
+     "kind": "accessory",
+     "pattern": "hinge",
+     "exercise": "db-romanian-deadlift",
+     "sets": 2,
+     "reps": [
+      8,
+      12
+     ]
+    },
+    {
      "id": "lift2",
      "kind": "lift",
      "lift": "squat",
@@ -1247,6 +1283,18 @@ export default {
      "kind": "lift",
      "lift": "bench",
      "role": "medium"
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "squat",
+     "exercise": "leg-press",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ],
+     "minTier": "intermediate"
     },
     {
      "id": "acc1",
@@ -1361,7 +1409,7 @@ export default {
      "kind": "accessory",
      "pattern": "horizontalPull",
      "exercise": "chest-supported-db-row",
-     "sets": 3,
+     "sets": 4,
      "reps": [
       8,
       12
@@ -1395,6 +1443,18 @@ export default {
      "kind": "lift",
      "lift": "bench",
      "role": "medium"
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "squat",
+     "exercise": "leg-press",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ],
+     "minTier": "advanced"
     },
     {
      "id": "acc1",
@@ -1597,6 +1657,18 @@ export default {
      "role": "medium"
     },
     {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "squat",
+     "exercise": "leg-press",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ],
+     "minTier": "advanced"
+    },
+    {
      "id": "acc1",
      "kind": "accessory",
      "pattern": "horizontalPull",
@@ -1628,7 +1700,8 @@ export default {
       8,
       12
      ],
-     "countsAs": "hinge"
+     "countsAs": "hinge",
+     "maxTier": "intermediate"
     }
    ]
   },
@@ -1837,6 +1910,18 @@ export default {
      "kind": "lift",
      "lift": "bench",
      "role": "medium"
+    },
+    {
+     "id": "acc4",
+     "kind": "accessory",
+     "pattern": "squat",
+     "exercise": "leg-press",
+     "sets": 3,
+     "reps": [
+      8,
+      12
+     ],
+     "minTier": "advanced"
     },
     {
      "id": "acc1",
