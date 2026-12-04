@@ -5,7 +5,7 @@ import { dataOf } from "./context.js";
 import { allocatePhases } from "./phases.js";
 import { effectiveBlock, phaseAt } from "./planner.js";
 import { loadPct, prescribeKg, roundDown, incrementFor, setRir, EMPTY_BAR_KG, testTargetKg } from "./loadtable.js";
-import { daysBetween } from "./dates.js";
+import { daysBetween, dateKeyOf } from "./dates.js";
 import { liftBlockKey } from "./adjacency.js";
 import { fillPaceTokens, mmss } from "./paces.js";
 import { r05, clamp } from "./util.js";
@@ -285,7 +285,9 @@ export function linearProgression(part, block, ctx) {
     && Array.isArray(l.setDetails) && l.setDetails.length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   if (weight == null && !logs.length && role !== "heavy" && !ctx.noSeed) weight = lpSeedFromHeavy(part, stages[0], startRir, ctx);
-  const first = logs[0]?.date;
+  // Logs carry a full timestamp (logbook.js); the fly rule counts calendar days.
+  const dayOf = (l) => dateKeyOf(l.planDate || l.date);
+  const first = logs[0] && dayOf(logs[0]);
   for (const l of logs) {
     const st = stages[stage];
     const w = Math.max(...l.setDetails.map((s) => s.weight || 0));
@@ -300,7 +302,7 @@ export function linearProgression(part, block, ctx) {
     const hit = l.setDetails.length >= st.sets && l.setDetails.every((s) => (s.reps || 0) >= st.reps);
     if (hit) {
       const lastReps = l.setDetails[l.setDetails.length - 1].reps || 0;
-      const fly = first && daysBetween(first, l.date) < FLY_DAYS && ((st.lastSetAmrap && lastReps >= st.reps + 5) || l.setDetails.some((s) => (setRir(s) ?? 0) >= 4));
+      const fly = first && daysBetween(first, dayOf(l)) < FLY_DAYS && ((st.lastSetAmrap && lastReps >= st.reps + 5) || l.setDetails.some((s) => (setRir(s) ?? 0) >= 4));
       const add = missedEver ? inc[1] : inc[0];
       weight = lpKg(w + add * (fly ? 2 : 1)); misses = 0; outcome = "up";
     } else if (++misses >= 2 && stage < stages.length - 1) {

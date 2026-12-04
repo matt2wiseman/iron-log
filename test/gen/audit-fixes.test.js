@@ -607,3 +607,13 @@ test("C1, C2, C4, C5: EMOM calories, rep ranges, easy-set wording, labels from t
   assert.equal(G.sessionLabel(D.programs.powerlifting.sessions.pl4d, "advanced"), "Bench variation");
   assert.equal(G.sessionLabel(D.programs.powerlifting.sessions.pl4d, "elite"), "Bench variation / light Squat");
 });
+
+test("P2: the fly rule reads logs as the app saves them (full timestamps), with no throw", () => {
+  const block = D.programs.powerlifting.blocks.linearT1;
+  // logbook.js saves date as an ISO timestamp and the planned day as planDate.
+  const app = lpLogs("back-squat", [[60, [5, 5, 5]], [65, [5, 5, 10]]]).map((l) => ({ ...l, planDate: l.date, date: `${l.date}T18:00:00.000Z` }));
+  assert.equal(G.nextLoad("back-squat", app, { block, lift: "squat" }).weight, 75, "early easy session: two increments");
+  const cfg = setup("strength", "beginner", { days: 3, L: 6, tms: {} });
+  const logs = app.map((l) => ({ ...l, programKey: "strength", type: "strength", lift: "squat", slot: "squat" }));
+  assert.doesNotThrow(() => weekParts(cfg, logs, 1));
+});
