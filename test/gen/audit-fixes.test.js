@@ -387,3 +387,23 @@ test("P6: hybrid run volume follows the goal, the beginner long run grows, and b
   assert.ok(beg[beg.length - 1] > beg[0], `beginner long run grows: ${beg}`);
   assert.ok(beg.every((m, i) => !i || m <= beg[i - 1] * 1.2 + 1e-9 || m - beg[i - 1] <= 5), `at most +5 min or 20%: ${beg}`);
 });
+
+test("P7: the Hyrox taper cuts sled volume", () => {
+  const race = "2027-02-13";
+  const cfg = setup("hyrox", "intermediate", { days: 4, L: 6, hyrox: { raceDate: race } });
+  const sled = (w) => weekParts(cfg, [], w).find((p) => /Sled Push \(4 x/.test(p.prescription.text ?? ""));
+  const t = sled(4), w = sled(3);
+  assert.equal(G.sessionsForDate(cfg.state, cfg.profile, null, [], t.date).weekType, "T");
+  const n = (p) => +/^(\d+) x 50 m/.exec(p.prescription.text)[1];
+  assert.ok(n(t) < n(w), `${t.prescription.text} vs ${w.prescription.text}`);
+});
+
+test("P8: CrossFit test week: lighter metcons and an easy flush the day before a lower test", () => {
+  const cfg = setup("crossfit", "intermediate", { days: 4, L: 8 });
+  const x = daysOf(7);
+  const lowerTest = x.findIndex((d) => partsOn(cfg, [], d).some((p) => p.isTest && ["squat", "hinge"].includes(p.lift)));
+  assert.ok(lowerTest > 0);
+  const before = partsOn(cfg, [], x[lowerTest - 1]).filter((p) => p.kind === "conditioning");
+  assert.ok(before.every((p) => p.prescription.flush || !/For time|AMRAP|Thruster/.test(p.prescription.text)), before.map((p) => p.prescription.text).join(" | "));
+  for (const d of x) for (const p of partsOn(cfg, [], d)) if (p.kind === "conditioning" && !p.isTest && !p.prescription.flush) assert.ok(p.prescription.volumeFactor < 1 || /deload|easy/i.test(p.prescription.text), p.prescription.text);
+});

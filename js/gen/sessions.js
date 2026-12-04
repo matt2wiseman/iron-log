@@ -173,6 +173,15 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
     out.rest = out.sessions.length === 0;
     return out;
   }
+  // The day before a lower-body test (R10, audit P8): hard leg or glycolytic
+  // conditioning becomes an easy flush.
+  const lowerTestOn = (d) => (tagged[d] || []).some((x) => {
+    const sess = program.sessions[x.session];
+    const parts = sess ? A.partsForTier(sess, tier) : [];
+    const testParts = x.testParts ?? tests.get(x.key)?.parts;
+    return parts.some((p) => p.kind === "lift" && program.lifts?.[p.lift]?.bodyHalf === "lower" && (testParts?.has(p.id) || (x.testSession && (p.role === "test" || p.test))));
+  });
+  const beforeLowerTest = !pos.staggered && pos.weekType === "X" && weekday < 6 && lowerTestOn(weekday + 1);
   const dayEntries = tagged[weekday] || [];
   dayEntries.forEach((x, visitIdx) => {
     const session = program.sessions[x.session];
@@ -189,7 +198,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
       const postponed = part.kind === "lift" && wt === "X" && !!postponeSwaps.length && !!findSwap(postponeSwaps, { key: swapKey(part, "program"), sessionKey: x.session, date: dateKey });
       const tested = !postponed && (wt === "X") && (x.testParts?.has(part.id) || (testSession && (part.role === "test" || part.test)));
       const ctxBase = { program, tier, pos: liftPos, weekType: wt, tested, logs, paces, library: D.library, loads: D.loads, loadSet, runTier, runGoal,
-        bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, tmOf: (id) => tms[id]?.kg ?? null,
+        bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, beforeLowerTest, tmOf: (id) => tms[id]?.kg ?? null,
         swapFor: (k) => findSwap(allSwaps, { key: k, sessionKey: x.session, date: dateKey })?.exercise ?? null };
       let rx = null, exercise = part.exercise ?? null, swapped = null;
       if (part.kind === "lift") {

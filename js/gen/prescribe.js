@@ -464,16 +464,51 @@ export function prescribeConditioning(part, ctx) {
   // Race week by days to the race (audit S4): one entry per day, from sessionsForDate.
   if (ctx.raceDay) return { kind: "conditioning", template: part.template, type: c.type, isTest: false, exercise: c.exercises?.[0] || null, paceKeys: c.paceKeys || [],
     unit: null, name: ctx.raceDay.label, raceDay: ctx.raceDay.toRace, text: renderTemplate(ctx.raceDay.text, params, ctx) };
+  // Light weeks without their own text (§d.9; audit P7, P8): D and non-test
+  // X parts at conditioningVolumeFactor (0.6), T at setsFactor (0.6, then
+  // 0.45 in a second T week). Counts are scaled in place where the template
+  // has them; dropped tags (glycolytic, sim, hard runs) are done steady.
+  // The day before a lower-body test, hard leg or glycolytic work becomes an
+  // easy flush (R10).
+  let cut = null, flush = false, note = "";
+  const wts = program.weekTypes || {};
   if (weekType === "D" && c.deload) text = c.deload;
+  else if (weekType === "D") cut = wts.D?.conditioningVolumeFactor ?? 0.6;
   else if (weekType === "T" && c.taper) text = c.taper;
-  else if (weekType === "X") {
+  else if (weekType === "T") {
+    const lay = pos.layout || "", tIdx = [...lay.slice(0, pos.weekIndex ?? 0)].filter((x) => x === "T").length;
+    cut = tIdx >= 1 && wts.T?.secondTaperWeekSetsFactor ? wts.T.secondTaperWeekSetsFactor : wts.T?.setsFactor ?? 0.6;
+  } else if (weekType === "X") {
     if (ctx.tested && c.test) { text = typeof c.test === "string" ? c.test : c.test.text || c.text; isTest = true; }
+    else if (ctx.beforeLowerTest && (c.tags || []).some((t) => FLUSH_TAGS.has(t))) flush = true;
     else if (c.deload) text = c.deload;
+    else cut = wts.D?.conditioningVolumeFactor ?? 0.6;
   } else if (weekType === "R" && program.conditioning.hyxRaceWeek && part.template !== "hyxRaceWeek") text = program.conditioning.hyxRaceWeek.text;
+  if (cut != null) {
+    if (!scaleVolume(params, cut)) note = ` (about ${Math.round(cut * 100)}% of the usual volume)`;
+    const drop = new Set(wts[weekType === "X" ? "X" : weekType]?.dropTags || []);
+    if ((c.tags || []).some((t) => drop.has(t))) note += " - steady effort, not all-out";
+  }
   const exId = c.exercises?.[0] || null;
+  if (flush) return { kind: "conditioning", template: part.template, type: c.type, isTest: false, exercise: exId, paceKeys: ["E"], unit: null, flush: true,
+    text: "Easy flush before tomorrow's test: 15-20 min easy bike, row or walk, then mobility" };
   return { kind: "conditioning", template: part.template, type: c.type, isTest, exercise: exId, paceKeys: c.paceKeys || [],
     unit: ctx.library.byId[exId]?.equipment?.includes("erg") ? "cal" : null,
-    text: renderTemplate(text, params, ctx) + (weekType === "D" && !c.deload ? " (cut the volume by about 40%)" : "") };
+    ...(cut != null ? { volumeFactor: cut } : {}),
+    text: renderTemplate(text, params, ctx) + note };
+}
+const FLUSH_TAGS = new Set(["glycolytic", "raceSim", "compromisedRun", "sledHeavy", "hardRun", "volumeLower", "heavyLower"]);
+// Scale a template's volume counts in place: sets / rounds / minutes, or
+// interval reps when there are no sets or rounds, or a leading "N x" in a
+// prescription string. True when something was scaled.
+function scaleVolume(params, f) {
+  let done = false;
+  const sc = (v) => Math.max(1, Math.round(v * f));
+  for (const k of ["sets", "rounds", "dur"]) if (typeof params[k] === "number") { params[k] = sc(params[k]); done = true; }
+  if (typeof params.reps === "number" && params.sets == null && params.rounds == null) { params.reps = sc(params.reps); done = true; }
+  if (typeof params.scheme === "string" && /^\d+(-\d+)+$/.test(params.scheme)) { params.scheme = params.scheme.split("-").map((n) => sc(+n)).join("-"); done = true; }
+  if (typeof params.prescription === "string" && /^\d+ x /.test(params.prescription)) { params.prescription = params.prescription.replace(/^(\d+)/, (n) => String(sc(+n))); done = true; }
+  return done;
 }
 
 // Hybrid run part (§d.8).
