@@ -157,8 +157,10 @@ export function renderToday(){
       const done = loggable.filter(c => loggedFor(c)).length;
       const bout = bouts.size > 1 ? `${x.boutVisit === 1 ? t("today.am") : t("today.pm")} · ` : "";
       const key = `s:${x.entryKey}`;
+      // A session moved for a test (audit M3).
+      const moved = x.movedFrom != null ? `<div class="xsmall muted" style="margin:0 0 6px">${esc(t("today.movedFrom", { weekday: DAY_ORDER[x.movedFrom] }))}</div>` : "";
       html += sec(key, esc(bout + x.label), esc(loggable.length ? t("today.logged", { done, total: loggable.length }) : ""),
-        cards.map(c => partCard(c, goal)).join(''));
+        moved + cards.map(c => partCard(c, goal)).join(''));
     });
   }
 

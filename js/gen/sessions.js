@@ -55,12 +55,31 @@ function planTestWeekFirst(program, rules, library, tier, template, layout, opts
   const blocksOf = (iss) => new Set(iss.filter((i) => i.severity === "block").map((i) => `${i.ruleId}|${i.a}|${i.b}|${i.days}`));
   let base = blocksOf(evalX(days));
   const tested = [], skipped = [];
-  for (const c of ordered.filter((c) => !opts.onlyLift || (c.kind === "lift" && c.lift === opts.onlyLift))) {
-    const next = A.applyCandidate(p2, tier, days, c);
+  const tryOn = (d, c) => {
+    const next = A.applyCandidate(p2, tier, d, c);
     const iss = evalX(next);
-    const nb = [...blocksOf(iss)].filter((k) => !base.has(k));
-    if (nb.length) { skipped.push({ ...c, because: nb[0].split("|")[0] }); continue; }
-    days = next; base = blocksOf(iss); tested.push(c);
+    return { next, iss, nb: [...blocksOf(iss)].filter((k) => !base.has(k)) };
+  };
+  for (const c0 of ordered.filter((c) => !opts.onlyLift || (c.kind === "lift" && c.lift === opts.onlyLift))) {
+    // A session moved for an earlier test keeps its other test parts with it.
+    const at = c0.kind === "day" ? c0.day : days.findIndex((d) => d.some((x) => x.key === c0.key));
+    const c = { ...c0, day: at };
+    let r = tryOn(days, c), cc = c;
+    // Audit M3: a lift skipped last block whose clash is built into the
+    // layout moves its session to another day of the test week (a training
+    // day first, as an extra session, then a rest day) where it fits.
+    if (r.nb.length && c.kind === "lift" && first.includes(candidateId(c))) {
+      const order = [...days.keys()].filter((d) => d !== c.day).sort((a, b) => (days[b].length > 0) - (days[a].length > 0) || Math.abs(a - c.day) - Math.abs(b - c.day));
+      for (const d of order) {
+        const entry = days[c.day].find((x) => x.key === c.key);
+        if (!entry || entry.testParts?.size) break;   // never split a session already testing something
+        const moved = days.map((x, i) => (i === c.day ? x.filter((y) => y !== entry) : i === d ? [...x, { ...entry, movedFrom: c.day }] : x));
+        const m = tryOn(moved, { ...c, day: d });
+        if (!m.nb.length) { r = m; cc = { ...c, day: d, movedFrom: c.day }; break; }
+      }
+    }
+    if (r.nb.length) { skipped.push({ ...c, because: r.nb[0].split("|")[0] }); continue; }
+    days = r.next; base = blocksOf(r.iss); tested.push(cc);
   }
   return { days, tagged: A.tagWeek(p2, rules, library, tier, days, "X", {}, opts), prev, tested, skipped };
 }
@@ -260,7 +279,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
     // boutVisit: the template's visit (1 = AM / first, 2 = PM), from the entry's origin "day:visit".
     const boutVisit = Number(/^\d+:(\d+)$/.exec(String(x.origin || ""))?.[1]) || 1;
     out.sessions.push({ sessionKey: x.session, entryKey: x.key, visit: visitIdx + 1, boutVisit, label: session.label || x.session, kind: session.kind || null,
-      testSession, tags: [...(x.tags || [])], parts });
+      testSession, tags: [...(x.tags || [])], ...(x.movedFrom != null ? { movedFrom: x.movedFrom } : {}), parts });
   });
   out.rest = out.sessions.length === 0;
   return out;

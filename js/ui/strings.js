@@ -82,6 +82,7 @@ export const STRINGS = {
   "card.stillToDo": "Still to do this week",
   "card.stillToDo.from": "Postponed from {weekday}.",
   "card.stillToDo.open": "Still open from last week's test.",
+  "today.movedFrom": "Moved here from {weekday} this week so the test fits.",
   "card.stillToDo.openCheckin": "Still open from last week's check-in.",
   "card.needsBodyweight": "Add your bodyweight in Settings to get an added load. Until then, bodyweight reps: add 2.5kg once every set has 2+ reps left.",
   "lifts.needsBodyweight": "Added weight. Add your bodyweight in Settings to load this lift.",

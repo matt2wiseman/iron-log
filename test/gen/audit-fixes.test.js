@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 const G = await import("../../js/gen/index.js");
 const D = G.defaultData();
 const { weekCtx } = await import("../../js/gen/prescribe.js");
+const { candidateId } = await import("../../js/gen/sessions.js");
 
 const START = "2027-01-04"; // a Monday
 const AT = `${START}T08:00:00.000Z`;
@@ -498,4 +499,17 @@ test("M7: Today words for the skip and the open test, test and check-in", async 
   for (const k of ["today.test.skip", "today.checkin.skip", "today.test.open", "today.checkin.open", "card.stillToDo.open", "card.stillToDo.openCheckin"]) assert.ok(S.t(k) && S.t(k) !== k, k);
   assert.equal(S.t("today.checkin.skip"), "Skip the check-in");
   assert.ok(!/test/i.test(S.t("today.checkin.open")) && !/test/i.test(S.t("today.checkin.overdue")), "no test words for beginners");
+});
+
+test("M3: a Hyrox lift whose test clashes in the layout is tested next block, its session moved", () => {
+  for (const [tier, days] of [["elite", 5], ["elite", 6], ["elite", 7], ["advanced", 6], ["intermediate", 5], ["advanced", 5]]) {
+    const p = D.programs.hyrox, lay = G.defaultLayout("hyrox", tier, days).layout, tpl = G.templateForProgram(p, tier, days);
+    const b0 = G.testWeekPlan(p, D.rules, D.library, tier, tpl, lay, { block: 0 });
+    const b1 = G.testWeekPlan(p, D.rules, D.library, tier, tpl, lay, { block: 1 });
+    const tested = new Set([...b0.tested, ...b1.tested].map((c) => c.lift).filter(Boolean));
+    for (const lift of ["squat", "hinge"]) assert.ok(tested.has(lift), `hyrox ${tier} ${days} days: ${lift} tested within two blocks`);
+    for (const c of b0.skipped.filter((c) => c.kind === "lift")) assert.ok(b1.tested.some((t) => candidateId(t) === candidateId(c)), `${tier} ${days}: ${c.lift} skipped in block 0, tested in block 1`);
+    const moved = b1.tested.find((c) => c.movedFrom != null);
+    if (moved) assert.ok(b1.days[moved.day].some((x) => x.movedFrom === moved.movedFrom && x.testParts?.has(moved.part)), "the session sits on its new day");
+  }
 });
