@@ -258,3 +258,118 @@ Severity 1 = wrong number or unsafe. Severity 2 = wrong progression (stalls or g
 4. S5, S6 and P9 (beginner test and CF/hybrid RIR data).
 5. P6 (hybrid goal and long run), P7, P8.
 6. M1, M2 (estimates), then the rest.
+
+---
+
+## Fixes applied
+
+All findings were worked on branch `claude/practical-lovelace-aj74tz`, in the order above. Each finding has a regression test in `test/gen/audit-fixes.test.js`, named by its id (233 tests pass). Data changes were made in `docs/spec/program-data/*.json` and rebuilt with `scripts/build-runtime-data.mjs`. `--check` is clean and `validate-program-data.mjs` reports 0 errors.
+
+### Per finding
+
+| Id | Result | What changed, and why where it differs from the audit | Commits |
+|---|---|---|---|
+| S1 | Fixed | The LP fold reads the part's own role. With no max and no logs of its own, the volume track starts at the heavy weight x pct(t2 reps + 3) / pct(t1 reps + 3), times the variant's loadFactor. | 54e9d2a |
+| S2 | Fixed | A test more than 15% above or below the max is held until the user taps **Use it** on Today; the log still ends the block. Editing the numbers asks again. Weights over 500 kg were already rejected by the set form (now tested). A single or triple with no RPE reads as RIR 1, an AMRAP as RIR 0. | 97e6be6 |
+| S3 | Fixed | Hyrox reads the division's load set first (6 kg to 3 m men's Open, 4 kg to 2.7 m women, 9 kg Pro). Station loads are not rounded, and heights print in metres. | 9c29ddc |
+| S4 | Fixed | Race week is placed by days to the race (`hyxRaceWeek.days`): a short touch 5 and 3 days out, rest or 15 min easy the day before, a race-day entry, and recovery after. No lifts, nothing hard in the last 48 h, and the paragraph prints once. | 891f56b, part in WIP 630a4f7 |
+| S5 | Fixed | The beginner AMRAP test is the current LP weight plus one increment (engine §d.10). | WIP 13812a4 (code), WIP 19ec214 (test) |
+| S6 | Fixed | CF, CF Class, hybrid and Hyrox strength blocks now run from RIR 3 to RIR 1 (strength-hypertrophy.md lines 677-679). The blockPlans vectors were regenerated because they encoded the old curve. | WIP 13812a4, WIP 19ec214 |
+| S7 | Fixed, changed approach for hybrid | Deloads keep the phase loadFactor, are never heavier than the build week, drop the top set, and cap RIR at 15 - reps. Hybrid keeps its own research cutback (-1 set, +1 RIR, hybrid-running.md) rather than a 40-60% set cut. | b93f26a |
+| P1 | Fixed, changed approach | No max is inflated, per the lead. Test targets round to the nearest plate step through one helper (`testTargetKg`) that the max fold also uses. A test logged at exactly the shown weight, with no RPE, keeps the max as it was. The audit's "lower by at most one increment" floor was not needed. | 8d31617 |
+| P2 | Fixed | LP rounds to the smallest of the library step and its own increments. Two misses on the final stage give an AMRAP retest, then a reset to 0.9 x e1RM. The fly rule is in, and so are the `lp.liftOverrides` stages. Follow-up: the fly rule crashed Today on logs saved by the app (full timestamps), found in the browser smoke and fixed. | b4ad012, 6a16637 |
+| P3 | Fixed | Back squat, deadlift, hip thrust and the other 5 kg barbell lifts use 2.5 kg steps (the research's round25), per the lead. | WIP 4abdad5 (library), b4ad012 |
+| P4 | Fixed | T weeks read `block.taper`: a top single at RPE 8 (elite TT: 8.5, then a 7.5 opener) and back-offs x setsFactor at RIR 3. | b93f26a |
+| P5 | Fixed | A top-set phase with no back-off uses its own sets, reps and RIR ramp: a single at RPE 8, then 4 x 2 at RIR 2.5 falling to 1.5. | b93f26a |
+| P6 | Fixed | Goal scaling (volume factor ^0.5 on easy and long minutes, long-run ceiling -10 / 0 / +30). The long run grows at least 5 min a build week. Blocks carry over at 85% of the last peak, and the long-run finish uses the goal's finishPace. | f5fd442 |
+| P7 | Fixed | Taper weeks scale counts by the week factor (0.6, then 0.45 in a second T week); sleds drop from 3 to 2 x 50 m. | aa81fc0 |
+| P8 | Fixed | Non-test parts in X weeks get the 0.6 cut. The day before a lower-body test turns glycolytic or heavy-leg work into an easy flush (R10). | aa81fc0 |
+| P9 | Fixed | LP runs lighter in D/T/X/R weeks, and logs from those weeks are not read as the track's weight. | WIP 13812a4 (code), WIP 19ec214 (test) |
+| M1 | Fixed, changed approach | Engine §h.2 step 4: a "find your weight" log records the RIR it asked for. Two such sessions within 21 days that agree within 5% set an estimated max. Onboarding does not seed a bodyweight-ratio guess, because D27 and REVIEW warn that invented maxes drove real prescriptions, and the two find sessions give a measured number within a week. | c880268 |
+| M2 | Fixed | A variation with no max uses the library ratio from a lift that has one, else the parent max x loadFactor (D20), flagged as an estimate. | c880268 |
+| M3 | Fixed | In the block after a skipped test, when the clash is built into the layout, the session holding that test moves to another day of the test week. Today says "Moved here from {weekday}". Squat and hinge now each test at least every other block. | 252d984 |
+| M4 | Partly fixed, rest marked not in v1 | Implemented: deadlift `setsDelta`, hybrid `emphasisScale`, `qualityCap` (intermediate 4-5 days were at 35-43% quality time against a 30% cap). Already done under P2/P4/P6/P7: `block.taper`, `lp.liftOverrides`, fly rule and reset, `finishPace`, `secondTaperWeekSetsFactor`. Not in v1, with reasons in engine.md D29 and §d.8: `accessoryRamp` (its x0.8 start would undo M5), `specialization` (the app cannot choose priority muscles), `spikeGuard` (unlogged runs would cut long runs), `weeklyGuard` (planned growth passes the x1.30 clamp only at beginner 10 km week 3), and `goalBias`. | bbef5a8 |
+| M5 | Fixed | The default week meets the bottom of each tier's range (tables below). Changes: more sets in the volume and medium slots (new `mediumSetsDelta`), a leg press for squat, an RDL for beginner hinge, and 2-set accessories in the strength templates. Accessories add no fatigue tags, so adjacency is unchanged. | b2b0ddb |
+| M6 | Fixed, beginner Hyrox kept | CrossFit 3/4 days now have an Olympic + Press + Gymnastics day with `oly1` first. Hyrox intermediate 3 days gets its own template with two barbell lifts. Hyrox beginner 3 days keeps one strength day, as the research's beginner week (Lousa) prescribes. | fdfa1ae |
+| M7 | Fixed | After one overdue week, Today offers **Skip the test** (beginners: **Skip the check-in**), which writes a `testSkipped` event. From the second overdue week the plan is a normal build week, with the test still loggable under "Still to do". Follow-up from the smoke: once Skip is pressed, the banner says "Test skipped" / "Check-in skipped" with no button. | b555647, d1906c3 |
+| C1 | Fixed | The EMOM's even minute is one token per rotation, so "8 10 cal Bike" is gone. | 3cbc14a |
+| C2 | Fixed | Ranges print low-high, and a falling range is a per-week ladder. | 3cbc14a |
+| C3 | Fixed | Barbell metcon loads step by 2.5 kg, and wall balls are the real 9 kg ball. | 9c29ddc |
+| C4 | Fixed | RIR 6 or more reads "easy, technique sets". | 3cbc14a |
+| C5 | Fixed | Labels are built from the parts the tier gets (`labelParts`, `sessionLabel`). CF reads "Test: lower lifts". | 3cbc14a |
+| C6 | Fixed | Find sessions ask for RIR 3. | c880268 |
+
+Related commits: 3abbc44 (beginner check-in words in the copied plan and on test buttons), db1b887 (regenerated `docs/qa/samples/*.txt`). WIP commits 630a4f7, 4abdad5, 13812a4 and 19ec214 also hold conditioning-swap work that is not part of this audit.
+
+Existing tests and vectors changed because they encoded an audit bug:
+- S2: `integration-seams`, `sessions` and `logbook` tests. A 150 x 1 test used to read as RIR 0, and an unconfirmed +20% jump used to set the max.
+- S6: the `engine-vectors.json` blockPlans, which held the old RIR curves.
+- M7: `program-model.test.js`, for the overdue status line.
+
+### Weekly hard sets, week 1, before and after (M5)
+
+Powerlifting, per pattern: squat / bench / hinge / upper-back pull. Bold was below the research minimum.
+
+| Tier, days | Before | After |
+|---|---|---|
+| Beginner, all | 6 / 6-9 / **2** / 6-9 | 6 / 6-9 / 4 / 6-9 |
+| Intermediate, 3 | **7** / 11 / 6 / 11 | 10 / 11 / 6 / 12 |
+| Intermediate, 4-5 | 8 / 11-14 / 6 / 14-17 | unchanged |
+| Advanced, 3 | **7 / 9** / 6 / **11** | 12 / 13 / 6 / 12 |
+| Advanced, 4 | **7 / 9** / 6 / 14 | 12 / 13 / 6 / 14 |
+| Advanced, 5-6 | **6 / 11** / 6-9 / 17 | 11 / 17 / 7 / 17 |
+| Elite, 4 | **8 / 11** / 6 / 14 | 13 / 15 / 6 / 14 |
+| Elite, 5-7 | **8 / 14** / 6-9 / 17 | 13 / 20 / 8 / 17 |
+
+Strength, per muscle: chest / back / quads / hamstrings / side delts / biceps / triceps. The first muscle listed counts 1 and the others 0.5.
+
+| Tier, days | Before | After |
+|---|---|---|
+| Beginner, 2 | 6.5 / 6 / 5 / 3 / 3.5 / 3.5 / 5 | 8.5 / 8 / 9 / 8 / 8.5 / 9 / 9 |
+| Beginner, 3 | 7.5 / 9 / 8 / 4 / 4.5 / 3.5 / 6.5 | 9.5 / 9 / 8 / 8 / 8.5 / 8.5 / 8.5 |
+| Beginner, 4 | 9 / 13 / 9 / 7 / 6 / 5 / 8 | 9 / 12 / 9 / 8 / 9 / 9 / 8 |
+| Intermediate, 3 | 8.5 / 11 / 10 / 4.5 / 4.5 / 5 / 8 | 12.5 / 12 / 13 / 12.5 / 12.5 / 12 / 13 |
+| Intermediate, 4 | 8.5 / 14.5 / 10 / 9.5 / 7 / 8 / 11 | 12.5 / 14.5 / 13 / 11.5 / 13 / 13 / 14 |
+| Intermediate, 5 | 11.5 / 13.5 / 13 / 11 / 7 / 6 / 14 | 12.5 / 13.5 / 13 / 11 / 13 / 13 / 14 |
+| Advanced, 3 | 8 / 11 / 10 / 4.5 / 4 / 5 / 7.5 | 12 / 12 / 13 / 12.5 / 12 / 12 / 12.5 |
+| Advanced, 4 | 8 / 14.5 / 10 / 10.5 / 6.5 / 8 / 10.5 | 12 / 14.5 / 13 / 12.5 / 12.5 / 13 / 13.5 |
+| Advanced, 5 | 11 / 13.5 / 13 / 12 / 6.5 / 6 / 13.5 | 12 / 13.5 / 13 / 12 / 12.5 / 13 / 13.5 |
+| Advanced, 6 | 13 / 17 / 10 / 9 / 9.5 / 9.5 / 13.5 | 13 / 17 / 13 / 12 / 12.5 / 13.5 / 13.5 |
+
+### Left as is
+
+- Glutes, rear delts and calves are still under their ranges. They are not fitted, and the research does not enforce them.
+- Strength sessions at 2-3 days now run 26-33 sets.
+- Two powerlifting values were already over the top before this work and are unchanged: intermediate 5-day upper-back pull is 17 (top 15), and bench is 17 in week 5 (top 16).
+- Peak and taper weeks dip under the ranges by design.
+- CrossFit and hybrid strength blocks repeat week 1 in week 2 when there are six or more build weeks. The new RIR 3 start and the 1.5-power RIR ladder round week 2 back to RIR 3. This is low severity. A linear ladder for those blocks would fix it if wanted.
+
+### Re-run of the 462-block sweep
+
+Flags went from 4,875 to 3,944. No throws, overMax or bad-text flags before or after.
+
+Cleared:
+- rirLow: 510 to 0.
+- deloadHeavier: 191 to 0.
+
+Reduced:
+- noVolCut: 548 to 232. The rest are lifts already at their floor of one back-off set or 2 sets, where the taper or deload lowers the load instead. Example, strength advanced deadlift T week: 1 x 2 @ 180 then 1 x 4 @ 160 becomes 1 x 2 @ 177.5 then 1 x 4 @ 155; before the fix it was identical. Also text-only complexes that print "(half the sets)".
+- rirHighW: 320 to 76. All 76 are CF Class lifts on their own deload clock.
+
+Unchanged, sweep artifacts:
+- CF Class layout and nextBlock (132 each). The sweep reads the program clock, but CF Class runs per-lift clocks.
+- lpNoDeload (184). The check flags any LP part in a D week. LP now deloads, for example 3 x 8 @ 115 becomes 2 x 8 @ 105.
+
+Increased:
+- flat: 2,644 to 2,933, mostly the week 1 = week 2 repeat noted above.
+- loadDrop: 214 to 255, from CF Class per-lift LP deloads.
+
+### Browser smoke
+
+Today (all seven days) and Program were checked on port 8714 at 390 px, with 76 views. Cases:
+- Powerlifting: build week, test week, one week overdue (pressed Skip the test), two weeks overdue (test still open).
+- Hyrox with a race date: 3 weeks out, and race week.
+- Hybrid: build week, and the deload week.
+- Strength beginner, one week overdue (pressed Skip the check-in).
+
+Result: zero console errors, no NaN/undefined text and no horizontal scroll. The two problems the smoke found, the P2 crash and the M7 button staying after a skip, were fixed (6a16637, d1906c3) and the smoke re-run clean.
