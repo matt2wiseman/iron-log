@@ -933,7 +933,7 @@ export default {
     "advanced": {
      "rir": {
       "start": 3,
-      "end": 0.5
+      "end": 1
      },
      "phases": [
       {
@@ -960,7 +960,7 @@ export default {
     "elite": {
      "rir": {
       "start": 2.5,
-      "end": 0.5
+      "end": 1
      },
      "phases": [
       {
@@ -1083,7 +1083,7 @@ export default {
     "advanced": {
      "rir": {
       "start": 3.5,
-      "end": 0.5
+      "end": 1
      },
      "phases": [
       {
@@ -1110,7 +1110,7 @@ export default {
     "elite": {
      "rir": {
       "start": 3,
-      "end": 0.5
+      "end": 1
      },
      "phases": [
       {
@@ -1247,8 +1247,8 @@ export default {
    "name": "Bench Press",
    "testType": "1rm",
    "rir": {
-    "start": 4,
-    "end": 0.5
+    "start": 3.5,
+    "end": 1
    },
    "volume": {
     "sets": 3,
@@ -1305,6 +1305,26 @@ export default {
     "strength": 1,
     "balanced": 1,
     "run": 0.75
+   },
+   "tierOverrides": {
+    "beginner": {
+     "rir": {
+      "start": 3,
+      "end": 2
+     }
+    },
+    "advanced": {
+     "rir": {
+      "start": 3,
+      "end": 1
+     }
+    },
+    "elite": {
+     "rir": {
+      "start": 2.5,
+      "end": 1
+     }
+    }
    }
   },
   "weightedPullup": {
@@ -1375,8 +1395,8 @@ export default {
    "name": "Strict Press",
    "testType": "1rm",
    "rir": {
-    "start": 6.5,
-    "end": 0.5
+    "start": 3,
+    "end": 1
    },
    "phases": [
     {
@@ -1423,6 +1443,14 @@ export default {
     "strength": 1,
     "balanced": 1,
     "run": 0.75
+   },
+   "tierOverrides": {
+    "beginner": {
+     "rir": {
+      "start": 3,
+      "end": 2
+     }
+    }
    }
   }
  },

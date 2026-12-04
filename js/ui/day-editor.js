@@ -18,6 +18,7 @@ import { ICONS, esc } from "./html.js";
 import { openSheet, snackbar, sheetIsOpen } from "./sheet.js";
 import { renderDayNotes, attachDayNotes } from "./day-notes.js";
 import { openSwapSheet, SWAP_ICON } from "./swap-sheet.js";
+import { condSwappable } from "./swap-cond.js";
 import { tp } from "./strings-program.js";
 import * as M from "./program-model.js";
 
@@ -184,8 +185,8 @@ function expanded(ctx, d){
     x.parts.forEach((p, pi) => {
       const rx = (p.prescription && p.prescription.text) || "";
       if(p.kind === "note"){ if(rx) h += `<p class="xs muted2 dr-note">${esc(rx)}</p>`; return; }
-      const swappable = (p.kind === "lift" || p.kind === "accessory") && !!p.exercise;
-      const from = p.swapped && p.swapped.from ? G.exerciseName(G.defaultData().library, p.swapped.from) : null;
+      const swappable = ((p.kind === "lift" || p.kind === "accessory") && !!p.exercise) || condSwappable(p);
+      const from = p.swapped && p.swapped.from ? (p.swapped.all || [p.swapped]).map(a => G.exerciseName(G.defaultData().library, a.from)).join(", ") : null;
       h += `<div class="dr-ex">
         <div class="dr-ex-t"><div class="small dr-ex-n">${esc(p.name)}</div>
           ${from ? `<div class="xs"><span class="chip swap">${esc(tp("prog.day.swapped"))}</span> <span class="muted2">${esc(tp("prog.day.for", { original: from }))}</span></div>` : ""}

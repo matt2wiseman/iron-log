@@ -573,8 +573,8 @@ export default {
    "name": "Strict Press",
    "testType": "1rm",
    "rir": {
-    "start": 6.5,
-    "end": 0.5
+    "start": 3,
+    "end": 1.5
    },
    "phases": [
     {
@@ -623,7 +623,15 @@ export default {
     1
    ],
    "exercise": "strict-press",
-   "model": "rirLoad"
+   "model": "rirLoad",
+   "tierOverrides": {
+    "advanced": {
+     "rir": {
+      "start": 3,
+      "end": 1
+     }
+    }
+   }
   }
  },
  "skillBlocks": {

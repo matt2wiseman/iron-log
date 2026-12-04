@@ -438,8 +438,8 @@ export default {
    "name": "Front Squat",
    "testType": "1rm",
    "rir": {
-    "start": 4,
-    "end": 0.5
+    "start": 3,
+    "end": 1
    },
    "volume": {
     "sets": 3,
@@ -505,14 +505,14 @@ export default {
    ],
    "testType": "1rm",
    "rir": {
-    "start": 4,
-    "end": 0.5
+    "start": 3,
+    "end": 1
    },
    "tierOverrides": {
     "advanced": {
      "rir": {
       "start": 3,
-      "end": 0.5
+      "end": 1
      }
     }
    },
@@ -567,7 +567,7 @@ export default {
    "name": "Deadlift",
    "testType": "1rm",
    "rir": {
-    "start": 5.5,
+    "start": 3,
     "end": 1
    },
    "phases": [
@@ -628,8 +628,8 @@ export default {
    "name": "Strict Press",
    "testType": "1rm",
    "rir": {
-    "start": 6.5,
-    "end": 0.5
+    "start": 3,
+    "end": 1
    },
    "phases": [
     {
@@ -694,7 +694,7 @@ export default {
    ],
    "testType": "1rm",
    "rir": {
-    "start": 4,
+    "start": 3,
     "end": 1
    },
    "phases": [
@@ -1043,7 +1043,7 @@ export default {
    "testType": "1rm",
    "rir": {
     "start": 2,
-    "end": 0
+    "end": 1
    },
    "volume": {
     "sets": 2,

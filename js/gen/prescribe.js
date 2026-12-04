@@ -82,7 +82,16 @@ export function prescribeLift(part, ctx) {
     const n = proto === "repMax" ? reps : proto === "topTriple" ? 3 : 1;
     // Rounded to the nearest step, not down (audit P1): tm.js reads this
     // exact weight back as the same max.
-    const target = !tm ? null : lm === "addedLoad" ? kgFor(loadPct(n, 1)) : Math.max((ex?.equipment || []).includes("barbell") ? EMPTY_BAR_KG : 0, testTargetKg(tm, n, incrementFor(ex)));
+    let target = !tm ? null : lm === "addedLoad" ? kgFor(loadPct(n, 1)) : Math.max((ex?.equipment || []).includes("barbell") ? EMPTY_BAR_KG : 0, testTargetKg(tm, n, incrementFor(ex)));
+    // Beginner AMRAP (§d.10, audit S5): one set at the current LP weight plus
+    // one increment, not a near-max single.
+    if (proto === "amrap") {
+      if (model === "lp") {
+        const lpr = linearProgression({ ...part, role: "heavy" }, block, ctx);
+        const from = lpr.lastKg ?? lpr.kg;
+        target = from == null ? null : lpr.lpKg(from + lpr.incNow);
+      } else target = kgFor(loadPct(5, 2));
+    }
     return finish({ isTest: true, testProtocol: proto, sets: 1, reps, kg: target, style: block.test?.style || null });
   }
 
@@ -91,7 +100,7 @@ export function prescribeLift(part, ctx) {
     const ph = block.phases?.[0] || {};
     return finish(doubleProgression({ sets: ph.sets ?? 3, reps: block.progression?.repRange ?? ph.reps ?? [6, 8] }, ex, ctx.logs, { tm, weekType, program, stepKg: block.progression?.stepKg, style: ph.style }));
   }
-  if (model === "lp") return finish(linearProgression(part, block, ctx));
+  if (model === "lp") { const lpr = linearProgression(part, block, ctx); return lpWeek(finish(lpr), ctx, block, lpr.stageSets); }
 
   const phases = block.phases || [];
   if (!phases.length) return finish({ sets: 3, reps: 5, rir: 2, kg: kgFor(loadPct(5, 2)) });
@@ -254,7 +263,10 @@ export function linearProgression(part, block, ctx) {
   const lpKg = (kg) => Math.max((ex?.equipment || []).includes("barbell") ? EMPTY_BAR_KG : 0, roundDown(kg, step));
   const role = lpRole(part.role);
   let stage = 0, weight = tm ? prescribeKg(tm * loadPct(stages[0].reps, startRir), ex) : null, misses = 0, missedEver = false, outcome = "start", retest = false;
-  const logs = (ctx.logs || []).filter((l) => l.exercise === ctx.exerciseId && lpRole(l.role) === role && !l.isTest && Array.isArray(l.setDetails) && l.setDetails.length)
+  // Deload, taper, test and race-week sessions are light by design (audit
+  // P9): they are not read as the track's new weight.
+  const logs = (ctx.logs || []).filter((l) => l.exercise === ctx.exerciseId && lpRole(l.role) === role && !l.isTest && !LIGHT_WEEKS.has(l.weekType)
+    && Array.isArray(l.setDetails) && l.setDetails.length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   if (weight == null && !logs.length && role !== "heavy" && !ctx.noSeed) weight = lpSeedFromHeavy(part, stages[0], startRir, ctx);
   const first = logs[0]?.date;
@@ -285,8 +297,28 @@ export function linearProgression(part, block, ctx) {
   const st = stages[stage] || { sets: 3, reps: 5 };
   const last = logs[logs.length - 1];
   const lastOf = { lastKg: last ? Math.max(...last.setDetails.map((s) => s.weight || 0)) : null, lastReps: last ? Math.min(...last.setDetails.map((s) => s.reps || 0)) : null };
-  if (retest) return { sets: 1, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome, retest: true, amrap: true, ...lastOf };
-  return { sets: st.sets, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome, ...(st.lastSetAmrap ? { lastSetAmrap: true } : {}), ...lastOf };
+  // Not enumerable: helpers for the test branch and lpWeek, kept off the prescription.
+  const hidden = (o) => Object.defineProperties(o, { incNow: { value: missedEver ? inc[1] : inc[0] }, lpKg: { value: lpKg }, startRir: { value: startRir }, stageSets: { value: st.sets } });
+  if (retest) return hidden({ sets: 1, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome, retest: true, amrap: true, ...lastOf });
+  return hidden({ sets: st.sets, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome, ...(st.lastSetAmrap ? { lastSetAmrap: true } : {}), ...lastOf });
+}
+const LIGHT_WEEKS = new Set(["D", "T", "X", "R"]);
+
+// LP in deload, taper, test and race weeks (audit P9, D38): the stage's reps
+// with fewer sets; D at startRir + 3 and X/R at startRir + 4 (by the load
+// table ratio from the LP weight), T at the same weight. No AMRAP or retest.
+function lpWeek(rx, ctx, block, stageSets = 3) {
+  const wt = ctx.program.weekTypes?.[ctx.weekType] || {};
+  if (!LIGHT_WEEKS.has(ctx.weekType)) return rx;
+  const sr = block.lp?.startRir ?? 3, reps = repsLo(rx.reps);
+  const baseSets = rx.retest ? stageSets : rx.sets;
+  const out = { ...rx, sets: baseSets, retest: false, amrap: false, lastSetAmrap: false };
+  const scaleKg = (add) => { if (rx.kg != null) out.kg = Math.min(rx.kg, roundDown(rx.kg * loadPct(reps, sr + add) / loadPct(reps, sr), incrementFor(ctx.ex))); };
+  if (ctx.weekType === "D") { out.sets = Math.max(wt.minSets ?? 2, Math.round(baseSets * (wt.setsFactor ?? 0.5))); scaleKg(wt.rirAdd ?? 3); out.deload = true; }
+  else if (ctx.weekType === "T") { out.sets = Math.max(1, Math.round(baseSets * (wt.setsFactor ?? 0.5))); out.taper = true; }
+  else { out.sets = Math.max(2, Math.round(baseSets * 0.5)); scaleKg(4); out.light = true; }
+  for (const k of ["retest", "amrap", "lastSetAmrap"]) if (!out[k]) delete out[k];
+  return { ...out, text: liftText(out) };
 }
 
 // nextLoad(exercise, lastLogs) (UX, §d.2). `role` picks the LP track (S1).

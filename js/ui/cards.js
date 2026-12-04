@@ -20,6 +20,7 @@ import { roleChip, estimateChip, cardRole, rirLine, lpCue, cueLine } from "./pre
 import { t } from "./strings.js";
 import { ts } from "./strings-setup.js";
 import { swapBadge, swapButton } from "./swap-sheet.js";
+import { condSwappable } from "./swap-cond.js";
 
 export const CARDS = new Map();
 const register = card => { CARDS.set(card.key, card); };
@@ -94,9 +95,10 @@ function actions(already, logClass, logLabel, updClass){
     : `<button class="btn btn-primary ${logClass}" style="margin-top:12px">${esc(logLabel)}</button>`;
 }
 
-// Lift and accessory cards can be swapped until they're logged (ux §4.1).
+// Lift and accessory cards can be swapped until they're logged (ux §4.1), and
+// so can a movement inside a conditioning or run card (not a test; ux §4.3).
 // A test moved to "Still to do this week" is logged as planned, not swapped.
-const swappable = card => (card.kind === "lift" || card.kind === "accessory") && !!card.exercise && !card.stillToDo;
+const swappable = card => !card.stillToDo && ((card.kind === "lift" || card.kind === "accessory") ? !!card.exercise : condSwappable(card.part));
 
 function header(card, extra = ''){
   const rx = card.rx;
@@ -264,8 +266,8 @@ export function runCard(card, goal){
   const notesVal = draft.notes ?? (already ? already.notes || '' : '');
   const name = card.isTest ? (card.name && card.name !== "Run" ? card.name : "Time Trial") : card.name;
   const extra = `<div class="small rx-line" style="margin-top:4px;color:#d6d3d1;line-height:1.45">${esc(rx.text || "")}</div>
-        ${card.isTest ? '' : pacesLine(p)}
-        ${p && !card.isTest ? `<div class="xsmall muted" style="margin-top:2px">${esc(pacesSource(p, goal))}</div>` : ''}`;
+        ${card.isTest || card.swapped ? '' : pacesLine(p)}
+        ${p && !card.isTest && !card.swapped ? `<div class="xsmall muted" style="margin-top:2px">${esc(pacesSource(p, goal))}</div>` : ''}`;
   return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="run"
       ${already?`data-logid="${esc(already.id)}"`:''}>
     ${header({ ...card, name }, extra)}

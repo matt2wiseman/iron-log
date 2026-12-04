@@ -8,6 +8,8 @@
 //   planDate  "YYYY-MM-DD" the slot is planned on (Today's card date; for the
 //             Program tab, any date in the current week the session falls on)
 //   origin    "today" | "program" (scope choices differ, ux §4.2 / §3.4)
+//   movement  for a conditioning or run part, the movement to open on
+//             (those parts get their own sheet: swap-cond.js, ux §4.3)
 //
 // A swap is a record in the active program state's `swaps` (engine.md §a.2).
 // A ratio estimate for the substitute is a tmSet seed marked with the swap's
@@ -21,6 +23,7 @@ import { openSheet, closeSheet, snackbar } from "./sheet.js";
 import { esc, fmtDate } from "./html.js";
 import { ts } from "./strings-setup.js";
 import { engineEquipment, missingGear } from "./onboarding-gym.js";
+import { openCondSwapSheet } from "./swap-cond.js";
 
 export const SWAP_ICON = `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 3 4 7l4 4M4 7h16M16 21l4-4-4-4M20 17H4"/></svg>`;
 
@@ -350,8 +353,9 @@ function revert(c){
 
 // ---------- The sheet ----------
 
-export function openSwapSheet({ exercise, slotId, planDate, origin = "today" } = {}){
+export function openSwapSheet({ exercise, slotId, planDate, origin = "today", movement = null } = {}){
   const found = findSlot(slotId, planDate);
+  if(found && (found.part.kind === "conditioning" || found.part.kind === "run")) return openCondSwapSheet(found, { planDate, origin, movement });
   if(!found || !(found.part.kind === "lift" || found.part.kind === "accessory")) return null;
   const { part, session, raw } = found;
   const s = settingsFor();
@@ -415,11 +419,11 @@ export function swapBadge(card){
   if(!card.swapped) return "";
   const today = card.swapped.scope === "today";
   return `<div class="swap-badge"><span class="chip swap">${SWAP_ICON}${esc(ts(today ? "swap.badge.cardToday" : "swap.badge.card"))}</span>
-    <span class="xsmall muted">${esc(ts("swap.badge.card.for", { original: nameOf(card.swapped.from) }))}</span>
+    <span class="xsmall muted">${esc(ts("swap.badge.card.for", { original: (card.swapped.all || [card.swapped]).map(a => nameOf(a.from)).join(", ") }))}</span>
     <button class="linkbtn swap-change" data-swap-card="${esc(card.key)}">Change</button></div>`;
 }
 
-// The Swap button at the top right of a lift or accessory card.
+// The Swap button at the top right of a card that can be swapped.
 export function swapButton(card){
   return `<button class="swapbtn" data-swap-card="${esc(card.key)}" aria-label="${esc(ts("swap.title", { exercise: card.name }))}">${SWAP_ICON}<span>${esc(ts("swap.btn"))}</span></button>`;
 }
