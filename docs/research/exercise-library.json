@@ -424,7 +424,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad"
@@ -459,7 +459,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad",
@@ -570,7 +570,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad"
@@ -606,7 +606,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad"
@@ -639,7 +639,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad"
@@ -1522,7 +1522,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad",
@@ -1557,7 +1557,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad",
@@ -1596,7 +1596,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad",
@@ -1863,7 +1863,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "heavyLower",
     "axialLoad",
@@ -1899,7 +1899,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "axialLoad",
     "lowBackFatigue",
@@ -1997,7 +1997,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [],
    "estimateMax": true,
    "note": "Max comes from a 5-rep test (the app's hipThrust block uses testType repMax).",
@@ -2027,7 +2027,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "reps",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [],
    "estimateMax": true
   },
@@ -5877,7 +5877,7 @@
    "addedLoad": true,
    "perSide": false,
    "repUnit": "m",
-   "increment": 5,
+   "increment": 2.5,
    "fatigueTags": [
     "gripHeavy",
     "axialLoad",
