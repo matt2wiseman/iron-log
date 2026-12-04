@@ -290,6 +290,8 @@ export const STRINGS_SETUP = {
   "set.race.taper": "Taper starts {date}.",
   "set.race.change": "Change race",
   "set.race.clearIt": "Clear race",
+  "race.after": "Race day was {date}. How did it go? Log your result in the WOD section. Your plan is back to normal training.",
+  "race.after.ok": "Got it",
   "set.division.title": "Race in {division}?",
   "set.division.body": "Station weights change to the {division} loads from your next session. Your block position and maxes stay.",
   "set.plan.updated": "Plan updated.",

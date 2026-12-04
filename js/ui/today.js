@@ -4,12 +4,12 @@
 
 import * as G from "../gen/index.js";
 import { STATE, now, render, renderMain, activeState, activeProgram, engineProfile, dayPlan, weekPlan, position,
-         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta, settingsFor, maxes, skipTest } from "../state.js";
+         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta, settingsFor, maxes, skipTest, changePlan } from "../state.js";
 import { DAY_ORDER } from "../engine/dates.js";
 import { parseTime, fmtPace } from "../engine/paces.js";
 import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
 import * as LB from "../engine/logbook.js";
-import { ACCENT, GOOD, ICONS, esc, iconSpan, section } from "./html.js";
+import { ACCENT, GOOD, ICONS, esc, fmtDate, iconSpan, section } from "./html.js";
 import { CARDS, cardFor, partCard, loggedFor, isLoggable } from "./cards.js";
 import { wodUi, wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
 import { wireNumFields, rawSetRows, showFormErrors, copyToClipboard } from "./components.js";
@@ -124,6 +124,17 @@ function setupCard(){
       <button class="iconbtn" id="setup-dismiss" aria-label="${esc(ts("upg.card.dismiss"))}">${ICONS.x}</button></div></div>`;
 }
 
+// After a Hyrox race (ux 7.3): the day after, Today says so and Got it clears the
+// date. The engine already ignores a race date that has passed, so the plan is
+// normal training either way; nothing is written until the user taps.
+function raceAfterCard(){
+  const rd = (settingsFor().hyrox || {}).raceDate;
+  if(!rd || rd >= todayKey()) return "";
+  return `<div class="card sub race-after" style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+    <div class="small lh">${esc(ts("race.after", { date: fmtDate(`${rd}T12:00:00`) }))}</div>
+    <button class="btn btn-ghost" id="race-after-ok" style="flex:0 0 auto;width:auto;padding:8px 14px">${esc(ts("race.after.ok"))}</button></div>`;
+}
+
 export function renderToday(){
   CARDS.clear();
   const dayName = STATE.selectedDay;
@@ -145,7 +156,7 @@ export function renderToday(){
     <div class="disp" style="font-size:24px;text-transform:uppercase;font-weight:600">${esc(dayName)}</div>
     <div class="small accent day-context">${esc(sub)}${day.rest ? '' : ` <button class="linkbtn" id="change-week-link" style="padding:0 0 0 4px;font-size:11px">${esc(t("today.changeWeek"))}</button>`}</div></div>`;
 
-  html += planBanner(day) || setupCard();
+  html += raceAfterCard() + (planBanner(day) || setupCard());
 
   // Warm-up and rehab notes for this weekday, above the work.
   html += renderDayNotes(dayName, "today", !day.rest);
@@ -272,6 +283,8 @@ export function attachTodayHandlers(){
   });
   const setup = document.getElementById('setup-continue');
   if(setup) setup.onclick = () => startCheck();
+  const raceOk = document.getElementById('race-after-ok');
+  if(raceOk) raceOk.onclick = () => { changePlan({ type: "raceDate", date: null }); renderMain(); };
   const dismiss = document.getElementById('setup-dismiss');
   if(dismiss) dismiss.onclick = () => { persistMeta({ ...STATE.meta, setupCardDismissed: true }); renderMain(); };
 

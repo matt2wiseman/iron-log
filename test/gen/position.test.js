@@ -98,3 +98,17 @@ test("hyrox race date turns the block into a race block ending in R", () => {
   assert.equal(positionAt(st, [], "2027-02-01", { settings }).weekIndex, 0);
   assert.equal(positionAt(st, [], "2027-02-01", { settings }).race, false);
 });
+
+test("clearing a race date the day after the race changes no week, past or future (ux 7.3 post-race card)", async () => {
+  const { applyPlanChange } = await import("../../js/gen/profile.js");
+  const settings = { tier: "intermediate", blockWeeks: 6, daysPerWeek: 5, templateSet: "standard", hyrox: { division: "menOpen", raceDate: "2027-01-30", goalSec: null } };
+  const st = { program: "hyrox", events: [start("2026-11-30")], swaps: [], layoutOverrides: {} };
+  const profile = { programs: { hyrox: settings } };
+  // Race Saturday 30 Jan; the card's Got it clears the date on Sunday 31 Jan.
+  const r = applyPlanChange(st, profile, { type: "raceDate", date: null }, { now: new Date("2027-01-31T10:00:00Z"), logs: [] });
+  assert.equal(r.profile.programs.hyrox.hyrox.raceDate, null);
+  const sig = p => p && `${p.weekIndex}/${p.blockWeeks}/${p.weekType}/${p.race}`;
+  for (let w = "2026-11-30"; w <= "2027-04-26"; w = addWeeks(w, 1)) {
+    assert.equal(sig(positionAt(r.state, [], w, { settings: r.profile.programs.hyrox })), sig(positionAt(st, [], w, { settings })), w);
+  }
+});

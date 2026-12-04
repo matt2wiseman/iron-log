@@ -154,6 +154,7 @@ function raceInfo(date){
 }
 function racePreview(date){
   if(!date) return ts("set.race.none");
+  if(date < todayKey()) return ts("race.after", { date: fmtDay(date) });
   try{ const { n, taper } = raceInfo(date); return ts("set.race.preview", { n, date: fmtDay(taper) }); }
   catch{ return ts("set.race.none"); }
 }
