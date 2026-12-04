@@ -110,7 +110,9 @@ function candRow(c, r, dim){
   const on = c.choice === r.id;
   const needs = r.needs.length ? ts("swap.needs", { gear: r.needs.map(needWord).join(", ") })
     : r.missing.length ? ts("swap.needs", { gear: r.missing.map(needWord).join(", ") }) : "";
-  const amount = mvOf(c).id === "burpee-broad-jump" && r.id === "burpee" && r.amount ? `${r.amount.n} + ${r.amount.n}` : r.amountText;
+  // The converted amount, when it differs from the plan's ("2.5 km", "20 cal", "10 + 10").
+  const q = mvOf(c).qty, changed = r.amount && q && (r.amount.n !== q.n || r.amount.unit !== q.unit);
+  const amount = !changed ? "" : mvOf(c).id === "burpee-broad-jump" && r.id === "burpee" ? `${r.amount.n} + ${r.amount.n}` : r.amountText;
   const text = on ? preview(c, r.id) : "";
   return `<div class="cand ${on ? "on" : ""} ${dim ? "dim" : ""}" role="radio" aria-checked="${on}" tabindex="0" data-cand="${esc(r.id)}">
     <span class="radio" aria-hidden="true"></span>

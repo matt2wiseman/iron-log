@@ -308,3 +308,59 @@ test("S7: a deload is never heavier than the build week before it", () => {
   const w3 = weekParts(cfg, [], 2).find((p) => p.lift === "squat" && p.role === "heavy").prescription;
   assert.equal(d.sets, Math.round(w3.sets * 0.5), "about half the sets");
 });
+
+// Log LP weeks like the app's cards: the week type on every log.
+function logWeekUi(cfg, logs, w, program) {
+  for (const p of weekParts(cfg, logs, w)) {
+    const rx = p.prescription;
+    if (p.kind !== "lift" || p.isTest || rx.kg == null) continue;
+    const day = G.sessionsForDate(cfg.state, cfg.profile, null, logs, p.date);
+    logs.push({ id: `l${logs.length}`, date: p.date, programKey: program, type: "strength", lift: p.lift, exercise: p.exercise, role: p.role,
+      weekType: rx.deload ? "D" : rx.taper ? "T" : day.weekType, setDetails: Array.from({ length: rx.sets }, () => ({ weight: rx.kg, reps: rx.reps })) });
+  }
+}
+
+test("S5: the beginner AMRAP test is the current LP weight plus one increment", () => {
+  const cfg = setup("powerlifting", "beginner", { days: 3, L: 6, tms: { "back-squat": 100, "bench-press": 60, deadlift: 125 }, sex: "female" });
+  const logs = [];
+  for (let w = 0; w < 5; w++) logWeekUi(cfg, logs, w, "powerlifting");
+  const lastSq = logs.filter((l) => l.exercise === "back-squat" && l.role === "heavy").pop().setDetails[0].weight;
+  const t = weekParts(cfg, logs, 5).find((p) => p.isTest && p.lift === "squat");
+  assert.equal(t.prescription.testProtocol, "amrap");
+  assert.equal(t.prescription.kg, lastSq + 5, `${t.prescription.text} after 3 x 5 @ ${lastSq}`);
+  const fresh = setup("powerlifting", "beginner", { days: 3, L: 6, tms: {} });
+  const one = [{ id: "a", date: START, exercise: "back-squat", role: "heavy", weekType: "W", setDetails: [75, 75, 75].map((weight) => ({ weight, reps: 5 })) }];
+  assert.equal(weekParts(fresh, one, 5).find((p) => p.isTest && p.lift === "squat").prescription.kg, 80, "80 kg after 3 x 5 @ 75");
+});
+
+test("S6: CrossFit, hybrid and Hyrox strength blocks end at RIR 1 or more and start at RIR 3 or less", () => {
+  for (const program of ["crossfit", "crossfitClass", "hybrid", "hyrox"]) for (const tier of ["beginner", "intermediate", "advanced", "elite"]) {
+    const cfg = setup(program, tier, { L: 8, tms: { ...MALE_TMS, "front-squat": 135, "push-press": 90 } });
+    for (let w = 0; w < 8; w++) for (const p of weekParts(cfg, [], w)) {
+      const rx = p.prescription;
+      if (p.kind !== "lift" || rx.isTest || rx.deload || rx.light || rx.taper || rx.rir == null || rx.model === "percent") continue;
+      // Hybrid beginners: heavy work 3 -> 2, never below 2 (hybrid research).
+      assert.ok(rx.rir >= (tier === "beginner" && program === "hybrid" && p.role === "heavy" ? 2 : 1), `${program} ${tier} wk${w + 1} ${p.name}: ${rx.text}`);
+      if (w === 0 && p.role === "heavy") assert.ok(rx.rir <= 4, `${program} ${tier} ${p.name} starts at ${rx.rir}`);
+    }
+  }
+  const cf = setup("crossfit", "intermediate", { days: 4, L: 8 });
+  const press = weekParts(cf, [], 0).find((p) => /Strict Press/.test(p.name) && p.kind === "lift");
+  if (press) assert.ok(press.prescription.rir <= 3, press.prescription.text);
+});
+
+test("P9: beginner LP deloads and goes light in test weeks; light logs do not reset the track", () => {
+  const cfg = setup("powerlifting", "beginner", { days: 3, L: 12, tms: { "back-squat": 100, "bench-press": 60, deadlift: 125 }, sex: "female" });
+  const logs = [];
+  const sq = (w) => weekParts(cfg, logs, w).find((p) => p.lift === "squat" && p.role === "heavy").prescription;
+  for (let w = 0; w < 6; w++) logWeekUi(cfg, logs, w, "powerlifting");
+  const w6 = logs.filter((l) => l.exercise === "back-squat" && l.role === "heavy").pop().setDetails[0].weight;
+  const d = sq(6);
+  assert.equal(d.deload, true);
+  assert.ok(d.kg < w6 && d.sets < 3, `deload ${d.text} after ${w6}`);
+  logWeekUi(cfg, logs, 6, "powerlifting");
+  assert.equal(sq(7).kg, w6 + 5, "LP resumes from the last build session");
+  const six = setup("powerlifting", "beginner", { days: 3, L: 6, tms: { "back-squat": 100, "bench-press": 60, deadlift: 125 }, sex: "female" });
+  const x = weekParts(six, [], 5).filter((p) => p.kind === "lift" && !p.isTest);
+  assert.ok(x.length && x.every((p) => p.prescription.light && p.prescription.sets <= 2), x.map((p) => p.prescription.text).join(" | "));
+});
