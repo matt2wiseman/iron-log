@@ -49,8 +49,9 @@ Branch: `claude/practical-lovelace-aj74tz`. `main` stays live on Vercel until th
 - [x] Phase 2 foundation: modules, store, backups, 15 bug fixes, 60 tests (d34e26e)
 - [x] Phase 3 UX spec: `docs/spec/ux.md`, `ux-mock.html`
 - [x] Phase 4 engine spec: `docs/spec/engine.md` (D1-D40), `program-data/`, validator clean, `engine-vectors.json`
-- [ ] Phase 5 build: 5a engine `js/gen/` done (125 tests, all vectors); 5b Settings/day notes/copy done; 5c-A integration done (storage schema 2 under `ironlog:v2:*` + one-time upgrade with backup first and old keys untouched; Today, Lifts, Program read-only from `js/gen`; old engine and golden tests removed); 5c-B1 Program tab done (36f7f78: day editor, preview-first plan changes, program pause/resume, classic offer; 160 tests; 101 seeds x 2 widths clean); 5c-B2 swap sheet, onboarding/upgrade and profile settings done (b644a5f); fix-up pass running (swap conditioning/run/Hyrox stations, swap scope, postponed test, suggestLevel, gear ids, day-count text, block-length guidance, beginner card); programming audit done (`docs/qa/programming-audit.md`, 462 combinations: 7 safety, 9 progression, 7 missing, 6 cosmetic findings); audit fixes running
-- [ ] Phase 6 QA: audit fixes done (3899190, 233 tests, 462-block sweep re-run); release QA running → `docs/qa/release-qa.md`
+- [x] Phase 5 build: engine, storage v2 + upgrade, Today/Lifts/Program, day editor, plan changes, swap sheet (every exercise), onboarding/upgrade, settings
+- [x] Phase 6 QA: programming audit (29 findings fixed), release QA (13 bugs fixed, verdict ship), 245 tests
+- [x] Merged to `main` 2026-12-04 (ee8fc6c), production deploy READY, no runtime errors. Changes and assumptions doc: https://claude.ai/artifact/LfCr44EuGJ4zVuteion6A6
 - [x] Phase 7 API hardening: claude-haiku-5-5, structured outputs, 20s timeout, vercel.json maxDuration 30; live preview test 2026-12-04: real WOD parsed in 2.2 s (200), wrong origin 403, 4100 chars 413
 
 ## Departures from the spec found during the build (to settle in QA)
