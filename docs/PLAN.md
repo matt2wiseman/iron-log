@@ -19,6 +19,9 @@ Branch: `claude/practical-lovelace-aj74tz`. `main` stays live on Vercel until th
 - "Copy for WHOOP" becomes a plain-text "Copy workout".
 - Units: kg only.
 
+## Owner instruction (2026-12-04)
+- "Merge when ready and you have permission to change anything. Just make me a doc at the end with all changes and assumptions made." Ready = audit fixes done, full end-to-end QA clean, one live WOD-parse test on a preview. Then merge to `main`, check the production deploy, and write the changes-and-assumptions doc.
+
 ## Defaults chosen during research (owner can override)
 - Powerlifting's squat slot is the back squat. Front squat is available as a swap.
 - Onboarding asks for bodyweight and sex. Both feed the tier suggestion and default loads, and the user can pick a load set directly instead.
