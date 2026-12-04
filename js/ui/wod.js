@@ -25,7 +25,7 @@ export function wodEditor(date, existing){
   const result = st.result ?? (draft ? draft.result || '' : existing ? existing.result || '' : '');
   let html = `<div class="card">
     <p class="xsmall muted" style="margin:0 0 10px">Paste today's WOD and I'll break it into movements. It stays on ${esc(day)} until Sunday 11pm.</p>
-    <textarea id="wod-raw" rows="5" maxlength="${MAX_WOD_CHARS}" placeholder="e.g.&#10;For Time:&#10;21-15-9&#10;Thrusters 42.5kg&#10;Pull-ups">${esc(raw)}</textarea>
+    <textarea id="wod-raw" rows="5" aria-label="Workout text" maxlength="${MAX_WOD_CHARS}" placeholder="e.g.&#10;For Time:&#10;21-15-9&#10;Thrusters 42.5kg&#10;Pull-ups">${esc(raw)}</textarea>
     <button class="btn btn-primary" id="wod-parse-btn" style="margin-top:10px" ${st.parsing?'disabled':''}>${st.parsing?'Reading...':'Read &amp; Break Down'}</button>
     <div id="wod-error" class="xsmall accent" role="alert" style="margin-top:8px">${esc(st.error||'')}</div>`;
 
@@ -40,17 +40,17 @@ export function wodEditor(date, existing){
         <div class="small" style="color:#d6d3d1">${esc(m.scheme||'')} ${esc(m.name)}
           ${m.rx?`<span class="xsmall muted" style="margin-left:4px">${esc(m.rx)}</span>`:''}
           ${wantsWeight?'':`<span class="chip" style="margin-left:4px">no load</span>`}</div>
-        ${wantsWeight ? numInput('f-load', m.load ?? '', 'kg') : `<div></div>`}
+        ${wantsWeight ? numInput('f-load', m.load ?? '', 'kg', `aria-label="${esc(m.name)} load kg"`) : `<div></div>`}
       </div>`;
     });
     html += `</div>
       <div class="lbl" style="margin-top:8px">Your result</div>
-      <input type="text" id="wod-result" placeholder="Time, rounds, or score" value="${esc(result)}"/>
+      <input type="text" id="wod-result" placeholder="Time, rounds, or score" aria-label="Your result" value="${esc(result)}"/>
       <button class="btn btn-primary" id="wod-save-btn" style="margin-top:10px">Save to ${esc(day)}</button>
     </div>`;
   } else {
     html += `<div class="lbl" style="margin-top:12px">Your result</div>
-      <input type="text" id="wod-result" placeholder="Time, rounds, or score" value="${esc(result)}"/>
+      <input type="text" id="wod-result" placeholder="Time, rounds, or score" aria-label="Your result" value="${esc(result)}"/>
       <button class="linkbtn" id="wod-skip-btn" style="margin-top:8px;width:100%">Save as raw text without parsing</button>`;
   }
   if(existing) html += `<button class="linkbtn" id="wod-cancel-edit" style="width:100%;margin-top:4px">Cancel</button>`;

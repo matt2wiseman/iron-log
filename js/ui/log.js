@@ -18,12 +18,12 @@ export function renderLog(){
   if(STATE.logSubTab==="history"){
     html += `<div style="position:relative;margin-bottom:12px">
       <span style="position:absolute;left:10px;top:50%;transform:translateY(-50%);width:14px;height:14px;color:#8B8F96">${ICONS.search}</span>
-      <input type="text" id="log-search" value="${esc(STATE.logSearch)}" placeholder="Search by exercise or WOD name" style="padding-left:32px"/>
+      <input type="text" id="log-search" value="${esc(STATE.logSearch)}" placeholder="Search by exercise or WOD name" aria-label="Search history" style="padding-left:32px"/>
     </div><div id="log-results"></div>`;
   } else {
     html += `<div class="flex-gap">
-      <input type="text" id="journal-input" placeholder="Quick note or thought" style="flex:1"/>
-      <button id="journal-add-btn" style="background:${ACCENT};border:none;border-radius:12px;width:40px;height:36px;display:flex;align-items:center;justify-content:center;cursor:pointer">${iconSpan('plus',18,'#121316')}</button>
+      <input type="text" id="journal-input" placeholder="Quick note or thought" aria-label="New journal note" style="flex:1"/>
+      <button id="journal-add-btn" aria-label="Add note" style="background:${ACCENT};border:none;border-radius:12px;width:44px;height:44px;flex-shrink:0;display:flex;align-items:center;justify-content:center;cursor:pointer">${iconSpan('plus',18,'#121316')}</button>
     </div>`;
     if(!STATE.journal.length){
       html += `<div class="card small muted" style="margin-top:12px">No notes yet.</div>`;
@@ -34,9 +34,9 @@ export function renderLog(){
         html += `<div class="card" style="padding:12px" data-journal="${esc(j.id)}">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:4px">
             <div class="xsmall muted">${fmtDate(j.date)}${j.day?` - ${esc(j.day)}`:''}${j.editedAt?' (edited)':''}</div>
-            ${editing ? '' : `<div style="display:flex;gap:12px">
-              <button class="journal-edit-btn" title="Edit" aria-label="Edit note" style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('pencil',13,'#5c6067')}</button>
-              <button class="journal-del-btn" title="Delete" aria-label="Delete note" style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('trash',13,'#5c6067')}</button></div>`}
+            ${editing ? '' : `<div style="display:flex;gap:8px">
+              <button class="journal-edit-btn iconhit" aria-label="Edit note">${iconSpan('pencil',13,'#8B8F96')}</button>
+              <button class="journal-del-btn iconhit" aria-label="Delete note">${iconSpan('trash',13,'#8B8F96')}</button></div>`}
           </div>
           ${editing
             ? `<textarea class="journal-edit-input" rows="3">${esc(j.text)}</textarea>
@@ -65,8 +65,7 @@ function renderLogResults(){
       <div class="small" style="font-weight:500;flex:1">${esc(logName(l))}
         ${l.isTest?`<span class="xsmall good" style="margin-left:6px">TEST</span>`:''}${swappedFromName(l) ? `<div class="xsmall muted">${esc(swappedFromName(l, true))}</div>` : ''}</div>
       <div class="xsmall muted" style="white-space:nowrap">${fmtDate(l.date)}${l.day?` - ${l.day.slice(0,3)}`:''}</div>
-      <button class="hist-del-btn" data-logid="${esc(l.id)}" title="Delete"
-        style="background:none;border:none;cursor:pointer;padding:0;line-height:1">${iconSpan('trash',13,'#5c6067')}</button>
+      <button class="hist-del-btn iconhit" data-logid="${esc(l.id)}" aria-label="Delete ${esc(logName(l))} entry">${iconSpan('trash',13,'#8B8F96')}</button>
     </div>
     <div class="xsmall muted tab-num" style="margin-top:2px;white-space:pre-line">${esc(logLine(l))}</div></div>`).join('')
     + (more > 0 ? `<button class="btn btn-ghost" id="log-more">Show older (${more} more)</button>` : '');
@@ -95,7 +94,7 @@ export function attachLogHandlers(){
   } else {
     const add = document.getElementById('journal-add-btn');
     const inp = document.getElementById('journal-input');
-    const go = () => { apply(LB.addJournal(book(), inp.value, ctx())); inp.value=''; renderMain(); };
+    const go = () => { apply(LB.addJournal(book(), inp.value, ctx())); inp.value=''; renderMain(); document.getElementById('journal-input')?.focus(); };
     add.onclick = go;
     inp.onkeydown = (e) => { if(e.key==='Enter') go(); };
     document.querySelectorAll('[data-journal]').forEach(card => {

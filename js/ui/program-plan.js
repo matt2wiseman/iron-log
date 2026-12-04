@@ -441,7 +441,7 @@ function classicFirst(){
 export function attachPlan(ctx){
   const q = s => document.querySelector(s);
   const go = q(".prog-changeplan");
-  if(go) go.onclick = () => { const el = q("#prog-plan"); if(el) el.scrollIntoView({ behavior: "smooth", block: "start" }); const f = q("#prog-plan .prog-row"); if(f) f.focus({ preventScroll: true }); };
+  if(go) go.onclick = () => { const el = q("#prog-plan"); if(el) el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); const f = q("#prog-plan .prog-row"); if(f) f.focus({ preventScroll: true }); };
   const re = q(".prog-race-edit");
   if(re) re.onclick = () => openSettingsRow("raceDate");
   const cw = q(".prog-changeweek");

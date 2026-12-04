@@ -53,10 +53,10 @@ export function setRows(card, prefill, { weight = true, weightLabel = "Weight kg
   for(let i=0;i<count;i++){
     const p = prefill[i] || {};
     rows += `<div class="setrow ${ticks[i]?'ticked':''}" data-set="${i}">
-      <input type="checkbox" class="settick" data-tickidx="${i}" ${ticks[i]?'checked':''} aria-label="Set ${i+1} done"/>
+      <label class="tickhit"><input type="checkbox" class="settick" data-tickidx="${i}" ${ticks[i]?'checked':''} aria-label="Set ${i+1} done"/></label>
       <div class="setno">${i+1}</div>
-      ${numInput('f-reps', p.reps ?? repsOf(card.reps) ?? '', '')}
-      ${weight ? numInput('f-weight', p.weight || p.weight === 0 ? p.weight : '', '-') : `<div class="xsmall muted" style="text-align:center">bodyweight</div>`}
+      ${numInput('f-reps', p.reps ?? repsOf(card.reps) ?? '', '', `aria-label="Set ${i+1} ${esc(unitLbl.toLowerCase())}"`)}
+      ${weight ? numInput('f-weight', p.weight || p.weight === 0 ? p.weight : '', '-', `aria-label="Set ${i+1} ${esc(weightLabel.toLowerCase())}"`) : `<div class="xsmall muted" style="text-align:center">bodyweight</div>`}
     </div>`;
   }
   return rows;
@@ -282,10 +282,10 @@ export function runCard(card, goal){
       <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(last.result || "")}</div></div>`:''}
     ${already ? loggedLine(already) : ''}
     <div class="grid2" style="margin-top:12px;gap:8px">
-      <div><div class="lbl">Distance km</div>${numInput('f-km', kmVal, 'e.g. 8.2')}</div>
-      <div><div class="lbl">Time (mm:ss)</div><input type="text" inputmode="numeric" class="f-time tab-num" value="${esc(timeVal)}" placeholder="e.g. 42:30"/></div>
+      <div><div class="lbl">Distance km</div>${numInput('f-km', kmVal, 'e.g. 8.2', 'aria-label="Distance km"')}</div>
+      <div><div class="lbl">Time (mm:ss)</div><input type="text" inputmode="numeric" class="f-time tab-num" value="${esc(timeVal)}" placeholder="e.g. 42:30" aria-label="Time (mm:ss)"/></div>
     </div>
-    <input type="text" class="f-notes" style="margin-top:8px" placeholder="Notes (optional) - splits, how it felt" value="${esc(notesVal)}"/>
+    <input type="text" class="f-notes" style="margin-top:8px" placeholder="Notes (optional) - splits, how it felt" aria-label="Run notes" value="${esc(notesVal)}"/>
     <div class="xsmall accent run-error" role="alert" style="margin-top:6px"></div>
     ${actions(already, "log-run-btn", card.isTest ? "Log Time Trial" : "Log Run", "update-run-btn")}
   </div>`;
@@ -305,7 +305,7 @@ export function resultCard(card){
     ${last ? `<div class="card sub" style="margin-top:10px"><div class="lbl">${esc(t("card.lastTime"))} · ${esc(fmtDate(last.date))}</div>
       <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(last.result || "")}</div></div>`:''}
     ${already ? loggedLine(already) : ''}
-    <input type="text" class="result-input" style="margin-top:12px"
+    <input type="text" class="result-input" style="margin-top:12px" aria-label="${esc(card.name)} result"
       value="${esc(draftFor(card.key).result ?? (already ? already.result : ''))}" placeholder="${esc(placeholder)}"/>
     <div class="xsmall accent form-error" role="alert"></div>
     ${actions(already, "log-text-btn", card.isTest ? testWord(card, "Log Check-in Result", "Log Test Result") : "Log Result", "update-text-btn")}

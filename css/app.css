@@ -56,8 +56,8 @@ nav.tabbar svg { width: 19px; height: 19px; }
 .section-body { padding: 0 12px 12px; }
 .section-body > .card { background: #23262B; }
 
-.pill-row { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 4px; margin: 0 -16px 12px; padding-left: 16px; padding-right: 16px; }
-.pill { flex-shrink: 0; padding: 6px 12px; border-radius: 999px; font-size: 12px; font-weight: 600;
+.pill-row { display: flex; gap: 6px; overflow-x: auto; padding-top: 4px; padding-bottom: 4px; margin: -4px -16px 12px; padding-left: 16px; padding-right: 16px; }   /* 4 px top/bottom: room for the pills' 44 px hit area inside the scroller */
+.pill { flex-shrink: 0; padding: 6px 12px; min-height: 36px; position: relative; border-radius: 999px; font-size: 12px; font-weight: 600;
   text-transform: uppercase; letter-spacing: 0.02em; background: #1C1E22; color: #8B8F96; border: none; cursor: pointer; }
 .pill.active { background: #E4572E; color: #121316; }
 /* Day pills: a dot under training days, a check once everything is logged. */
@@ -73,14 +73,18 @@ input[type="text"], input[type="number"], textarea, input[inputmode] {
   background: #26292E; color: #F2F0EA; border: none; border-radius: 10px;
   padding: 8px 10px; font-size: 14px; font-family: 'Inter', sans-serif; width: 100%; outline: none;
 }
+/* ux 9.1: fields are tap targets too. */
+input[type="text"], input[type="number"], input[inputmode] { min-height: 44px; }
 input:focus { box-shadow: inset 0 0 0 1px #E4572E; }
 textarea { resize: none; border-radius: 16px; padding: 12px; }
-input::placeholder { color: #6b7280; }
+input::placeholder, textarea::placeholder { color: #9AA0A8; }   /* ux 9.3: #6b7280 failed contrast */
 /* Hide spinner arrows - we want a clean numeric field */
 input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
 input[type=number] { -moz-appearance: textfield; }
 
-.setrow { display: grid; grid-template-columns: 24px 26px 1fr 1fr; gap: 7px; align-items: center; margin-bottom: 8px; }
+.setrow { display: grid; grid-template-columns: 44px 22px 1fr 1fr; gap: 6px; align-items: center; margin-bottom: 8px; }
+/* ux 9.1: the tick keeps its small box; the whole first column is its 44 px hit area. */
+.tickhit { display: grid; place-items: center; width: 44px; height: 44px; cursor: pointer; margin: 0; }
 .setrow .setno { font-family: 'Oswald', sans-serif; font-size: 13px; color: #8B8F96; text-align: center; }
 .setrow.head .lbl { margin-bottom: 0; }
 .setrow.ticked .setno { color: #7FB069; }
@@ -88,7 +92,7 @@ input[type=number] { -moz-appearance: textfield; }
 .settick {
   -webkit-appearance: none; appearance: none; margin: 0;
   width: 22px; height: 22px; border-radius: 6px;
-  border: 1.5px solid #4A4E56; background: #26292E; cursor: pointer;
+  border: 1.5px solid #6E737B; background: #26292E; cursor: pointer;
   display: grid; place-content: center;
 }
 .settick::before {
@@ -119,7 +123,11 @@ input[type=number] { -moz-appearance: textfield; }
 #copy-workout-btn { min-height: 44px; padding: 0 20px; font-size: 13px; }
 
 .linkbtn { background: none; border: none; color: #8B8F96; font-size: 11px;
-  text-decoration: underline; cursor: pointer; font-family: 'Inter', sans-serif; padding: 4px; }
+  text-decoration: underline; cursor: pointer; font-family: 'Inter', sans-serif; padding: 4px; position: relative; }
+/* ux 9.1: visual size stays small; a centred ::before makes the hit area at least 44 x 44. */
+.pill::before, .linkbtn::before { content: ""; position: absolute; left: 50%; top: 50%; width: max(100%, 44px); height: max(100%, 44px); transform: translate(-50%, -50%); }
+/* Small icon buttons (pencil, trash): a real 44 x 44 box, icon centred, without growing the row. */
+.iconhit { width: 44px; height: 44px; display: inline-grid; place-items: center; background: none; border: 0; padding: 0; margin: -14px -12px; cursor: pointer; line-height: 1; flex-shrink: 0; }
 
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
 .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
@@ -229,7 +237,7 @@ input.invalid { box-shadow: inset 0 0 0 1px #E4572E; background: #2A1E1B; }
   border-radius: 22px 22px 0 0; display: flex; flex-direction: column; box-shadow: 0 -12px 40px rgba(0,0,0,.5);
   padding-bottom: env(safe-area-inset-bottom); animation: sheet-up .2s ease-out; }
 @keyframes sheet-up { from { transform: translateY(24px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .chev-s, .section-head .chev { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .sheet { animation: none; } .chev-s, .section-head .chev, .settick::before { transition: none; } }
 .grab { width: 40px; height: 5px; border-radius: 3px; background: #4A4E56; margin: 8px auto 2px; flex-shrink: 0; }
 .sheet-h { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; padding: 4px 6px 6px 16px; }
 .sheet-h .t { font-family: 'Oswald', sans-serif; font-size: 20px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.02em; margin: 8px 0 0; }

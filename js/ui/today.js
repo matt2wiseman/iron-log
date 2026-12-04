@@ -291,6 +291,15 @@ export function attachTodayHandlers(){
     ? " Your paces and block position go back to what they were before this time trial."
     : " The max and block position go back to what they were before this test."}`);
 
+  // After a log/update/delete re-renders the screen, keep keyboard and screen-reader
+  // focus on the same card instead of dropping it to <body> (ux 9).
+  const refocus = key => {
+    const card = document.querySelector(`[data-card="${CSS.escape(key)}"]`);
+    const t = card && (card.querySelector('.update-sets-btn, .update-text-btn, .update-run-btn, .log-sets-btn, .log-text-btn, .log-run-btn')
+      || card.querySelector('button, input, [tabindex="0"]'));
+    if(t) t.focus({ preventScroll: true });
+  };
+
   // Set-based cards (lifts and accessories): log, update, or delete
   document.querySelectorAll('[data-card][data-extype="sets"]').forEach(el=>{
     const c = CARDS.get(el.dataset.card);
@@ -306,17 +315,17 @@ export function attachTodayHandlers(){
       const r = readSets(rows, { repUnit, weightRequired, ticks: setTicksFor(c.key, rows.length) });
       if(r.errors.length) return showFormErrors(el, r.errors);
       const patch = LB.logSets(book(), c, r.sets, cardCtx(c));
-      if(apply(patch)){ clearDraft(c.key); clearSetTicks(c.key); renderMain(); checkTestMax(c, patch.logs[0].id); }
+      if(apply(patch)){ clearDraft(c.key); clearSetTicks(c.key); renderMain(); refocus(c.key); checkTestMax(c, patch.logs[0].id); }
     };
     const updBtn = el.querySelector('.update-sets-btn');
     if(updBtn && logId) updBtn.onclick = () => {
       const r = readSets(rawSetRows(el), { repUnit, weightRequired });
       if(r.errors.length) return showFormErrors(el, r.errors);
-      if(apply(LB.updateSetLog(book(), logId, c, r.sets, cardCtx(c)))){ clearDraft(c.key); renderMain(); checkTestMax(c, logId); }
+      if(apply(LB.updateSetLog(book(), logId, c, r.sets, cardCtx(c)))){ clearDraft(c.key); renderMain(); refocus(c.key); checkTestMax(c, logId); }
     };
     const delBtn = el.querySelector('.delete-log-btn');
     if(delBtn && logId) delBtn.onclick = () => {
-      if(confirmDelete(c)){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); }
+      if(confirmDelete(c)){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); refocus(c.key); }
     };
   });
 
@@ -334,16 +343,16 @@ export function attachTodayHandlers(){
     const logBtn = el.querySelector('.log-text-btn');
     if(logBtn) logBtn.onclick = () => {
       if(empty()) return;
-      if(apply(LB.logResult(book(), c, input.value, cardCtx(c)))){ clearDraft(c.key); renderMain(); }
+      if(apply(LB.logResult(book(), c, input.value, cardCtx(c)))){ clearDraft(c.key); renderMain(); refocus(c.key); }
     };
     const updBtn = el.querySelector('.update-text-btn');
     if(updBtn && logId) updBtn.onclick = () => {
       if(empty()) return;
-      if(apply(LB.updateTextLog(book(), logId, input.value, cardCtx(c)))){ clearDraft(c.key); renderMain(); }
+      if(apply(LB.updateTextLog(book(), logId, input.value, cardCtx(c)))){ clearDraft(c.key); renderMain(); refocus(c.key); }
     };
     const delBtn = el.querySelector('.delete-log-btn');
     if(delBtn && logId) delBtn.onclick = () => {
-      if(confirmDelete(c)){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); }
+      if(confirmDelete(c)){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); refocus(c.key); }
     };
   });
 
@@ -365,11 +374,11 @@ export function attachTodayHandlers(){
       return { km, sec, notes };
     };
     const logBtn = el.querySelector('.log-run-btn');
-    if(logBtn) logBtn.onclick = () => { const v = read(); if(v && apply(LB.logRun(book(), c, v.km, v.sec, v.notes, cardCtx(c)))){ clearDraft(c.key); renderMain(); } };
+    if(logBtn) logBtn.onclick = () => { const v = read(); if(v && apply(LB.logRun(book(), c, v.km, v.sec, v.notes, cardCtx(c)))){ clearDraft(c.key); renderMain(); refocus(c.key); } };
     const updBtn = el.querySelector('.update-run-btn');
-    if(updBtn && logId) updBtn.onclick = () => { const v = read(); if(v && apply(LB.updateRunLog(book(), logId, v.km, v.sec, v.notes, cardCtx(c)))){ clearDraft(c.key); renderMain(); } };
+    if(updBtn && logId) updBtn.onclick = () => { const v = read(); if(v && apply(LB.updateRunLog(book(), logId, v.km, v.sec, v.notes, cardCtx(c)))){ clearDraft(c.key); renderMain(); refocus(c.key); } };
     const delBtn = el.querySelector('.delete-log-btn');
-    if(delBtn && logId) delBtn.onclick = () => { if(confirmDelete(c, c.isTest ? "time trial" : "run")){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); } };
+    if(delBtn && logId) delBtn.onclick = () => { if(confirmDelete(c, c.isTest ? "time trial" : "run")){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); refocus(c.key); } };
   });
 
   attachWodHandlers();

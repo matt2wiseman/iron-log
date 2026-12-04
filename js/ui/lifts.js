@@ -91,7 +91,7 @@ function maxCard(exercise, m, est){
   if(!m && est && !editing) return `<div class="card max-card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
       <div class="xsmall muted" style="text-transform:uppercase;line-height:1.2">${esc(nameOf(exercise))}</div>
-      <button class="edit-lift-btn" data-lift="${esc(exercise)}" aria-label="Edit ${esc(nameOf(exercise))} max" style="background:none;border:none;cursor:pointer;padding:0">${iconSpan('pencil',13,'#8B8F96')}</button>
+      <button class="edit-lift-btn iconhit" data-lift="${esc(exercise)}" aria-label="Edit ${esc(nameOf(exercise))} max">${iconSpan('pencil',13,'#8B8F96')}</button>
     </div>
     <div class="small muted" style="margin-top:6px">${esc(t("lifts.none"))}</div>
     <div class="xsmall accent" style="margin-top:2px">${esc(est.from ? t("lifts.src.ratio", { kg: est.kg, original: nameOf(est.from) }) : t("lifts.src.estimate"))}</div>
@@ -100,7 +100,7 @@ function maxCard(exercise, m, est){
   return `<div class="card max-card">
     <div style="display:flex;justify-content:space-between;align-items:center;gap:4px">
       <div class="xsmall muted" style="text-transform:uppercase;line-height:1.2">${esc(nameOf(exercise))}</div>
-      <button class="edit-lift-btn" data-lift="${esc(exercise)}" aria-label="Edit ${esc(nameOf(exercise))} max" style="background:none;border:none;cursor:pointer;padding:0">${iconSpan('pencil',13,'#8B8F96')}</button>
+      <button class="edit-lift-btn iconhit" data-lift="${esc(exercise)}" aria-label="Edit ${esc(nameOf(exercise))} max">${iconSpan('pencil',13,'#8B8F96')}</button>
     </div>
     ${editing
       ? `<input inputmode="decimal" class="lift-edit-input tab-num numfield" data-lift="${esc(exercise)}" value="${esc(m ? m.kg : '')}" style="margin-top:4px;font-size:18px;font-weight:600;color:${ACCENT}"/>`
