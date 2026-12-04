@@ -45,7 +45,8 @@ function phaseRow(block, alloc, j, nW) {
   else if (ph.rir) rir = typeof ph.rir === "number" ? ph.rir : ramp(ph.rir);
   else if (block.rir) rir = r05(block.rir.start - (block.rir.start - block.rir.end) * (nW === 1 ? 1 : j / (nW - 1)) ** 1.5);
   const pct = ph.pctStart != null ? ph.pctStart + ((ph.pctEnd ?? ph.pctStart) - ph.pctStart) * (n === 1 ? 1 : k / (n - 1)) : null;
-  return { ph, pi, k, n, rir, pct, sets: pick(ph.sets ?? ph.backoff?.sets ?? 3, k), reps: ph.topSet?.reps ?? ph.reps };
+  const phRir = ph.rir == null ? null : typeof ph.rir === "number" ? ph.rir : ramp(ph.rir);
+  return { ph, pi, k, n, rir, phRir, pct, sets: pick(ph.sets ?? ph.backoff?.sets ?? 3, k), reps: ph.topSet?.reps ?? ph.reps };
 }
 
 // One lift part. ctx = { program, tier, pos, role, tested, tm, bodyweightKg, ex, weekType, logs, templateSet, liftKey }.
@@ -107,22 +108,30 @@ export function prescribeLift(part, ctx) {
     sets = pick(v.sets, 0); reps = Array.isArray(v.reps) ? Math.round(v.reps[0] + (v.reps[v.reps.length - 1] - v.reps[0]) * t) : v.reps;
     rir = r05(v.rirStart + (v.rirEnd - v.rirStart) * t); pct = null;
     if (Array.isArray(v.sets)) sets = Math.round(v.sets[0] + (v.sets[v.sets.length - 1] - v.sets[0]) * t);
-    return dropWeek(finish({ sets, reps, rir, kg: kgFor(loadPct(reps, rir) * (v.loadFactor ?? 1)), style: v.style || null }), ctx);
+    return dropWeek(finish({ sets, reps, rir, kg: kgFor(loadPct(reps, rir) * (v.loadFactor ?? 1)), style: v.style || null }), ctx, { kgFor, lf: v.loadFactor ?? 1, block, part });
   }
+  const aux = { kgFor, lf, block, part };
   if (row.ph.topSet && role === "heavy") {
-    const topKg = kgFor(loadPct(row.ph.topSet.reps, rir));
+    const topKg = kgFor(loadPct(row.ph.topSet.reps, rir) * lf);
     const delta = block.liftOverrides?.[part.lift]?.backoffSetsDelta ?? 0;
-    const bSets = Math.max(1, pick(row.ph.backoff?.sets ?? 3, row.k) + delta);
-    const bReps = row.ph.backoff?.reps ?? row.ph.topSet.reps;
-    const bKg = topKg != null ? prescribeKg(topKg * (1 - (row.ph.backoff?.drop ?? 0.1)), ex) : null;
     top = { sets: 1, reps: row.ph.topSet.reps, rir, kg: topKg };
-    backoff = { sets: bSets, reps: bReps, kg: bKg, drop: row.ph.backoff?.drop ?? 0.1 };
-    return dropWeek(finish({ sets: 1 + bSets, reps: row.ph.topSet.reps, rir, kg: topKg, top, backoff, style: style(row.ph.style) }), ctx);
+    if (row.ph.backoff) {
+      const bSets = Math.max(1, pick(row.ph.backoff.sets ?? 3, row.k) + delta);
+      const bKg = topKg != null ? prescribeKg(topKg * (1 - (row.ph.backoff.drop ?? 0.1)), ex) : null;
+      backoff = { sets: bSets, reps: row.ph.backoff.reps ?? row.ph.topSet.reps, kg: bKg, drop: row.ph.backoff.drop ?? 0.1 };
+    } else {
+      // Top set then straight work sets at the phase's own RIR (audit P5:
+      // "single at RPE 8, then 4 x 2 at RIR 2.5 -> 1.5").
+      const bReps = repsLo(row.ph.reps ?? row.ph.topSet.reps), bRir = row.phRir ?? clamp(rir + 1, 1, 4);
+      backoff = { sets: Math.max(1, pick(row.ph.sets ?? 3, row.k) + delta), reps: bReps, rir: bRir, kg: kgFor(loadPct(bReps, bRir) * lf) };
+      if (backoff.kg != null && topKg != null) backoff.kg = Math.min(backoff.kg, topKg);
+    }
+    return dropWeek(finish({ sets: 1 + backoff.sets, reps: row.ph.topSet.reps, rir, kg: topKg, top, backoff, style: style(row.ph.style) }), ctx, aux);
   }
   if (role === "medium") {
     sets = Math.max(2, sets - 1);
-    reps = row.ph.backoff?.reps ?? reps;
-    if (percent) pct = pct * 0.9; else rir = clamp((rir ?? 2) + 2, 3, 4);
+    reps = row.ph.backoff?.reps ?? (row.ph.topSet ? row.ph.reps ?? reps : reps);
+    if (percent) pct = pct * 0.9; else rir = clamp((row.phRir ?? rir ?? 2) + 2, 3, 4);
   } else if (role === "light") {
     sets = 3; reps = Math.min(repsLo(reps), 3);
     if (percent) pct = pct * 0.8; else rir = clamp((rir ?? 2) + 4, 5, 7);
@@ -133,30 +142,72 @@ export function prescribeLift(part, ctx) {
     kg = kgFor(loadPct(repsLo(reps), rir ?? 2) * lf);
     if (role === "light" && tm && kg != null && lm !== "addedLoad") kg = Math.min(kg, prescribeKg(0.75 * tm, ex));
   }
-  return dropWeek(finish({ sets, reps, rir: percent ? null : rir, pct: percent ? Math.round((pct ?? 0) * 1000) / 1000 : null, kg, style: style(row.ph.style) }), ctx);
+  return dropWeek(finish({ sets, reps, rir: percent ? null : rir, pct: percent ? Math.round((pct ?? 0) * 1000) / 1000 : null, kg, style: style(row.ph.style) }), ctx, aux);
 }
 
-// D / T / X(light) / R adjustments (§d.3 week types).
-function dropWeek(rx, ctx) {
+// D / T / X(light) / R adjustments (§d.3 week types). aux = { kgFor, lf,
+// block, part } from prescribeLift: kgFor(pct) rounds like the build week
+// (added load included) and lf is the phase's loadFactor.
+function dropWeek(rx, ctx, aux = {}) {
   const { program, weekType } = ctx;
   const wt = program.weekTypes?.[weekType] || {};
   const reText = (o) => ({ ...o, text: liftText(o) });
+  const lf = aux.lf ?? 1;
+  const kgAt = (reps, rir) => (aux.kgFor && ctx.tm ? aux.kgFor(loadPct(reps, rir) * lf) : null);
+  const noHeavier = (kg, than) => (kg == null ? than : than == null ? kg : Math.min(kg, than));
   if (weekType === "D") {
+    // Deload (audit S7): straight sets at the build week's reps, fewer sets,
+    // RIR + rirAdd, never heavier than the build week it follows. No top set.
+    const reps = rx.backoff?.reps ?? rx.reps;
     const sets = wt.setsDelta != null ? Math.max(2, rx.sets + wt.setsDelta) : Math.max(wt.minSets ?? 2, Math.round(rx.sets * (wt.setsFactor ?? 0.6)));
-    const rir = rx.rir != null ? Math.min(rx.rir + (wt.rirAdd ?? wt.rirDelta ?? 3), 12 - repsLo(rx.reps)) : null;
-    const out = { ...rx, sets, rir, top: wt.dropTopSet ? null : rx.top, backoff: wt.dropTopSet ? null : rx.backoff, deload: true };
-    if (rx.kg != null && ctx.tm && rir != null && rx.loadMode !== "addedLoad") out.kg = prescribeKg(ctx.tm * loadPct(repsLo(rx.reps), rir), ctx.ex);
-    else if (rx.kg != null && rx.pct != null) { out.pct = Math.round(rx.pct * (wt.pctFactor ?? 0.88) * 1000) / 1000; out.kg = prescribeKg(ctx.tm * out.pct, ctx.ex); }
+    const base = rx.rir ?? rx.backoff?.rir ?? null;
+    const rir = base != null ? Math.max(base, Math.min(base + (wt.rirAdd ?? wt.rirDelta ?? 3), 15 - repsLo(reps))) : null;
+    const out = { ...rx, sets, reps, rir, top: null, backoff: null, deload: true };
+    const ref = rx.backoff?.kg ?? rx.kg;
+    if (rx.pct != null) { out.pct = Math.round(rx.pct * (wt.pctFactor ?? 0.88) * 1000) / 1000; out.kg = noHeavier(aux.kgFor && ctx.tm ? aux.kgFor(out.pct * lf) : null, ref); }
+    else if (rx.kg != null && rir != null) out.kg = noHeavier(kgAt(repsLo(reps), rir), ref);
     return reText(out);
   }
-  if (weekType === "T") return reText({ ...rx, sets: Math.max(1, Math.round(rx.sets * (wt.setsFactor ?? 0.5))), taper: true });
+  if (weekType === "T") return reText(taperWeek(rx, ctx, wt, aux, kgAt));
   if (weekType === "X" || weekType === "R") {
+    const reps = rx.backoff?.reps ?? rx.reps;
     const rir = rx.rir != null ? Math.max(6, rx.rir + 4) : null;
-    const out = { ...rx, sets: Math.max(2, Math.round(rx.sets * 0.5)), rir, top: null, backoff: null, light: true };
-    if (ctx.tm && rir != null && rx.loadMode !== "addedLoad") out.kg = prescribeKg(ctx.tm * loadPct(repsLo(rx.reps), rir), ctx.ex);
+    const out = { ...rx, sets: Math.max(2, Math.round(rx.sets * 0.5)), reps, rir, top: null, backoff: null, light: true };
+    if (rx.kg != null && rir != null) out.kg = noHeavier(kgAt(repsLo(reps), rir), rx.backoff?.kg ?? rx.kg);
     return reText(out);
   }
   return rx;
+}
+
+// Taper week (audit P4, research B0): sets x setsFactor, intensity held.
+// The heavy role follows block.taper: a top set at its RIR (single at RPE 8;
+// elite TT: RPE 8.5, then an RPE 7.5 opener), then the taper's back-offs or
+// the build week's back-offs x setsFactor at RIR 3. CF/Hyrox: the second T
+// week uses secondTaperWeekSetsFactor.
+function taperWeek(rx, ctx, wt, aux, kgAt) {
+  const tp = aux.block?.taper;
+  const lay = ctx.pos?.layout || "", wi = ctx.pos?.weekIndex ?? 0;
+  const nT = [...lay].filter((c) => c === "T").length || 1, tIdx = [...lay.slice(0, wi)].filter((c) => c === "T").length;
+  const entry = tp?.weeks?.length ? tp.weeks[Math.max(0, Math.min(tp.weeks.length - 1, tp.weeks.length - nT + tIdx))] : tp;
+  const factor = entry?.setsFactor ?? tp?.setsFactor ?? (tIdx >= 1 && wt.secondTaperWeekSetsFactor ? wt.secondTaperWeekSetsFactor : wt.setsFactor ?? 0.5);
+  const scale = (n) => Math.max(1, Math.round(n * factor));
+  const h = entry?.heavy || tp?.heavy;
+  if (rx.role === "heavy" && h?.topSet && rx.kg != null) {
+    const delta = aux.block?.liftOverrides?.[aux.part?.lift]?.backoffSetsDelta ?? 0;
+    const tRir = h.topSet.rir ?? 2;
+    const top = { sets: 1, reps: h.topSet.reps, rir: tRir, kg: kgAt(h.topSet.reps, tRir) ?? rx.top?.kg ?? rx.kg };
+    let backoff;
+    if (h.backoff) backoff = { sets: Math.max(1, h.backoff.sets + delta), reps: h.backoff.reps, kg: top.kg != null ? prescribeKg(top.kg * (1 - (h.backoff.drop ?? 0.1)), ctx.ex) : null, drop: h.backoff.drop ?? 0.1 };
+    else if (h.sets) backoff = { sets: Math.max(1, h.sets + delta), reps: h.reps, rir: h.rir ?? 3, kg: kgAt(h.reps, h.rir ?? 3) };
+    else {
+      const b = rx.backoff || { sets: Math.max(1, rx.sets - 1), reps: rx.reps };
+      backoff = { sets: scale(b.sets), reps: b.reps, rir: 3, kg: kgAt(b.reps, 3) };
+    }
+    if (backoff.kg != null && top.kg != null) backoff.kg = Math.min(backoff.kg, top.kg);
+    return { ...rx, sets: 1 + backoff.sets, reps: top.reps, rir: tRir, kg: top.kg, top, backoff, taper: true };
+  }
+  if (rx.top && rx.backoff) return { ...rx, sets: 1 + scale(rx.backoff.sets), backoff: { ...rx.backoff, sets: scale(rx.backoff.sets) }, taper: true };
+  return { ...rx, sets: scale(rx.sets), taper: true };
 }
 
 // The LP track a part belongs to (§d.2: state per (exercise, role)). Tests
@@ -282,7 +333,7 @@ export function liftText(rx) {
   if (rx.retest) return `Retest: 1 set of as many good reps as possible${rx.kg != null ? ` @ ${kgText(rx.kg)}` : ""}`;
   const rirT = rx.rir != null ? ` (RIR ${rx.rir})` : "";
   const load = (kg) => (kg == null ? "" : rx.loadMode === "addedLoad" ? (kg > 0 ? ` @ +${kgText(kg)}` : " @ bodyweight") : ` @ ${kgText(kg)}`);
-  if (rx.top && rx.backoff) return `1 x ${rx.top.reps}${load(rx.top.kg)}${rirT}, then ${rx.backoff.sets} x ${rx.backoff.reps}${load(rx.backoff.kg)}`;
+  if (rx.top && rx.backoff) return `1 x ${rx.top.reps}${load(rx.top.kg)}${rirT}, then ${rx.backoff.sets} x ${rx.backoff.reps}${load(rx.backoff.kg)}${rx.backoff.rir != null ? ` (RIR ${rx.backoff.rir})` : ""}`;
   const unit = rx.repUnit === "s" ? " sec" : rx.repUnit === "m" ? "m" : "";
   const base = `${rx.sets} x ${repsText(rx.reps)}${unit}${rx.perSide ? " each side" : ""}`;
   if (rx.find) return `${base} - find your weight${rx.rir != null ? `: stop with ${rx.rir} reps in reserve` : ""}`;

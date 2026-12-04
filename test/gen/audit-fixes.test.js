@@ -259,3 +259,52 @@ test("P1: the shown single is rounded to the nearest plate step and says to go u
   assert.equal(t.prescription.kg, 152.5);
   assert.match(t.prescription.text, /about 152.5kg \(go heavier if it moves fast\)/);
 });
+
+test("P4: the taper cuts volume and sets the top single from block.taper", () => {
+  const sq = (cfg, w) => weekParts(cfg, [], w).find((p) => p.lift === "squat" && p.role === "heavy" && p.kind === "lift").prescription;
+  const adv = setup("powerlifting", "advanced", { days: 4, L: 8 });
+  const w6 = sq(adv, 5), t = sq(adv, 6);
+  assert.equal(t.taper, true);
+  assert.equal(t.top.rir, 2, "single at RPE 8");
+  assert.ok(t.backoff.sets < w6.backoff.sets, `${t.text} vs ${w6.text}`);
+  assert.notEqual(t.text, w6.text);
+  const elite = setup("powerlifting", "elite", { days: 4, L: 10 });
+  assert.deepEqual([sq(elite, 7).top.rir, sq(elite, 8).top.rir], [1.5, 2.5], "elite TT: RPE 8.5, then the RPE 7.5 opener");
+  assert.ok(sq(elite, 8).top.kg < sq(elite, 7).top.kg);
+});
+
+test("P5: the intermediate peak is a single at RPE 8 then doubles, different each week", () => {
+  const cfg = setup("powerlifting", "intermediate", { days: 4, L: 8 });
+  const heavy = (w) => weekParts(cfg, [], w).find((p) => p.lift === "squat" && p.role === "heavy").prescription;
+  const [a, b] = [heavy(5), heavy(6)];
+  assert.equal(a.top.reps, 1);
+  assert.deepEqual([a.backoff.sets, a.backoff.reps, a.backoff.rir], [4, 2, 2.5]);
+  assert.equal(b.backoff.rir, 1.5);
+  assert.ok(b.backoff.kg > a.backoff.kg);
+  assert.ok(Math.abs(a.backoff.kg - 160 * G.loadPct(2, 2.5)) <= 2.5, `${a.backoff.kg} ~ 89%`);
+  for (const p of weekParts(cfg, [], 5)) if (p.role === "medium") assert.ok(p.prescription.reps >= 2, `medium ${p.name}: ${p.prescription.text}`);
+});
+
+test("S7: a deload is never heavier than the build week before it", () => {
+  for (const [program, tier, days, L] of [["hybrid", "intermediate", 4, 8], ["powerlifting", "advanced", 4, 8], ["strength", "intermediate", 4, 8], ["crossfit", "advanced", 5, 8], ["hyrox", "advanced", 5, 8], ["hybrid", "advanced", 5, 12]]) {
+    const cfg = setup(program, tier, { days, L, tms: { ...MALE_TMS, "front-squat": 135 } });
+    let prev = null;
+    for (let w = 0; w < L; w++) {
+      const parts = weekParts(cfg, [], w).filter((p) => p.kind === "lift" && p.prescription.kg != null);
+      if (prev && parts.some((p) => p.prescription.deload)) {
+        for (const p of parts) {
+          const before = prev.find((q) => q.slotId === p.slotId && q.date === G.addDays(p.date, -7));
+          if (!before) continue;
+          const kgB = before.prescription.backoff?.kg ?? before.prescription.kg;
+          assert.ok(p.prescription.kg <= kgB, `${program} ${tier} wk${w + 1} ${p.name}: ${p.prescription.text} vs ${before.prescription.text}`);
+          assert.ok(p.prescription.rir == null || before.prescription.rir == null || p.prescription.rir >= (before.prescription.backoff?.rir ?? before.prescription.rir));
+        }
+      }
+      prev = parts;
+    }
+  }
+  const cfg = setup("powerlifting", "intermediate", { days: 4, L: 8 });
+  const d = weekParts(cfg, [], 3).find((p) => p.lift === "squat" && p.role === "heavy").prescription;
+  const w3 = weekParts(cfg, [], 2).find((p) => p.lift === "squat" && p.role === "heavy").prescription;
+  assert.equal(d.sets, Math.round(w3.sets * 0.5), "about half the sets");
+});
