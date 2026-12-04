@@ -98,6 +98,14 @@ export function prescribeLift(part, ctx) {
         const from = lpr.lastKg ?? lpr.kg;
         target = from == null ? null : lpr.lpKg(from + lpr.incNow);
       } else target = kgFor(loadPct(5, 2));
+    } else if (model === "lp") {
+      // A beginner rep-max check-in is never lighter than the LP work it
+      // follows (release QA: "3RM - aim for 80kg" after 3 x 5 @ 100kg, since
+      // LP training never moves the max). Floor: LP weight + one increment.
+      const lpr = linearProgression({ ...part, role: "heavy" }, block, ctx);
+      const from = lpr.lastKg ?? lpr.kg;
+      const lpTarget = from == null ? null : lpr.lpKg(from + lpr.incNow);
+      if (lpTarget != null) target = target == null ? lpTarget : Math.max(target, lpTarget);
     }
     return finish({ isTest: true, testProtocol: proto, sets: 1, reps, kg: target, style: block.test?.style || null });
   }

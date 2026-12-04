@@ -67,6 +67,9 @@ const rep = (n, row) => Array.from({ length: Math.max(1, n || 1) }, () => ({ ...
 // The rows a lift card starts with: top set(s) then back-off sets where the
 // engine gives them, else sets x reps at the prescribed weight.
 function plannedLiftRows(rx){
+  // An AMRAP check-in starts with the reps blank: a prefilled "1" logged as
+  // is would read as a one-rep max at the LP weight (release QA).
+  if(rx.isTest && rx.testProtocol === "amrap") return rep(rx.sets, { reps: '', weight: rx.kg ?? '' });
   if(rx.top && rx.backoff) return [...rep(rx.top.sets, { reps: repsOf(rx.top.reps), weight: rx.top.kg ?? '' }),
                                    ...rep(rx.backoff.sets, { reps: repsOf(rx.backoff.reps), weight: rx.backoff.kg ?? '' })];
   return rep(rx.sets, { reps: repsOf(rx.reps), weight: rx.kg ?? '' });

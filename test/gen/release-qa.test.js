@@ -57,3 +57,30 @@ test("CF Class beginner LP keeps climbing in weeks where another lift is testing
   for (let i = 1; i < squatKg.length; i++) assert.ok(squatKg[i] > squatKg[i - 1], `squat ${squatKg.join(" -> ")}`);
   assert.ok(logs.filter((l) => l.lift === "squat").every((l) => l.weekType === "W"), "squat logs carry the squat's own week type");
 });
+
+test("A beginner rep-max check-in is never lighter than the LP weight it follows", () => {
+  const cfg = cfClass("beginner", 2);
+  let logs = [];
+  const seen = [];
+  for (let w = 0; w < 10; w++) {
+    for (const date of weekDays(w)) {
+      const day = G.sessionsForDate(cfg.state, cfg.profile, null, logs, date);
+      for (const s of day.sessions) for (const p of s.parts) {
+        const rx = p.prescription;
+        if (p.kind !== "lift" || p.lift !== "hinge" || rx.kg == null) continue;
+        const card = LB.cardFor(day, s, p);
+        if (p.isTest) {
+          const lastLp = seen.filter((x) => !x.test).at(-1);
+          if (lastLp) assert.ok(rx.kg > lastLp.kg, `check-in ${rx.text} after LP ${lastLp.kg} kg`);
+          seen.push({ test: true, kg: rx.kg });
+          logs = LB.logSets({ logs, journal: [] }, card, [{ reps: rx.reps, weight: rx.kg }], { now: new Date(`${date}T18:00:00+10:00`), date }).logs;
+          continue;
+        }
+        seen.push({ kg: rx.kg });
+        const reps = Array.isArray(card.reps) ? card.reps[0] : card.reps;
+        logs = LB.logSets({ logs, journal: [] }, card, Array.from({ length: rx.sets }, () => ({ reps, weight: rx.kg })), { now: new Date(`${date}T18:00:00+10:00`), date }).logs;
+      }
+    }
+  }
+  assert.ok(seen.filter((x) => x.test).length >= 2, JSON.stringify(seen));
+});
