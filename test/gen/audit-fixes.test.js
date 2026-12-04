@@ -570,3 +570,13 @@ test("M5: the default week meets the bottom of each tier's weekly hard-set range
     }
   }
 });
+
+test("M6: CrossFit 3/4-day weeks have Olympic work; Hyrox intermediate 3 days has two barbell lifts", () => {
+  for (const [tier, days] of [["beginner", 3], ["beginner", 4], ["intermediate", 3], ["intermediate", 4], ["advanced", 4]]) {
+    const cfg = setup("crossfit", tier, { days, L: 4 });
+    assert.ok(weekParts(cfg, [], 0).some((p) => p.lift === "oly1"), `crossfit ${tier} ${days} days: an oly1 part`);
+  }
+  const cfg = setup("hyrox", "intermediate", { days: 3, L: 4 });
+  const lifts = new Set(weekParts(cfg, [], 0).filter((p) => p.kind === "lift" && D.library.byId[p.exercise]?.equipment?.includes("barbell")).map((p) => p.lift));
+  assert.ok(lifts.has("squat") && lifts.has("hinge"), `hyrox intermediate 3 days: ${[...lifts]}`);
+});

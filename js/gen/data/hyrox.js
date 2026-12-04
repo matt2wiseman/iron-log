@@ -1970,7 +1970,7 @@ export default {
     "recommended": 4
    },
    "templates": {
-    "3": "hyx3",
+    "3": "hyx3i",
     "4": "hyx4",
     "5": "hyx5"
    },
@@ -2796,6 +2796,29 @@ export default {
      "day": 6,
      "visit": 1,
      "key": "hyxLongRun"
+    }
+   ]
+  },
+  "hyx3i": {
+   "days": 3,
+   "entries": [
+    {
+     "session": "hyxStrengthA",
+     "day": 0,
+     "visit": 1,
+     "key": "hyxStrengthA"
+    },
+    {
+     "session": "hyxThreshold",
+     "day": 2,
+     "visit": 1,
+     "key": "hyxThreshold"
+    },
+    {
+     "session": "hyxStrengthBCompromised",
+     "day": 5,
+     "visit": 1,
+     "key": "hyxStrengthBCompromised"
     }
    ]
   }

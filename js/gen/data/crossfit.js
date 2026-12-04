@@ -3077,6 +3077,42 @@ export default {
     "testEngine"
    ],
    "test": true
+  },
+  "cffPressOly": {
+   "label": "Olympic + Press + Gymnastics",
+   "kind": "big",
+   "minutes": [
+    70,
+    85
+   ],
+   "parts": [
+    {
+     "id": "lift2",
+     "kind": "lift",
+     "lift": "oly1",
+     "role": "medium"
+    },
+    {
+     "id": "lift1",
+     "kind": "lift",
+     "lift": "press",
+     "role": "heavy"
+    },
+    {
+     "id": "skill1",
+     "kind": "skill",
+     "skill": "pushSkill"
+    },
+    {
+     "id": "cond1",
+     "kind": "conditioning",
+     "template": "cfGymnasticsEMOM"
+    }
+   ],
+   "extraTags": [
+    "gymnasticsVolume",
+    "glycolytic"
+   ]
   }
  },
  "templates": {
@@ -3107,10 +3143,10 @@ export default {
      "key": "cffSquatShort"
     },
     {
-     "session": "cffPressGym",
+     "session": "cffPressOly",
      "day": 2,
      "visit": 1,
-     "key": "cffPressGym"
+     "key": "cffPressOly"
     },
     {
      "session": "cffHingeLong",
@@ -3136,10 +3172,10 @@ export default {
      "key": "cffEngine"
     },
     {
-     "session": "cffPressGym",
+     "session": "cffPressOly",
      "day": 3,
      "visit": 1,
-     "key": "cffPressGym"
+     "key": "cffPressOly"
     },
     {
      "session": "cffHingeLong",
