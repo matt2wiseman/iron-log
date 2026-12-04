@@ -43,7 +43,7 @@ WEEK 2 - Build (block week 2 of 8)
 ========================================================================
 2027-01-11 Monday Workout - Lower Full
 Clean - 5 x 3 @ 82.5kg (planned)
-Front Squat - 4 x 6 @ 100kg (RIR 3.5) (planned)
+Front Squat - 4 x 6 @ 102.5kg (RIR 3) (planned)
 Deadlift - 3 x 5 @ 150kg (RIR 4) (planned)
 Bulgarian Split Squat - 3 x 8-12 each side - find your weight: stop with 2 reps in reserve (planned)
 Pallof Press - 3 x 8-12 each side - find your weight: stop with 2 reps in reserve (planned)
@@ -52,7 +52,7 @@ Pallof Press - 3 x 8-12 each side - find your weight: stop with 2 reps in reserv
 Run Intervals:
 Run - 10 min easy, then 5 x 3 min @ 4:15/km with equal easy jog, then 10 min easy (planned)
 Upper A:
-Bench Press - 4 x 6 @ 80kg (RIR 3.5) (planned)
+Bench Press - 4 x 6 @ 82.5kg (RIR 3) (planned)
 Weighted Pull-up - 4 x 6 @ +5kg (planned)
 Chest-Supported Dumbbell Row - 3 x 8-12 - find your weight: stop with 2 reps in reserve (planned)
 Med Ball Rotational Throw - 3 x 5 each side - find your weight: stop with 2 reps in reserve (planned)
@@ -78,7 +78,7 @@ WEEK 3 - Build (block week 3 of 8)
 ========================================================================
 2027-01-18 Monday Workout - Lower Full
 Clean - 6 x 2 @ 85kg (planned)
-Front Squat - 4 x 4 @ 107.5kg (RIR 3) (planned)
+Front Squat - 4 x 4 @ 110kg (RIR 2.5) (planned)
 Deadlift - 3 x 3 @ 160kg (RIR 4) (planned)
 Bulgarian Split Squat - 3 x 8-12 each side - find your weight: stop with 2 reps in reserve (planned)
 Pallof Press - 3 x 8-12 each side - find your weight: stop with 2 reps in reserve (planned)
@@ -87,7 +87,7 @@ Pallof Press - 3 x 8-12 each side - find your weight: stop with 2 reps in reserv
 Run Intervals:
 Run - 10 min easy, then 5 x 4 min @ 4:15/km with equal easy jog, then 10 min easy (planned)
 Upper A:
-Bench Press - 5 x 4 @ 85kg (RIR 3) (planned)
+Bench Press - 5 x 4 @ 87.5kg (RIR 2.5) (planned)
 Weighted Pull-up - 4 x 4 @ +10kg (planned)
 Chest-Supported Dumbbell Row - 3 x 8-12 - find your weight: stop with 2 reps in reserve (planned)
 Med Ball Rotational Throw - 3 x 5 each side - find your weight: stop with 2 reps in reserve (planned)
@@ -113,7 +113,7 @@ WEEK 4 - Deload (block week 4 of 8)
 ========================================================================
 2027-01-25 Monday Workout - Lower Full
 Clean - 5 x 2 @ 75kg (planned)
-Front Squat - 3 x 4 @ 105kg (RIR 4) (planned)
+Front Squat - 3 x 4 @ 107.5kg (RIR 3.5) (planned)
 Deadlift - 2 x 3 @ 155kg (RIR 5) (planned)
 Bulgarian Split Squat - 2 x 8-12 each side - find your weight: stop with 3 reps in reserve (planned)
 Pallof Press - 2 x 8-12 each side - find your weight: stop with 3 reps in reserve (planned)
@@ -122,7 +122,7 @@ Pallof Press - 2 x 8-12 each side - find your weight: stop with 3 reps in reserv
 Run Intervals:
 Run - 10 min easy, then 4 x 4 min @ 4:15/km with equal easy jog, then 10 min easy (planned)
 Upper A:
-Bench Press - 4 x 4 @ 82.5kg (RIR 4) (planned)
+Bench Press - 4 x 4 @ 85kg (RIR 3.5) (planned)
 Weighted Pull-up - 3 x 4 @ +10kg (planned)
 Chest-Supported Dumbbell Row - 2 x 8-12 - find your weight: stop with 3 reps in reserve (planned)
 Med Ball Rotational Throw - 2 x 5 each side - find your weight: stop with 3 reps in reserve (planned)
@@ -148,7 +148,7 @@ WEEK 5 - Build (block week 5 of 8)
 ========================================================================
 2027-02-01 Monday Workout - Lower Full
 Clean - 6 x 2 @ 90kg (planned)
-Front Squat - 4 x 4 @ 110kg (RIR 2.5) (planned)
+Front Squat - 4 x 4 @ 112.5kg (RIR 2) (planned)
 Deadlift - 3 x 3 @ 160kg (RIR 4) (planned)
 Bulgarian Split Squat - 3 x 8-12 each side - find your weight: stop with 2 reps in reserve (planned)
 Pallof Press - 3 x 8-12 each side - find your weight: stop with 2 reps in reserve (planned)
@@ -157,7 +157,7 @@ Pallof Press - 3 x 8-12 each side - find your weight: stop with 2 reps in reserv
 Run Intervals:
 Run - 10 min easy, then 5 x 4 min @ 4:15/km with equal easy jog, then 10 min easy (planned)
 Upper A:
-Bench Press - 4 x 4 @ 92.5kg (RIR 2.5) (planned)
+Bench Press - 4 x 4 @ 95kg (RIR 2) (planned)
 Weighted Pull-up - 4 x 4 @ +10kg (planned)
 Chest-Supported Dumbbell Row - 3 x 8-12 - find your weight: stop with 2 reps in reserve (planned)
 Med Ball Rotational Throw - 3 x 5 each side - find your weight: stop with 2 reps in reserve (planned)
@@ -184,7 +184,7 @@ WEEK 6 - Build (block week 6 of 8)
 2027-02-08 Monday Workout - Lower Full
 Clean - 5 x 1 @ 95kg (planned)
 Front Squat - 3 x 3 @ 117.5kg (RIR 1.5) (planned)
-Deadlift - 2 x 2 @ 165kg (RIR 4) (planned)
+Deadlift - 2 x 2 @ 170kg (RIR 3.5) (planned)
 Bulgarian Split Squat - 3 x 8-12 each side - find your weight: stop with 2 reps in reserve (planned)
 Pallof Press - 3 x 8-12 each side - find your weight: stop with 2 reps in reserve (planned)
 

@@ -28,7 +28,7 @@ Run - 55 min @ easy pace (planned)
 WEEK 2 - Build (block week 2 of 8)
 ========================================================================
 2027-01-11 Monday Workout - Lower Strength + Sleds
-Front Squat - 3 x 10 @ 90kg (RIR 4) (planned)
+Front Squat - 3 x 10 @ 90kg (RIR 3.5) (planned)
 Sandbag Walking Lunge - 3 x 20m - find your weight: stop with 2 reps in reserve (planned)
 Sled Push - 5 x 50 m Sled Push (4 x 12.5 m) @ 135kg, rest 90 s - low hips, short fast steps (planned)
 Sled Pull (rope, hand-over-hand) - 4 x 50 m Sled Pull (4 x 12.5 m) @ 95kg, rest 90 s - sit back, long hand-over-hand pulls, walk back fast (planned)
@@ -38,7 +38,7 @@ Pallof Press - 3 x 10 each side - find your weight: stop with 2 reps in reserve 
 Run - 12 min easy, then 6 x 5 min @ threshold pace with 90 s easy jog, then 8 min easy (planned)
 
 2027-01-15 Friday Workout - Strength + Compromised Run
-Deadlift - 3 x 8 @ 140kg (RIR 4) (planned)
+Deadlift - 3 x 8 @ 140kg (RIR 3.5) (planned)
 Weighted Pull-up - 3 x 6 @ bodyweight (RIR 4) (planned)
 Conditioning - 4 rounds, 60 s rest: 1 km @ race pace + 50 m Sled Push @ 152kg + 20 m Burpee Broad Jumps (planned)
 
@@ -49,7 +49,7 @@ Run - 60 min @ easy pace (planned)
 WEEK 3 - Build (block week 3 of 8)
 ========================================================================
 2027-01-18 Monday Workout - Lower Strength + Sleds
-Front Squat - 4 x 6 @ 100kg (RIR 3.5) (planned)
+Front Squat - 4 x 6 @ 102.5kg (RIR 3) (planned)
 Sandbag Walking Lunge - 3 x 20m - find your weight: stop with 2 reps in reserve (planned)
 Sled Push - 4 x 50 m Sled Push (4 x 12.5 m) @ 152kg, rest 2 min - low hips, short fast steps (planned)
 Sled Pull (rope, hand-over-hand) - 4 x 50 m Sled Pull (4 x 12.5 m) @ 103kg, rest 2 min - sit back, long hand-over-hand pulls, walk back fast (planned)
@@ -59,7 +59,7 @@ Pallof Press - 3 x 10 each side - find your weight: stop with 2 reps in reserve 
 Run - 12 min easy, then 4 x 8 min @ threshold pace with 2 min easy jog, then 8 min easy (planned)
 
 2027-01-22 Friday Workout - Strength + Compromised Run
-Deadlift - 4 x 5 @ 152.5kg (RIR 3.5) (planned)
+Deadlift - 4 x 5 @ 155kg (RIR 3) (planned)
 Weighted Pull-up - 3 x 4 @ +5kg (RIR 4) (planned)
 Conditioning - 4 rounds, 60 s rest: 1 km @ race pace + 50 m Sled Pull @ 103kg + 50 m Farmers @ 2 x 24kg (planned)
 
@@ -70,7 +70,7 @@ Run - 70 min @ easy pace (planned)
 WEEK 4 - Deload (block week 4 of 8)
 ========================================================================
 2027-01-25 Monday Workout - Lower Strength + Sleds
-Front Squat - 2 x 6 @ 92.5kg (easy, technique sets) (planned)
+Front Squat - 2 x 6 @ 95kg (easy, technique sets) (planned)
 Sandbag Walking Lunge - 2 x 20m - find your weight: stop with 3 reps in reserve (planned)
 Sled Push - 2 x 50 m Sled Push (4 x 12.5 m) @ 152kg, rest 2 min - low hips, short fast steps (planned)
 Sled Pull (rope, hand-over-hand) - 2 x 50 m Sled Pull (4 x 12.5 m) @ 103kg, rest 2 min - sit back, long hand-over-hand pulls, walk back fast (planned)
@@ -80,7 +80,7 @@ Pallof Press - 2 x 10 each side - find your weight: stop with 3 reps in reserve 
 Run - 10 min easy, 3 x 5 min @ threshold pace with 2 min jog, 10 min easy (planned)
 
 2027-01-29 Friday Workout - Strength + Compromised Run
-Deadlift - 2 x 5 @ 140kg (easy, technique sets) (planned)
+Deadlift - 2 x 5 @ 142.5kg (easy, technique sets) (planned)
 Weighted Pull-up - 2 x 4 @ bodyweight (easy, technique sets) (planned)
 Conditioning - 3 rounds, 2 min rest: 500 m @ race pace + half the round's station volume at race load (planned)
 
@@ -91,7 +91,7 @@ Run - easy pace for 70% of last week's duration (planned)
 WEEK 5 - Build (block week 5 of 8)
 ========================================================================
 2027-02-01 Monday Workout - Lower Strength + Sleds
-Front Squat - 4 x 6 @ 102.5kg (RIR 3) (planned)
+Front Squat - 4 x 6 @ 102.5kg (RIR 2.5) (planned)
 Sandbag Walking Lunge - 3 x 20m - find your weight: stop with 2 reps in reserve (planned)
 Sled Push - 4 x 50 m Sled Push (4 x 12.5 m) @ 152kg, rest 2 min - low hips, short fast steps (planned)
 Sled Pull (rope, hand-over-hand) - 4 x 50 m Sled Pull (4 x 12.5 m) @ 103kg, rest 2 min - sit back, long hand-over-hand pulls, walk back fast (planned)
@@ -101,7 +101,7 @@ Pallof Press - 3 x 10 each side - find your weight: stop with 2 reps in reserve 
 Run - 12 min easy, then 4 x 8 min @ threshold pace with 2 min easy jog, then 8 min easy (planned)
 
 2027-02-05 Friday Workout - Strength + Compromised Run
-Deadlift - 4 x 5 @ 155kg (RIR 3) (planned)
+Deadlift - 4 x 5 @ 157.5kg (RIR 2.5) (planned)
 Weighted Pull-up - 3 x 4 @ +5kg (RIR 4) (planned)
 Conditioning - 4 rounds, 60 s rest: 1 km @ race pace + 50 m Sled Pull @ 103kg + 50 m Farmers @ 2 x 24kg (planned)
 

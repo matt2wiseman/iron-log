@@ -342,7 +342,7 @@ Strength, per muscle: chest / back / quads / hamstrings / side delts / biceps / 
 - Strength sessions at 2-3 days now run 26-33 sets.
 - Two powerlifting values were already over the top before this work and are unchanged: intermediate 5-day upper-back pull is 17 (top 15), and bench is 17 in week 5 (top 16).
 - Peak and taper weeks dip under the ranges by design.
-- CrossFit and hybrid strength blocks repeat week 1 in week 2 when there are six or more build weeks. The new RIR 3 start and the 1.5-power RIR ladder round week 2 back to RIR 3. This is low severity. A linear ladder for those blocks would fix it if wanted.
+- ~~CrossFit and hybrid strength blocks repeat week 1 in week 2 when there are six or more build weeks.~~ Fixed in release QA (`docs/qa/release-qa.md`): block-level RIR ladders (CrossFit, CF Class, Hyrox, hybrid) are now linear at the nearest half RIR, with week 2 always half a RIR under week 1.
 
 ### Re-run of the 462-block sweep
 

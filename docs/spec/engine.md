@@ -431,7 +431,9 @@ Let the block have `nW` build (`W`) weeks; this is build week `j` (0-based). Pha
 ```
 r05(x) = Math.round(x * 2) / 2
 rir_j  = phase.rir ? r05(phase.rir.start + (phase.rir.end - phase.rir.start) * (n_p == 1 ? 0.5 : k / (n_p - 1)))      // D6
-                   : r05(block.rir.start - (block.rir.start - block.rir.end) * (nW == 1 ? 1 : j / (nW - 1)) ** 1.5)
+                   : blockRir_j                                                                                  // linear ladder
+blockRir_j = j >= 1 && block.rir.start > block.rir.end ? min(lin_j, block.rir.start - 0.5) : lin_j
+lin_j  = r05(block.rir.start - (block.rir.start - block.rir.end) * (nW == 1 ? 1 : j / (nW - 1)))
 sets   = Array.isArray(phase.sets) ? phase.sets[min(k, phase.sets.length - 1)] : phase.sets
 kg     = roundDown(TM * pct(reps + rir_j) * (phase.loadFactor ?? 1), inc)
 ```

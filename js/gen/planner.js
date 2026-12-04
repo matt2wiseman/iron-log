@@ -44,6 +44,15 @@ export function phaseAt(alloc, j) {
   return { index: pi, k: j - acc, n: alloc[pi] };
 }
 
+// Block-level RIR for build week j of nW (D6): a straight line from start to
+// end at the nearest half RIR, and week 2 always half a RIR under week 1, so
+// a block with six or more build weeks never repeats its first week
+// (release QA; the old 1.5-power curve rounded week 2 back to the start).
+export function blockRir(r, j, nW) {
+  const v = r05(r.start - (r.start - r.end) * (nW === 1 ? 1 : j / (nW - 1)));
+  return j >= 1 && r.start > r.end ? Math.min(v, r.start - 0.5) : v;
+}
+
 // The heavy-session row of build week j for a phased block (the planner
 // summary in engine-vectors.json -> blockPlans; prescriptions use the same).
 export function heavyRow(block, tier, alloc, j, nW) {
@@ -54,7 +63,7 @@ export function heavyRow(block, tier, alloc, j, nW) {
   let rir;
   if (ph.topSet?.rir) rir = ramp(ph.topSet.rir);
   else if (ph.rir) rir = ramp(ph.rir);
-  else if (e.rir) rir = r05(e.rir.start - (e.rir.start - e.rir.end) * (nW === 1 ? 1 : j / (nW - 1)) ** 1.5);
+  else if (e.rir) rir = blockRir(e.rir, j, nW);
   const row = { phase: pi, kind: ph.kind ?? null, k };
   const pick = (v) => (Array.isArray(v) ? v[Math.min(k, v.length - 1)] : v);
   if (ph.topSet) {

@@ -622,3 +622,34 @@ test("P2: the fly rule reads logs as the app saves them (full timestamps), with 
   const logs = app.map((l) => ({ ...l, programKey: "strength", type: "strength", lift: "squat", slot: "squat" }));
   assert.doesNotThrow(() => weekParts(cfg, logs, 1));
 });
+
+test("Left as is -> fixed: block RIR ladders are linear; week 2 is always harder than week 1 (release QA)", async () => {
+  const { blockRir } = await import("../../js/gen/planner.js");
+  // 3 -> 1 over 6 to 9 build weeks: starts at 3, ends at 1, never rises, week 2 at 2.5.
+  for (let nW = 2; nW <= 10; nW++) {
+    const r = Array.from({ length: nW }, (_, j) => blockRir({ start: 3, end: 1 }, j, nW));
+    assert.equal(r[0], 3, `nW ${nW}`);
+    assert.equal(r[nW - 1], 1, `nW ${nW}`);
+    assert.ok(r[1] < r[0], `nW ${nW}: ${r}`);
+    if (nW >= 5) assert.equal(r[1], 2.5, `nW ${nW}: ${r}`);
+    for (let j = 1; j < nW; j++) assert.ok(r[j] <= r[j - 1], `nW ${nW}: ${r}`);
+  }
+  assert.deepEqual(Array.from({ length: 6 }, (_, j) => blockRir({ start: 3, end: 1 }, j, 6)), [3, 2.5, 2, 2, 1.5, 1]);
+  // In the app: CrossFit and hybrid strength blocks with 6+ build weeks move on in week 2.
+  for (const [program, tier] of [["crossfit", "intermediate"], ["crossfit", "advanced"], ["crossfitClass", "intermediate"], ["hybrid", "intermediate"], ["hybrid", "advanced"]]) {
+    for (const L of [8, 10, 12]) {
+      const cfg = setup(program, tier, { L, tms: { ...MALE_TMS, "front-squat": 135, "push-press": 90 } });
+      const plan = G.planBlock({ tier, blockWeeks: L }, program, START);
+      const builds = [...plan.layout].map((c, i) => c === "W" ? i : -1).filter((i) => i >= 0);
+      if (builds.length < 6) continue;
+      const heavy = (w) => weekParts(cfg, [], w).filter((p) => p.kind === "lift" && p.role === "heavy" && !p.isTest && p.prescription.model === "rirLoad");
+      const w1 = heavy(builds[0]), w2 = heavy(builds[1]);
+      assert.ok(w1.length, `${program} ${tier} ${L}: no heavy rirLoad lifts`);
+      for (const p of w1) {
+        const q = w2.find((x) => x.exercise === p.exercise && x.date === G.addDays(p.date, 7 * (builds[1] - builds[0])));
+        if (!q) continue;
+        assert.notEqual(q.prescription.text, p.prescription.text, `${program} ${tier} ${L}wk ${p.name}: week 2 repeats week 1 (${p.prescription.text})`);
+      }
+    }
+  }
+});

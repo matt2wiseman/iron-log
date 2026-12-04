@@ -12,7 +12,7 @@ Kipping Pull-up - Kip Swing 5 x 10 + Strict Pull-up 3 x 3 (planned)
 Ab Wheel Rollout - 3 x 8 (RIR 2) (planned)
 
 2027-01-05 Tuesday Workout - Press Day
-Strict Press - 5 x 6 @ 52.5kg (RIR 3) (planned)
+Strict Press - 5 x 6 @ 52.5kg (RIR 2.5) (planned)
 Weighted Pull-up - 3 x 4 @ +5kg (RIR 4) (planned)
 Handstand Push-up - Wall-facing Handstand Hold 5 x 30-45s + Pike Push-up 4 x 8 (planned)
 
@@ -30,18 +30,18 @@ Toes-to-Bar - Hanging Knee Raise 4 x 10 + Hollow Hold 3 x 20s (planned)
 WEEK 2 - Build (block week 1 of 8)
 ========================================================================
 2027-01-11 Monday Workout - Squat Day
-Front Squat - 4 x 6 @ 92.5kg (RIR 3) (planned)
+Front Squat - 4 x 6 @ 95kg (RIR 2.5) (planned)
 Kipping Pull-up - Kip Swing 5 x 10 + Strict Pull-up 3 x 3 (planned)
 Ab Wheel Rollout - 3 x 8 (RIR 2) (planned)
 
 2027-01-12 Tuesday Workout - Press Day
-Strict Press - 5 x 5 @ 55kg (RIR 2.5) (planned)
+Strict Press - 5 x 5 @ 55kg (RIR 2) (planned)
 Weighted Pull-up - 2 x 4 @ bodyweight (easy, technique sets) (planned)
 Handstand Push-up - Wall-facing Handstand Hold 5 x 30-45s + Pike Push-up 4 x 8 (planned)
 
 2027-01-14 Thursday Workout - Olympic Day
 Clean - 6 x 2 @ 90kg (planned)
-Front Squat - 3 x 3 @ 90kg (easy, technique sets) (planned)
+Front Squat - 3 x 3 @ 92.5kg (easy, technique sets) (planned)
 Double-under - Single-under 5 x 60s, tall posture, wrists only (planned)
 
 2027-01-15 Friday Workout - Hinge Day
@@ -53,12 +53,12 @@ Toes-to-Bar - Hanging Knee Raise 4 x 10 + Hollow Hold 3 x 20s (planned)
 WEEK 3 - Build (block week 1 of 8)
 ========================================================================
 2027-01-18 Monday Workout - Squat Day
-Front Squat - 5 x 3 @ 112.5kg (RIR 2.5) (planned)
+Front Squat - 5 x 3 @ 115kg (RIR 2) (planned)
 Kipping Pull-up - Kip Swing 5 x 10 + Strict Pull-up 3 x 3 (planned)
 Ab Wheel Rollout - 3 x 8 (RIR 2) (planned)
 
 2027-01-19 Tuesday Workout - Press Day
-Strict Press - 3 x 5 @ 50kg (RIR 5.5) (planned)
+Strict Press - 3 x 5 @ 50kg (RIR 5) (planned)
 Weighted Pull-up - 3 x 4 @ +5kg (RIR 4) (planned)
 Handstand Push-up - Wall-facing Handstand Hold 5 x 30-45s + Pike Push-up 4 x 8 (planned)
 
@@ -76,7 +76,7 @@ Toes-to-Bar - Hanging Knee Raise 4 x 10 + Hollow Hold 3 x 20s (planned)
 WEEK 4 - Test week (block week 1 of 8)
 ========================================================================
 2027-01-25 Monday Workout - Squat Day
-Front Squat - 3 x 3 @ 102.5kg (RIR 5.5) (planned)
+Front Squat - 3 x 3 @ 105kg (RIR 5) (planned)
 Kipping Pull-up - Kip Swing 5 x 10 + Strict Pull-up 3 x 3 (planned)
 Ab Wheel Rollout - 3 x 8 (RIR 2) (planned)
 
@@ -87,7 +87,7 @@ Handstand Push-up - Wall-facing Handstand Hold 5 x 30-45s + Pike Push-up 4 x 8 (
 
 2027-01-28 Thursday Workout - Olympic Day
 Clean - 5 x 1 @ 97.5kg (planned)
-Front Squat - 2 x 3 @ 92.5kg (easy, technique sets) (planned)
+Front Squat - 2 x 3 @ 95kg (easy, technique sets) (planned)
 Double-under - Single-under 5 x 60s, tall posture, wrists only (planned)
 
 2027-01-29 Friday Workout - Hinge Day
@@ -137,7 +137,7 @@ Front Squat - 3 x 2 @ 100kg (RIR 5.5) (planned)
 Double-under - Single-under 5 x 60s, tall posture, wrists only (planned)
 
 2027-02-12 Friday Workout - Hinge Day
-Deadlift - 5 x 3 @ 165kg (RIR 3) (planned)
+Deadlift - 5 x 3 @ 170kg (RIR 2.5) (planned)
 Romanian Deadlift (RDL) - 3 x 8 @ 102.5kg (RIR 2) (planned)
 Toes-to-Bar - Hanging Knee Raise 4 x 10 + Hollow Hold 3 x 20s (planned)
 
@@ -160,7 +160,7 @@ Front Squat - 3 x 2 @ 100kg (RIR 5) (planned)
 Double-under - Single-under 5 x 60s, tall posture, wrists only (planned)
 
 2027-02-19 Friday Workout - Hinge Day
-Deadlift - 5 x 2 @ 175kg (RIR 2.5) (planned)
+Deadlift - 5 x 2 @ 177.5kg (RIR 2) (planned)
 Romanian Deadlift (RDL) - 3 x 8 @ 102.5kg (RIR 2) (planned)
 Toes-to-Bar - Hanging Knee Raise 4 x 10 + Hollow Hold 3 x 20s (planned)
 
@@ -183,7 +183,7 @@ Front Squat - 2 x 2 @ 95kg (easy, technique sets) (planned)
 Double-under - Single-under 5 x 60s, tall posture, wrists only (planned)
 
 2027-02-26 Friday Workout - Hinge Day
-Deadlift - 3 x 2 @ 157.5kg (RIR 5.5) (planned)
+Deadlift - 3 x 2 @ 160kg (RIR 5) (planned)
 Romanian Deadlift (RDL) - 3 x 8 @ 102.5kg (RIR 2) (planned)
 Toes-to-Bar - Hanging Knee Raise 4 x 10 + Hollow Hold 3 x 20s (planned)
 
@@ -196,7 +196,7 @@ Kipping Pull-up - Kip Swing 5 x 10 + Strict Pull-up 3 x 3 (planned)
 Ab Wheel Rollout - 3 x 8 (RIR 2) (planned)
 
 2027-03-02 Tuesday Workout - Press Day
-Push Press - 5 x 5 @ 70kg (RIR 3) (planned)
+Push Press - 5 x 5 @ 70kg (RIR 2.5) (planned)
 Weighted Pull-up - 3 x 6 @ bodyweight (RIR 4) (planned)
 Handstand Push-up - Wall-facing Handstand Hold 5 x 30-45s + Pike Push-up 4 x 8 (planned)
 

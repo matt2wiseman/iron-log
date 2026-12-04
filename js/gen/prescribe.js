@@ -3,7 +3,7 @@
 // logs, paces and swaps.
 import { dataOf } from "./context.js";
 import { allocatePhases } from "./phases.js";
-import { effectiveBlock, phaseAt } from "./planner.js";
+import { effectiveBlock, phaseAt, blockRir } from "./planner.js";
 import { loadPct, prescribeKg, roundDown, incrementFor, setRir, EMPTY_BAR_KG, testTargetKg } from "./loadtable.js";
 import { daysBetween, dateKeyOf } from "./dates.js";
 import { liftBlockKey } from "./adjacency.js";
@@ -49,7 +49,7 @@ function phaseRow(block, alloc, j, nW) {
   let rir = null;
   if (ph.topSet?.rir) rir = typeof ph.topSet.rir === "number" ? ph.topSet.rir : ramp(ph.topSet.rir);
   else if (ph.rir) rir = typeof ph.rir === "number" ? ph.rir : ramp(ph.rir);
-  else if (block.rir) rir = r05(block.rir.start - (block.rir.start - block.rir.end) * (nW === 1 ? 1 : j / (nW - 1)) ** 1.5);
+  else if (block.rir) rir = blockRir(block.rir, j, nW);
   const pct = ph.pctStart != null ? ph.pctStart + ((ph.pctEnd ?? ph.pctStart) - ph.pctStart) * (n === 1 ? 1 : k / (n - 1)) : null;
   const phRir = ph.rir == null ? null : typeof ph.rir === "number" ? ph.rir : ramp(ph.rir);
   return { ph, pi, k, n, rir, phRir, pct, sets: pick(ph.sets ?? ph.backoff?.sets ?? 3, k), reps: ph.topSet?.reps ?? repsAt(ph.reps, k, n) };
