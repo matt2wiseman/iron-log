@@ -9,6 +9,10 @@ import { templateFor, templateLayout } from "./adjacency.js";
 import { defaultLayout, layoutKey, weekLayoutKey } from "./scheduler.js";
 
 export const MAX_OVERDUE_WEEKS = 2;
+// Audit M7: the first overdue week repeats the test week (Today offers "Skip
+// the test"); from the second, training runs as a normal build week with the
+// test still open (testOpen). Then the implied testSkipped starts a new block.
+export const OPEN_TEST_FROM = 2;
 const SETTING_EVENTS = { blockLength: ["blockWeeks"], tier: ["tier", "strengthTier", "runTier"], days: ["daysPerWeek", "preferredWeekdays"], raceDate: ["raceDate"], templateSet: ["templateSet"] };
 
 // Week an event takes effect: its own weekId, else the next training week after `at`.
@@ -144,11 +148,13 @@ function foldClock({ program, programKey, settings, events, logs, target, anchor
 
 function describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied }) {
   const s = settingsAt(settings, events, target);
-  const type = early ? "X" : layout[idx];
+  const testOpen = !early && layout[idx] === "X" && overdue >= OPEN_TEST_FROM;
+  const type = early ? "X" : testOpen ? "W" : layout[idx];
+  // An open-test week trains like the block's last build week.
   const buildIndex = type === "W" ? [...layout.slice(0, idx + 1)].filter((c) => c === "W").length : null;
   const flags = weekFlags(program, s.tier, buildIndex, { every: compWeekEvery(program, s.tier) });
   return { block, blockId: `${program.key}:${blockStart}${lift ? ":" + lift : ""}`, startWeekId: blockStart, weekId: target,
-    weekIndex: idx, weekType: type, buildIndex, flags, overdue: overdue > 0, overdueWeeks: overdue, testedEarly: early,
+    weekIndex: idx, weekType: type, buildIndex, flags, overdue: overdue > 0, overdueWeeks: overdue, testedEarly: early, ...(testOpen ? { testOpen: true } : {}),
     blockWeeks: L, layout, race, tier: s.tier, ...(lift ? { lift } : {}), impliedEvents: implied.slice() };
 }
 

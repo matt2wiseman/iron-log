@@ -9,7 +9,7 @@ import { paces as pacesFor, latestTimeTrial } from "./paces.js";
 import { activeSwaps, findSwap, swapKey, upgradeSwapKeys, resolveSwapEstimate } from "./swaps.js";
 import { swapMovements, condSwapKey } from "./cond-swap.js";
 import { prescribeLift, prescribeAccessory, prescribeSkill, prescribeConditioning, prescribeRun, liftBlockFor } from "./prescribe.js";
-import { planDateKey, weekIdAt, weekdayOf, dateKeyOf, daysBetween, isDateKey } from "./dates.js";
+import { planDateKey, weekIdAt, weekdayOf, dateKeyOf, daysBetween, isDateKey, addDays } from "./dates.js";
 import { WEEKDAY_NAMES, memo } from "./util.js";
 import { isLinear } from "./progress.js";
 
@@ -139,6 +139,16 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   const notes = typeof dayNotes?.[WEEKDAY_NAMES[weekday]] === "string" ? dayNotes[WEEKDAY_NAMES[weekday]] : "";
   const out = { date: dateKey, weekId, weekday, program: programKey, tier, weekType: pos?.weekType ?? "W", weekIndex: pos?.weekIndex ?? null,
     blockWeeks: pos?.blockWeeks ?? s.blockWeeks, blockId: pos?.blockId ?? null, overdue: !!pos?.overdue, rest: true, notes, sessions: [], notTestedThisBlock: [] };
+  // Audit M7: overdue test weeks. `overdueWeeks` counts them; `testOpen` is a
+  // build week with last block's test still loggable (staggered: its lifts).
+  if (pos?.overdue) out.overdueWeeks = pos.overdueWeeks;
+  if (pos?.testOpen) out.testOpen = true;
+  if (pos?.staggered) {
+    const open = Object.values(pos.perLift).filter((p) => p.testOpen).map((p) => p.lift);
+    const late = Object.values(pos.perLift).filter((p) => p.overdue && !p.testOpen).map((p) => p.lift);
+    if (open.length) out.testOpenLifts = open;
+    if (late.length) out.overdueLifts = late;
+  }
   if (!template || !pos) return out;
 
   // Week days, with the test planner in X weeks.
@@ -282,6 +292,33 @@ export function stillToDo(state, profile, data, logs = [], date, opts = {}) {
       if (!done && !out.some((o) => o.part.slotId === part.slotId)) out.push({ fromDate: pp.date, sessionKey: x.sessionKey, entryKey: x.entryKey, label: x.label, part, swapId: pp.id });
     }
   }
+  out.push(...openTests(state, profile, data, logs, dateKey, opts).filter((o) => !out.some((p) => p.part.slotId === o.part.slotId)));
+  return out;
+}
+
+// Audit M7: from the second overdue week the plan is a normal build week, and
+// last week's test parts (the overdue test week's) stay loggable here until
+// one is logged or the week ends. Logged on this date, an item stays so its
+// card shows as logged. Items carry `open: true`.
+function openTests(state, profile, data, logs, dateKey, opts) {
+  const day = sessionsForDate(state, profile, data, logs, dateKey, opts);
+  const lifts = day.testOpen ? null : day.testOpenLifts;
+  if (!day.testOpen && !lifts?.length) return [];
+  const weekId = weekIdAt(dateKey);
+  const prevWeek = addDays(weekId, -7);
+  const sameTest = (l, part) => l && l.isTest && l.programKey === state.program
+    && (part.lift ? l.lift === part.lift || l.slot === part.lift : String(l.exerciseId || "").replace(/:test$/, "") === part.slotId.replace(/:test$/, ""));
+  // A test postponed last week is still that week's test here.
+  const swaps = upgradeSwapKeys(opts.swaps || activeSwaps(state), state.program, { data }).filter((sw) => sw.testMode !== "postpone");
+  const out = [];
+  for (let i = 0; i < 7; i++) {
+    const from = addDays(prevWeek, i);
+    for (const x of sessionsForDate(state, profile, data, logs, from, { ...opts, swaps }).sessions) for (const part of x.parts) {
+      if (!part.isTest || (lifts && !lifts.includes(part.lift))) continue;
+      const done = logs.some((l) => sameTest(l, part) && weekIdAt(dateKeyOf(l.planDate || l.date)) === weekId && dateKeyOf(l.planDate || l.date) !== dateKey);
+      if (!done && !out.some((o) => o.part.slotId === part.slotId)) out.push({ fromDate: from, sessionKey: x.sessionKey, entryKey: x.entryKey, label: x.label, part, open: true });
+    }
+  }
   return out;
 }
 
@@ -308,8 +345,8 @@ export function planText(state, profile, data, logs, date, opts = {}) {
   const title = day.sessions.map((x) => x.label).join(" + ");
   // Beginners have no blocks, only a check-in (ux §6.4, as Program and Today say).
   const linear = isLinear(profile.programs?.[state.program]);
-  const wk = linear ? (day.weekType === "X" ? `Check-in week${day.overdue ? " (overdue)" : ""}` : day.weekType === "D" ? "Lighter week" : "")
-    : day.weekIndex != null ? `Week ${day.weekIndex + 1} of ${day.blockWeeks}${day.weekType !== "W" ? ` (${WEEK_LABEL[day.weekType]}${day.overdue ? ", overdue" : ""})` : ""}` : "";
+  const wk = linear ? (day.weekType === "X" ? `Check-in week${day.overdue ? " (overdue)" : ""}` : day.testOpen ? "Check-in still open" : day.weekType === "D" ? "Lighter week" : "")
+    : day.weekIndex != null ? `Week ${day.weekIndex + 1} of ${day.blockWeeks}${day.testOpen ? " (test still open)" : day.weekType !== "W" ? ` (${WEEK_LABEL[day.weekType]}${day.overdue ? ", overdue" : ""})` : ""}` : "";
   const head = `${WEEKDAY_NAMES[day.weekday]} Workout${title ? ` - ${title}` : ""}\n${program.name || state.program}${wk ? ` - ${wk}` : ""}`;
   const parts = [head];
   if (day.notes.trim()) parts.push(`Warm-up & rehab:\n${day.notes.trim()}`);

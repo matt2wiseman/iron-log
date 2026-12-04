@@ -4,7 +4,7 @@
 
 import * as G from "../gen/index.js";
 import { STATE, now, render, renderMain, activeState, activeProgram, engineProfile, dayPlan, weekPlan, position,
-         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta, settingsFor, maxes } from "../state.js";
+         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta, settingsFor, maxes, skipTest } from "../state.js";
 import { DAY_ORDER } from "../engine/dates.js";
 import { parseTime, fmtPace } from "../engine/paces.js";
 import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
@@ -53,7 +53,8 @@ function testPlan(week, onlyLifts = null){
 // Beginners see check-in words in the same banners (ux §6.4: no tests), and a
 // race block's taper leads to the race, not a test week.
 const CHECKIN = { "today.test": "today.checkin", "today.test.overdue": "today.checkin.overdue", "today.test.lifts": "today.checkin.lifts",
-  "today.test.liftsOverdue": "today.checkin.liftsOverdue", "today.notTested": "today.notCheckedIn" };
+  "today.test.liftsOverdue": "today.checkin.liftsOverdue", "today.notTested": "today.notCheckedIn", "today.test.skip": "today.checkin.skip",
+  "today.test.open": "today.checkin.open", "today.test.liftsOpen": "today.checkin.liftsOpen", "card.stillToDo.open": "card.stillToDo.openCheckin" };
 function bannerWords(pos){
   const linear = G.isLinear(settingsFor()), race = !!(pos && /R/.test(pos.layout || ""));
   return (key, vars) => t(linear && CHECKIN[key] ? CHECKIN[key] : race && key === "today.taper" ? "today.taper.race" : key, vars);
@@ -70,19 +71,24 @@ function planBanner(day){
   const lead = (text, color) => { const i = text.indexOf(". "); return i > 0 ? `<span style="font-weight:600;color:${color}">${esc(text.slice(0, i + 1))}</span>${esc(text.slice(i + 1))}` : esc(text); };
   const notTested = day.notTestedThisBlock && day.notTestedThisBlock.length
     ? `<div class="xsmall muted" style="margin-top:6px">${esc(t("today.notTested", { names: [...new Set(day.notTestedThisBlock.map(c => niceName(c)))].join(", ") }))}</div>` : "";
+  // "Skip the test" on an overdue test week (audit M7).
+  const skip = lifts => `<button class="btn btn-ghost skip-test" data-week="${esc(day.weekId)}"${lifts ? ` data-lifts="${esc(lifts.join(","))}"` : ""} style="margin-top:8px;width:auto;padding:6px 12px">${esc(t("today.test.skip"))}</button>`;
   if(pos && pos.staggered){
     const lifts = pos.testLifts || [];
+    const open = (day.testOpenLifts || []).map(l => liftName(l));
+    const openLine = open.length ? `<div class="xsmall muted" style="margin-top:6px">${esc(t("today.test.liftsOpen", { lifts: open.join(", ") }))}</div>` : "";
     if(lifts.length){
       const names = lifts.map(l => liftName(l));
-      const overdue = lifts.filter(l => pos.perLift[l] && pos.perLift[l].overdue).map(l => liftName(l));
+      const late = lifts.filter(l => pos.perLift[l] && pos.perLift[l].overdue);
       const plan = testPlan(weekPlan(day.weekId), lifts) || "Any day this week";
       return box("test", "trend", GOOD, lead(t("today.test.lifts", { lifts: names.join(", "), plan }), GOOD)
-        + (overdue.length ? `<div class="xsmall accent" style="margin-top:6px">${esc(t("today.test.liftsOverdue", { lifts: overdue.join(", ") }))}</div>` : "") + notTested);
+        + (late.length ? `<div class="xsmall accent" style="margin-top:6px">${esc(t("today.test.liftsOverdue", { lifts: late.map(l => liftName(l)).join(", ") }))}</div>${skip(late)}` : "") + openLine + notTested);
     }
-    return "";
+    return open.length ? box("info", "refresh", "#7FA7D9", openLine.replace(' style="margin-top:6px"', "")) : "";
   }
+  if(day.testOpen) return box("info", "refresh", "#7FA7D9", lead(t("today.test.open"), "#7FA7D9"));
   if(day.weekType === "X"){
-    if(day.overdue) return box("warn", "refresh", ACCENT, lead(t("today.test.overdue"), ACCENT) + notTested);
+    if(day.overdue) return box("warn", "refresh", ACCENT, lead(t("today.test.overdue"), ACCENT) + skip(null) + notTested);
     const plan = testPlan(weekPlan(day.weekId)) || "Tests through the week";
     return box("test", "trend", GOOD, lead(t("today.test", { plan }), GOOD) + notTested);
   }
@@ -161,7 +167,7 @@ export function renderToday(){
   if(todo.length){
     const done = todo.filter(c => loggedFor(c)).length;
     html += sec("s:stillToDo", esc(t("card.stillToDo")), esc(t("today.logged", { done, total: todo.length })),
-      todo.map(c => `<div class="xsmall muted still-from" style="margin:0 0 6px">${esc(t("card.stillToDo.from", { weekday: DAY_ORDER[G.weekdayOf(c.fromDate)] }))}</div>${partCard(c, goal)}`).join(''));
+      todo.map(c => `<div class="xsmall muted still-from" style="margin:0 0 6px">${esc(c.open ? bannerWords(null)("card.stillToDo.open") : t("card.stillToDo.from", { weekday: DAY_ORDER[G.weekdayOf(c.fromDate)] }))}</div>${partCard(c, goal)}`).join(''));
   }
 
   // ----- WOD section -----
@@ -187,7 +193,7 @@ function stillToDoCards(day){
   return list.map(item => {
     const from = dayPlan(item.fromDate);
     const card = cardFor({ ...from, date: day.date, weekId: day.weekId }, { sessionKey: item.sessionKey }, item.part);
-    return { ...card, stillToDo: true, fromDate: item.fromDate };
+    return { ...card, stillToDo: true, fromDate: item.fromDate, ...(item.open ? { open: true } : {}) };
   });
 }
 
@@ -254,6 +260,9 @@ export function attachTodayHandlers(){
       const c = CARDS.get(b.dataset.swapCard);
       if(c) openSwapSheet({ exercise: c.exercise, slotId: c.slotId, planDate: c.planDate, origin: "today" });
     };
+  });
+  document.querySelectorAll('.skip-test').forEach(b => {
+    b.onclick = () => { skipTest(b.dataset.week, b.dataset.lifts ? b.dataset.lifts.split(",") : null); render(); };
   });
   const setup = document.getElementById('setup-continue');
   if(setup) setup.onclick = () => startCheck();

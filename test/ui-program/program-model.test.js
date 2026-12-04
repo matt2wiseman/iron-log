@@ -67,7 +67,7 @@ test("block status line and the next block's start", () => {
   assert.equal(M.blockStatus(pos(3, "D")), "Deload week now. Test in week 6.");
   assert.equal(M.blockStatus(pos(4, "W")), "Test next week.");
   assert.equal(M.blockStatus(pos(5, "X")), "Test week.");
-  assert.equal(M.blockStatus({ ...pos(5, "X"), overdue: true }), "Test week overdue. Log your tests whenever you get to them.");
+  assert.equal(M.blockStatus({ ...pos(5, "X"), overdue: true }), "Test week overdue. Log your tests this week or skip the test on Today.");
   assert.equal(M.nextBlockWeek(pos(2, "W"), "2026-11-30"), "2026-12-28");
   assert.equal(M.nextBlockWeek(pos(5, "X"), "2026-12-21"), "2026-12-28");
 });

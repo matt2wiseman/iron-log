@@ -167,6 +167,15 @@ export function setWeek(weekIndex, lift = null){
   persistProgramStates({ ...STATE.programStates, [key]: { ...st, events: [...(st.events || []), ev] } });
 }
 
+// "Skip the test" on Today (audit M7): an overdue test week ends now and the
+// next block starts next Monday. `lifts` for programs whose lifts each run
+// their own block. Maxes carry on from training logs.
+export function skipTest(weekId = thisWeekId(), lifts = null){
+  const key = activeKey(), st = activeState(), at = now().toISOString();
+  const evs = (lifts && lifts.length ? lifts : [null]).map(lift => ({ type: "testSkipped", at, weekId, ...(lift ? { lift } : {}), source: "user" }));
+  persistProgramStates({ ...STATE.programStates, [key]: { ...st, events: [...(st.events || []), ...evs] } });
+}
+
 // ---------- Program tab: the week's layout and plan changes ----------
 // Settings in force in a training week: the profile, or a dated change's
 // `prev` while that change waits for its week.

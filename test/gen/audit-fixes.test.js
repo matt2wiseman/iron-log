@@ -7,6 +7,7 @@ import assert from "node:assert/strict";
 
 const G = await import("../../js/gen/index.js");
 const D = G.defaultData();
+const { weekCtx } = await import("../../js/gen/prescribe.js");
 
 const START = "2027-01-04"; // a Monday
 const AT = `${START}T08:00:00.000Z`;
@@ -453,4 +454,48 @@ test("M2: a variation with no max of its own gets an estimate from its parent li
   assert.ok(pause.prescription.kg > 0 && !pause.prescription.find, pause.prescription.text);
   assert.equal(pause.prescription.estimated, true);
   assert.ok(pause.prescription.kg <= 0.88 * 160, "LIB ratio 0.88 x 160 = 140.8 as the max");
+});
+
+test("M7: an overdue test can be skipped; from the second overdue week it's a normal week with the test still open", () => {
+  for (const tier of ["intermediate", "beginner"]) {
+    const cfg = setup("powerlifting", tier, { days: 4, L: 4 });
+    const X = G.addWeeks(START, 3), late1 = G.addWeeks(START, 4), late2 = G.addWeeks(START, 5);
+    const day = (d, logs = [], st = cfg.state) => G.sessionsForDate(st, cfg.profile, null, logs, d);
+    const layoutX = cfg.state && G.positionAt(cfg.state, [], X, { settings: cfg.settings });
+    assert.equal(layoutX.weekType, "X", `${tier}: week 4 is the test (check-in) week`);
+    // First overdue week: still the test week, overdue.
+    const d1 = day(late1);
+    assert.equal(d1.weekType, "X"); assert.equal(d1.overdueWeeks, 1); assert.ok(!d1.testOpen);
+    // "Skip the test" that week: the next block starts the Monday after.
+    const skipped = { ...cfg.state, events: [...cfg.state.events, { type: "testSkipped", at: `${late1}T09:00:00.000Z`, weekId: late1, source: "user" }] };
+    const next = G.positionAt(skipped, [], late2, { settings: cfg.settings });
+    assert.equal(next.weekIndex, 0); assert.equal(next.startWeekId, late2); assert.equal(next.block, 1);
+    // Not skipped: the second overdue week trains as the last build week, test still open.
+    const d2 = day(late2);
+    assert.equal(d2.weekType, "W", `${tier}: training as normal`);
+    assert.ok(d2.testOpen && d2.overdue);
+    assert.ok(d2.sessions.flatMap((s) => s.parts).every((p) => !p.isTest), "no test parts in the plan itself");
+    const lastBuild = G.positionAt(cfg.state, [], G.addWeeks(START, 2), { settings: cfg.settings });
+    assert.equal(weekCtx(G.positionAt(cfg.state, [], late2, { settings: cfg.settings })).j, weekCtx(lastBuild).j, "same phase as the last build week");
+    const open = G.stillToDo(cfg.state, cfg.profile, null, [], late2);
+    assert.ok(open.length >= 3 && open.every((o) => o.open && o.part.isTest && o.fromDate >= late1 && o.fromDate < late2), `${tier}: last week's tests are loggable`);
+    // Logging one this week: it stays on the day logged, drops off the others, and the next block starts after.
+    const sq = open.find((o) => o.part.lift === "squat");
+    const logs = [{ id: "t1", date: `${G.addDays(late2, 2)}T18:00:00.000Z`, planDate: G.addDays(late2, 2), programKey: "powerlifting", type: "strength", isTest: true,
+      lift: "squat", slot: "squat", exercise: sq.part.exercise, exerciseId: sq.part.slotId, setDetails: [{ weight: 150, reps: 3 }] }];
+    assert.ok(G.stillToDo(cfg.state, cfg.profile, null, logs, G.addDays(late2, 2)).some((o) => o.part.lift === "squat"));
+    assert.ok(!G.stillToDo(cfg.state, cfg.profile, null, logs, G.addDays(late2, 3)).some((o) => o.part.lift === "squat"));
+    const after = G.positionAt(cfg.state, logs, G.addWeeks(late2, 1), { settings: cfg.settings });
+    assert.equal(after.weekIndex, 0); assert.equal(after.block, 1); assert.ok(!after.impliedEvents.length, "ended by the test, not an implied skip");
+    // Beginner copy: check-in words.
+    const text = G.planText(cfg.state, cfg.profile, null, [], late2);
+    assert.match(text, tier === "beginner" ? /Check-in still open/ : /Week 4 of 4 \(test still open\)/);
+  }
+});
+
+test("M7: Today words for the skip and the open test, test and check-in", async () => {
+  const S = await import("../../js/ui/strings.js");
+  for (const k of ["today.test.skip", "today.checkin.skip", "today.test.open", "today.checkin.open", "card.stillToDo.open", "card.stillToDo.openCheckin"]) assert.ok(S.t(k) && S.t(k) !== k, k);
+  assert.equal(S.t("today.checkin.skip"), "Skip the check-in");
+  assert.ok(!/test/i.test(S.t("today.checkin.open")) && !/test/i.test(S.t("today.checkin.overdue")), "no test words for beginners");
 });
