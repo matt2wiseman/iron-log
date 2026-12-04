@@ -4,7 +4,8 @@
 import { dataOf } from "./context.js";
 import { allocatePhases } from "./phases.js";
 import { effectiveBlock, phaseAt } from "./planner.js";
-import { loadPct, prescribeKg, roundDown, incrementFor, setRir } from "./loadtable.js";
+import { loadPct, prescribeKg, roundDown, incrementFor, setRir, EMPTY_BAR_KG } from "./loadtable.js";
+import { daysBetween } from "./dates.js";
 import { liftBlockKey } from "./adjacency.js";
 import { fillPaceTokens, mmss } from "./paces.js";
 import { r05, clamp } from "./util.js";
@@ -13,7 +14,8 @@ const pick = (v, k) => (Array.isArray(v) ? v[Math.min(k, v.length - 1)] : v);
 const repsText = (r) => (Array.isArray(r) ? `${r[0]}-${r[r.length - 1]}` : String(r));
 const repsLo = (r) => (Array.isArray(r) ? r[0] : typeof r === "string" ? parseInt(r, 10) || 8 : r);
 const repsHi = (r) => (Array.isArray(r) ? r[r.length - 1] : repsLo(r));
-const kgText = (kg) => `${Math.round(kg * 10) / 10}kg`;
+// 1 decimal, or 2 for quarter-kilo plate steps (101.25 kg).
+const kgText = (kg) => { const q = Math.round(kg * 4) / 4; return `${Math.abs(q - kg) < 1e-6 ? q : Math.round(kg * 10) / 10}kg`; };
 
 // The lift block for a part this block (rotation by block number), resolving `inherits`.
 export function liftBlockFor(program, tier, lift, role, { templateSet, block = 0 } = {}) {
@@ -180,43 +182,67 @@ function lpSeedFromHeavy(part, stage0, startRir, ctx) {
 
 // Beginner linear progression (§d.2): a fold over the logs of this exercise
 // in this part's role, so the volume track never copies the heavy weight.
+// Loads step by the smallest of the LIB increment and the LP increments
+// (audit P2: a 2.5 kg "later" increment must not round back to the last
+// weight). Two misses on the final stage give an AMRAP retest; the next log
+// of the track resets stage 1 to resetFactor x its e1RM x pct(reps + startRir).
+// Fly: in the first 3 weeks, last-set AMRAP reps >= target + 5 (or a set
+// logged at RIR >= 4) adds two increments.
+const FLY_DAYS = 21;
 export function linearProgression(part, block, ctx) {
   const { tm, ex } = ctx;
   const lp = block.lp || {};
-  const stages = lp.stages || (block.phases || []).map((p) => ({ sets: pick(p.sets, 0), reps: repsLo(p.reps) }));
+  const stages = lp.liftOverrides?.[part.lift]?.stages || lp.stages || (block.phases || []).map((p) => ({ sets: pick(p.sets, 0), reps: repsLo(p.reps) }));
   const startRir = lp.startRir ?? 3;
+  const resetFactor = lp.resetFactor ?? block.progression?.resetFactor ?? 0.9;
   const inc = lp.increment?.[part.lift] || [block.progression?.stepKg ?? incrementFor(ex), block.progression?.smallStepKg ?? incrementFor(ex)];
+  const step = Math.min(incrementFor(ex), ...inc.filter((x) => x > 0));
+  const lpKg = (kg) => Math.max((ex?.equipment || []).includes("barbell") ? EMPTY_BAR_KG : 0, roundDown(kg, step));
   const role = lpRole(part.role);
-  let stage = 0, weight = tm ? prescribeKg(tm * loadPct(stages[0].reps, startRir), ex) : null, misses = 0, missedEver = false, outcome = "start";
+  let stage = 0, weight = tm ? prescribeKg(tm * loadPct(stages[0].reps, startRir), ex) : null, misses = 0, missedEver = false, outcome = "start", retest = false;
   const logs = (ctx.logs || []).filter((l) => l.exercise === ctx.exerciseId && lpRole(l.role) === role && !l.isTest && Array.isArray(l.setDetails) && l.setDetails.length)
     .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
   if (weight == null && !logs.length && role !== "heavy" && !ctx.noSeed) weight = lpSeedFromHeavy(part, stages[0], startRir, ctx);
+  const first = logs[0]?.date;
   for (const l of logs) {
     const st = stages[stage];
     const w = Math.max(...l.setDetails.map((s) => s.weight || 0));
     if (weight == null) weight = w;
+    if (retest) {
+      const reps = Math.max(0, ...l.setDetails.filter((s) => (s.weight || 0) >= w).map((s) => s.reps || 0));
+      const e1 = reps > 0 ? w / loadPct(reps, 0) : w;
+      weight = lpKg(resetFactor * e1 * loadPct(stages[0].reps, startRir));
+      stage = 0; misses = 0; retest = false; outcome = "down";
+      continue;
+    }
     const hit = l.setDetails.length >= st.sets && l.setDetails.every((s) => (s.reps || 0) >= st.reps);
-    if (hit) { weight = prescribeKg(w + (missedEver ? inc[1] : inc[0]), ex); misses = 0; outcome = "up"; }
-    else if (++misses >= 2 && stage < stages.length - 1) {
+    if (hit) {
+      const lastReps = l.setDetails[l.setDetails.length - 1].reps || 0;
+      const fly = first && daysBetween(first, l.date) < FLY_DAYS && ((st.lastSetAmrap && lastReps >= st.reps + 5) || l.setDetails.some((s) => (setRir(s) ?? 0) >= 4));
+      const add = missedEver ? inc[1] : inc[0];
+      weight = lpKg(w + add * (fly ? 2 : 1)); misses = 0; outcome = "up";
+    } else if (++misses >= 2 && stage < stages.length - 1) {
       const nx = stages[stage + 1];
-      weight = roundDown(w * loadPct(nx.reps, startRir) / loadPct(st.reps, startRir), incrementFor(ex));
+      weight = lpKg(w * loadPct(nx.reps, startRir) / loadPct(st.reps, startRir));
       stage++; misses = 0; missedEver = true; outcome = "down";
-    } else { weight = w; missedEver = true; outcome = "same"; }
+    } else if (misses >= 2) { weight = w; missedEver = true; retest = true; outcome = "same"; }
+    else { weight = w; missedEver = true; outcome = "same"; }
   }
   const st = stages[stage] || { sets: 3, reps: 5 };
   const last = logs[logs.length - 1];
-  return { sets: st.sets, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome,
-    lastKg: last ? Math.max(...last.setDetails.map((s) => s.weight || 0)) : null, lastReps: last ? Math.min(...last.setDetails.map((s) => s.reps || 0)) : null };
+  const lastOf = { lastKg: last ? Math.max(...last.setDetails.map((s) => s.weight || 0)) : null, lastReps: last ? Math.min(...last.setDetails.map((s) => s.reps || 0)) : null };
+  if (retest) return { sets: 1, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome, retest: true, amrap: true, ...lastOf };
+  return { sets: st.sets, reps: st.reps, rir: null, kg: weight, lpStage: stage + 1, outcome, ...(st.lastSetAmrap ? { lastSetAmrap: true } : {}), ...lastOf };
 }
 
-// nextLoad(exercise, lastLogs) (UX, §d.2).
-export function nextLoad(exerciseId, lastLogs, { block, lift = null, tm = null, data } = {}) {
+// nextLoad(exercise, lastLogs) (UX, §d.2). `role` picks the LP track (S1).
+export function nextLoad(exerciseId, lastLogs, { block, lift = null, role = null, tm = null, data } = {}) {
   const D = dataOf(data);
   const ex = D.library.byId[exerciseId];
   const b = block || { lp: { stages: [{ sets: 3, reps: 5 }], startRir: 3 } };
-  const r = linearProgression({ lift }, b, { tm, ex, logs: lastLogs, exerciseId });
-  const lastW = [...(lastLogs || [])].filter((l) => l.exercise === exerciseId).map((l) => Math.max(...(l.setDetails || [{ weight: 0 }]).map((s) => s.weight || 0))).pop() ?? null;
-  return { weight: r.kg, delta: lastW != null && r.kg != null ? Math.round((r.kg - lastW) * 10) / 10 : null, outcome: r.outcome === "start" ? "same" : r.outcome };
+  const r = linearProgression({ lift, role }, b, { tm, ex, logs: lastLogs, exerciseId });
+  const lastW = [...(lastLogs || [])].filter((l) => l.exercise === exerciseId && lpRole(l.role) === lpRole(role)).map((l) => Math.max(...(l.setDetails || [{ weight: 0 }]).map((s) => s.weight || 0))).pop() ?? null;
+  return { weight: r.kg, delta: lastW != null && r.kg != null ? Math.round((r.kg - lastW) * 10) / 10 : null, outcome: r.outcome === "start" ? "same" : r.outcome, ...(r.retest ? { retest: true } : {}) };
 }
 
 // Double progression (§d.5) from the last log of the exercise.
@@ -250,13 +276,14 @@ export function liftText(rx) {
     if (rx.testProtocol === "amrap") return `1 set of as many good reps as possible${rx.kg ? ` @ ${kgText(rx.kg)}` : ""}`;
     return `Work up to a single at RPE 8.5-9${rx.kg ? ` - about ${kgText(rx.kg)}` : ""}, then 2 x 3 at RIR 3`;
   }
+  if (rx.retest) return `Retest: 1 set of as many good reps as possible${rx.kg != null ? ` @ ${kgText(rx.kg)}` : ""}`;
   const rirT = rx.rir != null ? ` (RIR ${rx.rir})` : "";
   const load = (kg) => (kg == null ? "" : rx.loadMode === "addedLoad" ? (kg > 0 ? ` @ +${kgText(kg)}` : " @ bodyweight") : ` @ ${kgText(kg)}`);
   if (rx.top && rx.backoff) return `1 x ${rx.top.reps}${load(rx.top.kg)}${rirT}, then ${rx.backoff.sets} x ${rx.backoff.reps}${load(rx.backoff.kg)}`;
   const unit = rx.repUnit === "s" ? " sec" : rx.repUnit === "m" ? "m" : "";
   const base = `${rx.sets} x ${repsText(rx.reps)}${unit}${rx.perSide ? " each side" : ""}`;
   if (rx.find) return `${base} - find your weight${rx.rir != null ? `: stop with ${rx.rir} reps in reserve` : ""}`;
-  if (rx.kg != null) return `${base}${load(rx.kg)}${rirT}`;
+  if (rx.kg != null) return `${base}${load(rx.kg)}${rirT}${rx.lastSetAmrap ? ", last set as many good reps as possible" : ""}`;
   if (rx.pct != null) return `${base} @ ${Math.round(rx.pct * 100)}%`;
   return `${base}${rirT}`;
 }

@@ -88,6 +88,8 @@ export const STRINGS = {
   "beg.allDone": "All reps done. Next session: {kg} kg (+{inc} kg).",
   "beg.missed": "Missed a few reps. Next session: same weight, {kg} kg.",
   "beg.missedTwice": "Two sessions at {kg} kg without every rep. Next session drops to {lower} kg so you can build back up.",
+  "beg.retest": "Two sessions at {kg} kg without every rep. Do one set of as many good reps as you can; the next session restarts lighter from that.",
+  "beg.retestNext": "Missed again at {kg} kg. Next session: one set of as many good reps as you can, to reset the weight.",
   "copy.workout": "Copy workout",
   "copy.plan": "Copy plan",
   "copy.done": "Copied",

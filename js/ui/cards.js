@@ -192,7 +192,7 @@ export function liftCard(card){
       const program = activeProgram();
       const tm = maxes(card.planDate)[card.exercise];
       try{ cue = lpCue(rx, { logged: already, lastKg: topWeight(already),
-        next: G.nextLoad(card.exercise, STATE.logs.filter(l => l.date <= already.date), { block: program.blocks[rx.blockKey], lift: rx.lift, tm: tm ? tm.kg : null }) }); }catch{ cue = null; }
+        next: G.nextLoad(card.exercise, STATE.logs.filter(l => l.date <= already.date), { block: program.blocks[rx.blockKey], lift: rx.lift, role: rx.role, tm: tm ? tm.kg : null }) }); }catch{ cue = null; }
     } else cue = lpCue(rx, { lastKg });
   }
   const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>

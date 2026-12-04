@@ -170,3 +170,58 @@ test("S4: a race early in the week clears the weekend before it", () => {
   const touch = G.sessionsForDate(cfg.state, cfg.profile, null, [], G.addDays(race, -3));
   assert.match(touch.sessions[0].parts[0].prescription.text, /Wall Balls @ 6kg/);
 });
+
+// Beginner LP logs for one track: [weight, reps per set] per session, 2-3 days apart.
+const lpLogs = (exercise, sessions, { role = "heavy", from = START } = {}) => sessions.map(([w, reps], i) =>
+  ({ id: `${exercise}${i}`, date: G.addDays(from, i * 3), exercise, role, setDetails: reps.map((r) => ({ weight: w, reps: r })) }));
+
+test("P3: barbell squat, deadlift and hip thrust load in 2.5 kg steps", () => {
+  const lib = D.library.byId;
+  for (const id of ["back-squat", "deadlift", "hip-thrust", "sumo-deadlift", "pause-back-squat"]) assert.equal(lib[id].increment, 2.5, id);
+  assert.equal(lib["snatch"]?.increment ?? 1, 1, "snatches keep 1 kg");
+  const cfg = setup("powerlifting", "beginner", { days: 3, L: 6, tms: { "back-squat": 100 }, sex: "female" });
+  const sq = weekParts(cfg, [], 0).find((p) => p.lift === "squat" && p.role === "heavy");
+  assert.equal(sq.prescription.kg, 77.5, "100 x pct(5 + 3) = 81 rounds down to 77.5, not 75");
+  const adv = setup("powerlifting", "advanced", { days: 4, L: 8 });
+  const top = (w) => weekParts(adv, [], w).find((p) => p.lift === "squat" && p.role === "heavy").prescription.top.kg;
+  assert.notEqual(top(0), top(1), "RIR 3 and RIR 2 top sets are different weights");
+});
+
+test("P2: after the first miss, beginner LP keeps climbing by the smaller increment", () => {
+  const block = D.programs.powerlifting.blocks.linearT1;
+  const next = (s) => G.nextLoad("back-squat", lpLogs("back-squat", s), { block, lift: "squat" });
+  assert.equal(next([[100, [5, 5, 5]]]).weight, 105);
+  assert.equal(next([[100, [5, 5, 5]], [105, [5, 5, 4]]]).weight, 105, "miss 1: repeat");
+  assert.equal(next([[100, [5, 5, 5]], [105, [5, 5, 4]], [105, [5, 5, 5]]]).weight, 107.5, "then +2.5, not stuck at 105");
+  assert.equal(next([[100, [5, 5, 5]], [105, [5, 5, 4]], [105, [5, 5, 5]], [107.5, [5, 5, 5]]]).weight, 110);
+  // Bench "later" increment is 1.25 kg (research B1): 61.25, not stuck at 60.
+  const bench = G.nextLoad("bench-press", lpLogs("bench-press", [[60, [5, 5, 4]], [60, [5, 5, 5]]]), { block, lift: "bench" });
+  assert.equal(bench.weight, 61.25);
+});
+
+test("P2: two misses on the final stage give an AMRAP retest, then a reset to 90%", () => {
+  const block = D.programs.powerlifting.blocks.linearT1;
+  const s = [[100, [5, 5, 4]], [100, [5, 5, 4]], [107.5, [3, 3, 3, 2]], [107.5, [3, 3, 3, 2]], [112.5, [2, 2, 2, 2, 2, 1]], [112.5, [2, 2, 2, 2, 2, 1]]];
+  const cfg = setup("powerlifting", "beginner", { days: 3, L: 6, tms: {} });
+  const logs = lpLogs("back-squat", s);
+  const day = G.addDays(START, 21);
+  const sq = partsOn(cfg, logs, day).find((p) => p.lift === "squat" && p.role === "heavy");
+  assert.equal(sq.prescription.retest, true);
+  assert.equal(sq.prescription.sets, 1);
+  assert.match(sq.prescription.text, /^Retest: 1 set of as many good reps as possible @ 112.5kg/);
+  assert.ok(!sq.isTest, "a retest is training, not the block test");
+  const after = G.nextLoad("back-squat", [...logs, { id: "r", date: day, exercise: "back-squat", role: "heavy", setDetails: [{ weight: 112.5, reps: 4 }] }], { block, lift: "squat" });
+  const e1 = 112.5 / G.loadPct(4, 0);
+  assert.equal(after.weight, Math.floor(0.9 * e1 * G.loadPct(5, 3) / 2.5) * 2.5);
+  assert.equal(after.outcome, "down");
+});
+
+test("P2: an easy early session (last set +5 reps) adds two increments; deadlift uses its own stages", () => {
+  const block = D.programs.powerlifting.blocks.linearT1;
+  assert.equal(G.nextLoad("back-squat", lpLogs("back-squat", [[60, [5, 5, 10]]]), { block, lift: "squat" }).weight, 70);
+  const late = lpLogs("back-squat", [[60, [5, 5, 5]], [65, [5, 5, 10]]], { from: START }).map((l, i) => (i ? { ...l, date: G.addDays(START, 28) } : l));
+  assert.equal(G.nextLoad("back-squat", late, { block, lift: "squat" }).weight, 70, "after 3 weeks: one increment");
+  const cfg = setup("powerlifting", "beginner", { days: 3, L: 6 });
+  const dl = weekParts(cfg, [], 0).find((p) => p.lift === "deadlift" && p.role === "heavy");
+  assert.equal(dl.prescription.sets, 2, "deadlift LP is 2 x 5 (lp.liftOverrides)");
+});

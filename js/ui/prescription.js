@@ -56,11 +56,13 @@ export function lpCue(rx, { lastKg = null, logged = null, next = null } = {}){
   if(!rx || rx.model !== "lp" || rx.isTest) return null;
   if(logged){
     if(!next || next.weight == null) return null;
+    if(next.retest) return { text: t("beg.retestNext", { kg: kgText(next.weight) }), tone: "warn" };
     if(next.outcome === "up") return { text: t("beg.allDone", { kg: kgText(next.weight), inc: kgText(next.delta ?? 0) }), tone: "good" };
     if(next.outcome === "down") return { text: t("beg.missedTwice", { kg: kgText(lastKg ?? next.weight), lower: kgText(next.weight) }), tone: "warn" };
     return { text: t("beg.missed", { kg: kgText(next.weight) }), tone: "muted" };
   }
   if(rx.find) return null;     // "Find your weight" already says what to do
+  if(rx.retest) return { text: t("beg.retest", { kg: kgText(rx.kg) }), tone: "warn" };
   const sets = rx.sets, reps = repsText(rx.reps);
   if(rx.kg == null || rx.outcome === "start" && lastKg == null) return rx.kg == null
     ? { text: t("beg.first", { sets, reps }), tone: "muted" }
