@@ -10,7 +10,7 @@ import { STATE, now, render, renderMain, activeProgram, activeKey, activeState, 
          runGoal, changePlan, todayKey } from "../state.js";
 import { BODYWEIGHT_MIN, BODYWEIGHT_MAX } from "../store.js";
 import { parseDecimal } from "../engine/inputs.js";
-import { fmtTime, parseTime } from "../engine/paces.js";
+import { fmtTime, parseTime, formatTimeDigits } from "../engine/paces.js";
 import { ICONS, esc, relTime, fmtDate } from "./html.js";
 import { t, opts } from "./strings.js";
 import { snackbar, openSheet } from "./sheet.js";
@@ -306,13 +306,6 @@ function saveBodyweight(){
   return true;
 }
 
-// Digits only, with ":" placed from the right: "4500" -> "45:00", "14500" -> "1:45:00".
-export function formatTimeDigits(raw){
-  const d = String(raw).replace(/\D/g, "").replace(/^0+(?=\d{3})/, "").slice(0, 6);
-  if(d.length <= 2) return d;
-  if(d.length <= 4) return `${d.slice(0, -2)}:${d.slice(-2)}`;
-  return `${d.slice(0, -4)}:${d.slice(-4, -2)}:${d.slice(-2)}`;
-}
 
 function saveGoal(){
   const input = document.getElementById("goal-time");

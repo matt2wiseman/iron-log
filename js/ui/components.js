@@ -1,5 +1,7 @@
 // Shared UI behaviour used by more than one tab.
 
+import { formatTimeDigits } from "../engine/paces.js";
+
 // Tidy a number field as the user types: a decimal comma becomes a point,
 // letters are dropped and a leading zero goes ("05" -> "5", ".5" -> "0.5").
 // A malformed value such as "12.5.5" is left as typed so the Log button can
@@ -12,6 +14,24 @@ export function wireNumFields(scope){
       if(v.startsWith('.')) v = '0'+v;
       if(inp.value !== v) inp.value = v;
     });
+  });
+}
+
+// Time fields (.timefield) take digits from a number pad, which has no ":",
+// and place the colons as they're typed: "4230" -> "42:30" (paces.js
+// formatTimeDigits). Typing ":" on a full keyboard works too: it's dropped
+// and put back in the same place.
+export function maskTimeInput(inp){
+  const v = formatTimeDigits(inp.value);
+  if(inp.value !== v){
+    inp.value = v;
+    try{ inp.setSelectionRange(v.length, v.length); }catch{}
+  }
+  return v;
+}
+export function wireTimeFields(scope){
+  (scope||document).querySelectorAll('.timefield').forEach(inp => {
+    inp.addEventListener('input', () => maskTimeInput(inp));
   });
 }
 

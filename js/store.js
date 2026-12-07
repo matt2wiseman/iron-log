@@ -472,7 +472,8 @@ function repairProgramStates(v, note){
   return n;
 }
 
-// Set ticks for one training week: { weekId, ticks: { cardKey: [bool] } }.
+// Set ticks for one training week: { weekId, ticks: { cardKey: [tick] } },
+// a tick being true, false or "logged" (a saved set; state.js setTicksFor).
 function repairSetTicks(v, note){
   if(!isObj(v)){ note(`setTicks: expected an object, got ${kind(v)} - reset`); return {}; }
   if(!Object.keys(v).length) return v;
@@ -480,7 +481,7 @@ function repairSetTicks(v, note){
   let ticks = v.ticks;
   Object.entries(v.ticks).forEach(([k, arr]) => {
     if(!Array.isArray(arr)){ if(ticks === v.ticks) ticks = { ...ticks }; delete ticks[k]; note(`setTicks.${k}: dropped`); }
-    else if(arr.some(b => typeof b !== "boolean")){ if(ticks === v.ticks) ticks = { ...ticks }; ticks[k] = arr.map(b => !!b); note(`setTicks.${k}: fixed`); }
+    else if(arr.some(b => typeof b !== "boolean" && b !== "logged")){ if(ticks === v.ticks) ticks = { ...ticks }; ticks[k] = arr.map(b => b === "logged" ? b : !!b); note(`setTicks.${k}: fixed`); }
   });
   return ticks === v.ticks ? v : { ...v, ticks };
 }

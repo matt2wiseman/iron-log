@@ -15,6 +15,7 @@ import * as LB from "../engine/logbook.js";
 import { parseTime } from "../engine/paces.js";
 import { parseDecimal } from "../engine/inputs.js";
 import { esc, fmtDate } from "./html.js";
+import { maskTimeInput } from "./components.js";
 import { ts, optsSetup } from "./strings-setup.js";
 import { GEAR_GROUPS, GYM_PRESET_ITEMS, GYM_PRESET_ORDER, checkedCount, toggleItem } from "./gear.js";
 import { expandEquipment, isFullGym, equipmentSwaps, gymSwapRecords } from "./onboarding-gym.js";
@@ -213,8 +214,9 @@ export function seg(field, value, options, label){
 }
 // `key` makes the error a live region: typing updates it without a redraw.
 const field = (label, input, help = "", err = "", key = "") => `<label class="onb-field"><span class="lbl">${esc(label)}</span>${input}${help ? `<span class="onb-help">${esc(help)}</span>` : ""}${key ? `<span class="onb-err" data-live="err-${esc(key)}" role="alert">${esc(err)}</span>` : err ? `<span class="onb-err" role="alert">${esc(err)}</span>` : ""}</label>`;
-export const input = (f, value, { mode = "decimal", placeholder = "", type = "text", min = "", id = "" } = {}) =>
-  `<input class="inp" ${type === "date" ? `type="date" ${min ? `min="${esc(min)}"` : ""}` : `type="text" inputmode="${mode}"`} data-field="${esc(f)}" id="${esc(id || `f-${f}`)}" value="${esc(value ?? "")}" placeholder="${esc(placeholder)}" autocomplete="off"/>`;
+// `time`: a mm:ss or h:mm:ss field typed on a number pad (components.js maskTimeInput).
+export const input = (f, value, { mode = "decimal", placeholder = "", type = "text", min = "", id = "", time = false } = {}) =>
+  `<input class="inp${time ? " timefield tab-num" : ""}" ${type === "date" ? `type="date" ${min ? `min="${esc(min)}"` : ""}` : `type="text" inputmode="${mode}"`} data-field="${esc(f)}" id="${esc(id || `f-${f}`)}" value="${esc(value ?? "")}" placeholder="${esc(placeholder)}" autocomplete="off"/>`;
 
 // ---------- Steps (fresh install) ----------
 
@@ -236,7 +238,7 @@ function programOptions(d){
     return `<div class="onb-opts">
       ${field(ts("onb.hyrox.division"), seg("division", d.division || "open", [["open", open], ["pro", pro], ["doubles", doubles], ["relay", relay]], ts("onb.hyrox.division")), ts("onb.hyrox.division.help"))}
       ${field(ts("onb.hyrox.race"), input("raceDate", d.raceDate || "", { type: "date", min: todayKey() }), ts("onb.hyrox.race.help"), d.raceDate && d.raceDate < todayKey() ? ts("onb.hyrox.race.past") : "", "raceDate")}
-      ${field(ts("onb.hyrox.goal"), input("goalTime", d.goalTime || "", { mode: "numeric", placeholder: "1:25:00" }), ts("onb.hyrox.goal.help"), Number.isNaN(goal) ? ts("onb.hyrox.goal.bad") : "", "goalTime")}
+      ${field(ts("onb.hyrox.goal"), input("goalTime", d.goalTime || "", { mode: "numeric", time: true, placeholder: "1:25:00" }), ts("onb.hyrox.goal.help"), Number.isNaN(goal) ? ts("onb.hyrox.goal.bad") : "", "goalTime")}
     </div>`;
   }
   if(d.program === "hybrid"){
@@ -244,7 +246,7 @@ function programOptions(d){
     const sec = timeSec(d.runGoalTime);
     return `<div class="onb-opts">
       ${field(ts("onb.hybrid.goal"), seg("runGoal", d.runGoal || 10000, RUN_GOALS.map((v, i) => [v, labels[i]]), ts("onb.hybrid.goal")), ts("onb.hybrid.goal.help"))}
-      ${field(ts("onb.hybrid.goalTime"), input("runGoalTime", d.runGoalTime || "", { mode: "numeric", placeholder: Number(d.runGoal) === 5000 ? "24:30" : Number(d.runGoal) === 21097.5 ? "1:45:00" : "50:00" }), ts("onb.hybrid.goalTime.help"), Number.isNaN(sec) ? ts("onb.time.bad") : "", "runGoalTime")}
+      ${field(ts("onb.hybrid.goalTime"), input("runGoalTime", d.runGoalTime || "", { mode: "numeric", time: true, placeholder: Number(d.runGoal) === 5000 ? "24:30" : Number(d.runGoal) === 21097.5 ? "1:45:00" : "50:00" }), ts("onb.hybrid.goalTime.help"), Number.isNaN(sec) ? ts("onb.time.bad") : "", "runGoalTime")}
     </div>`;
   }
   return "";
@@ -463,7 +465,7 @@ const STEPS = {
         const [k5, k10] = optsSetup("onb.max.run.dist");
         return `<div class="onb-max ${d.runUnknown ? "unknown" : ""}"><div class="onb-max-h"><span class="nm">${esc(ts("onb.max.run"))}</span>
             <button type="button" class="fchip ${d.runUnknown ? "on" : ""}" data-run-unknown aria-pressed="${!!d.runUnknown}">${esc(ts("onb.max.dontKnow"))}</button></div>
-          ${d.runUnknown ? `<p class="onb-help">${esc(ts("onb.max.run.dontKnow"))}</p>` : `<div class="onb-max-in">${input("runTime", d.runTime || "", { mode: "numeric", placeholder: "24:30" })}
+          ${d.runUnknown ? `<p class="onb-help">${esc(ts("onb.max.run.dontKnow"))}</p>` : `<div class="onb-max-in">${input("runTime", d.runTime || "", { mode: "numeric", time: true, placeholder: "24:30" })}
             ${seg("runDist", d.runDist || 5000, [[5000, k5], [10000, k10]], ts("onb.max.run"))}</div><span class="onb-err" data-live="err-runTime">${Number.isNaN(sec) ? esc(ts("onb.time.bad")) : ""}</span>`}</div>`;
       })() : "";
       const sug = levelSuggestion(d, maxesForLevel(typed));
@@ -704,7 +706,7 @@ function wire(root, S, partial = false){
       el.onkeydown = e => { if(e.key === "Enter" || e.key === " "){ e.preventDefault(); pick(); } };
     });
     root.querySelectorAll("input[data-field]").forEach(inp => {
-      inp.oninput = () => { d[inp.dataset.field] = inp.value; saveDraft(); refreshLight({ errors: false }); };
+      inp.oninput = () => { if(inp.classList.contains("timefield")) maskTimeInput(inp); d[inp.dataset.field] = inp.value; saveDraft(); refreshLight({ errors: false }); };
       // No redraw here: a tap on Next right after typing must still land.
       inp.onchange = () => { d[inp.dataset.field] = inp.value; saveDraft(); refreshLight(); };
     });

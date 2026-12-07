@@ -306,15 +306,37 @@ export function persistSetTicks(next){
   STATE.setTicks = next;
   store.set("setTicks", { weekId: thisWeekId(), ticks: next });
 }
-export function setTicksFor(cardKey, count){
-  const t = STATE.setTicks[cardKey] || [];
-  return Array.from({ length: count }, (_, i) => !!t[i]);
+// A tick is true (done), false, or "logged": a set saved in the card's log,
+// shown in the logged colour and locked until the set is edited or tapped.
+// `logged` is how many of the card's first rows are in its log (null when the
+// card isn't logged): it gives the ticks before the user changes any, and a
+// card that isn't logged never shows a "logged" tick (one left behind by a
+// log deleted elsewhere reads as unticked).
+export function setTicksFor(cardKey, count, logged = null){
+  const saved = STATE.setTicks[cardKey];
+  return Array.from({ length: count }, (_, i) => {
+    const v = saved ? saved[i] : logged != null && i < logged ? "logged" : false;
+    return v === "logged" ? (logged != null ? "logged" : false) : !!v;
+  });
 }
-export function toggleSetTick(cardKey, index, count){
-  const cur = setTicksFor(cardKey, count);
-  cur[index] = !cur[index];
+// Tapping a logged tick unlocks and clears it; any other tick toggles.
+export function toggleSetTick(cardKey, index, count, logged = null){
+  const cur = setTicksFor(cardKey, count, logged);
+  cur[index] = cur[index] === "logged" ? false : !cur[index];
   persistSetTicks({ ...STATE.setTicks, [cardKey]: cur });
   return cur[index];
+}
+// Editing a logged set unlocks its tick (still ticked, normal colour) so it
+// can be unticked. Returns true when it changed.
+export function unlockSetTick(cardKey, index, count, logged = null){
+  const cur = setTicksFor(cardKey, count, logged);
+  if(cur[index] !== "logged") return false;
+  cur[index] = true;
+  persistSetTicks({ ...STATE.setTicks, [cardKey]: cur });
+  return true;
+}
+export function setSetTicks(cardKey, ticks){
+  persistSetTicks({ ...STATE.setTicks, [cardKey]: ticks });
 }
 export function clearSetTicks(cardKey){
   const next = { ...STATE.setTicks };

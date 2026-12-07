@@ -40,30 +40,64 @@ export const loggedFor = card => logForCard(STATE.logs, card, { weekOf, plannedD
 export const isLoggable = part => part.kind !== "note";
 
 // Small progress line so a part-finished lift is obvious at a glance. Always
-// rendered (blank at zero) so the tick handler has an element to update.
-export function tickProgress(key, count){
-  const done = setTicksFor(key, count).filter(Boolean).length;
-  const all = done === count && count > 0;
-  return `<div class="xsmall tick-progress" style="margin-top:10px;color:${all?GOOD:'#8B8F96'}">${done?`${done}/${count} sets ticked${all?' - ready to log':''}`:''}</div>`;
+// rendered (blank when there's nothing to say) so the tick handler has an
+// element to update. `logged` is how many rows are in the card's log, null
+// when it isn't logged (state.js setTicksFor).
+export function tickStatus(ticks, logged = null){
+  const count = ticks.length, done = ticks.filter(Boolean).length;
+  if(logged == null){
+    const all = done === count && count > 0;
+    return { text: done ? `${done}/${count} sets ticked${all ? " - ready to log" : ""}` : "", color: all ? GOOD : "#8B8F96" };
+  }
+  // A logged card: ticks are what Update saves.
+  const changed = count < logged || ticks.some((v, i) => i < logged ? v !== "logged" : v === true);
+  if(changed) return { text: `${done} of ${count} sets ticked - tap Update to save`, color: "#F07A52" };
+  if(count > logged) return { text: `${logged} of ${count} sets logged. Tick a set and tap Update to add it.`, color: "#8B8F96" };
+  return { text: "", color: "#8B8F96" };
+}
+export function tickProgress(key, count, logged = null){
+  const s = tickStatus(setTicksFor(key, count, logged), logged);
+  return `<div class="xsmall tick-progress" role="status" style="margin-top:10px;color:${s.color}">${esc(s.text)}</div>`;
 }
 
-export function setRows(card, prefill, { weight = true, weightLabel = "Weight kg" } = {}){
+// One row per set. On a logged card the logged sets keep their tick in the
+// logged colour (locked until the set is edited or the tick tapped); sets
+// not in the log show unticked and dimmed, ready to be ticked and added.
+// "Add set" adds a row; "Remove set" shows once there are more rows than
+// planned (or logged).
+export function setRows(card, prefill, { weight = true, weightLabel = "Weight kg", logged = null, planned = prefill.length } = {}){
   const count = prefill.length;
-  const ticks = setTicksFor(card.key, count);
+  const ticks = setTicksFor(card.key, count, logged);
   const unitLbl = card.repUnit === "m" ? "Metres" : card.repUnit === "s" ? "Seconds" : "Reps";
   let rows = `<div class="setrow head"><div></div><div></div>
     <div class="lbl">${unitLbl}${card.perSide ? " /side" : ""}</div>${weight?`<div class="lbl">${esc(weightLabel)}</div>`:`<div class="lbl">&nbsp;</div>`}</div>`;
   for(let i=0;i<count;i++){
     const p = prefill[i] || {};
-    rows += `<div class="setrow ${ticks[i]?'ticked':''}" data-set="${i}">
-      <label class="tickhit"><input type="checkbox" class="settick" data-tickidx="${i}" ${ticks[i]?'checked':''} aria-label="Set ${i+1} done"/></label>
+    const lock = ticks[i] === "logged";
+    const cls = [ticks[i] ? "ticked" : "", lock ? "logged" : "", logged != null && !ticks[i] ? "unlogged" : ""].filter(Boolean).join(" ");
+    rows += `<div class="setrow ${cls}" data-set="${i}">
+      <label class="tickhit"><input type="checkbox" class="settick${lock ? " logged" : ""}" data-tickidx="${i}" ${ticks[i]?'checked':''} aria-label="Set ${i+1} ${lock ? "logged" : "done"}"/></label>
       <div class="setno">${i+1}</div>
       ${numInput('f-reps', p.reps ?? repsOf(card.reps) ?? '', '', `aria-label="Set ${i+1} ${esc(unitLbl.toLowerCase())}"`)}
       ${weight ? numInput('f-weight', p.weight || p.weight === 0 ? p.weight : '', '-', `aria-label="Set ${i+1} ${esc(weightLabel.toLowerCase())}"`) : `<div class="xsmall muted" style="text-align:center">bodyweight</div>`}
     </div>`;
   }
+  const canRemove = count > Math.max(1, planned, logged || 0);
+  rows += `<div class="set-tools">
+      <button type="button" class="linkbtn add-set-btn">+ Add set</button>
+      ${canRemove ? `<button type="button" class="linkbtn remove-set-btn">Remove set ${count}</button>` : ''}
+    </div>`;
   return rows;
 }
+
+// The rows of a logged card: its logged sets, then any planned sets it
+// doesn't hold (logging 3 of 4 leaves set 4 to tick and add with Update).
+function loggedRows(already, planned){
+  const sets = already.setDetails || [];
+  return [...sets, ...planned.slice(sets.length)];
+}
+// How many of a logged card's rows are in its log.
+const loggedCount = (already, rows) => !already ? null : (already.setDetails && already.setDetails.length) || rows.length;
 
 const rep = (n, row) => Array.from({ length: Math.max(1, n || 1) }, () => ({ ...row }));
 
@@ -193,8 +227,10 @@ export function liftCard(card){
   const already = loggedFor(card);
   const last = lastFor(card, already && already.id);
   const draft = draftFor(card.key);
-  const base = already && already.setDetails && already.setDetails.length ? already.setDetails : plannedLiftRows(rx);
+  const planned = plannedLiftRows(rx);
+  const base = already && already.setDetails && already.setDetails.length ? loggedRows(already, planned) : planned;
   const prefill = draft.rows || base;
+  const logged = loggedCount(already, base);
   const bodyweight = rx.loadMode === "bodyweight";
   const added = rx.loadMode === "addedLoad";
   let cue = null;
@@ -211,11 +247,11 @@ export function liftCard(card){
         ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}
         ${rirLine(rx)}${estimateLines(rx, card)}${cueLine(cue)}${needsBodyweight(rx)}${liftWeekBadge(card)}${postponedLine(card)}`;
   return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="sets"
-      ${already?`data-logid="${esc(already.id)}"`:''}>
+      ${already?`data-logid="${esc(already.id)}" data-logged="${logged}"`:''}>
     ${header(card, extra)}
     ${already ? '' : lastTimeBox(card, last)}
-    ${already ? loggedLine(already) : tickProgress(card.key, prefill.length)}
-    <div style="margin-top:12px">${setRows(card, prefill, { weight: !bodyweight, weightLabel: added ? "Added kg" : "Weight kg" })}</div>
+    ${already ? loggedLine(already) : ''}${tickProgress(card.key, prefill.length, logged)}
+    <div style="margin-top:12px">${setRows(card, prefill, { weight: !bodyweight, weightLabel: added ? "Added kg" : "Weight kg", logged, planned: planned.length })}</div>
     <div class="xsmall accent form-error" role="alert"></div>
     ${actions(already, "log-sets-btn", card.isTest ? testWord(card, "Log Check-in", "Log Test") : "Log Sets", "update-sets-btn")}
   </div>`;
@@ -230,21 +266,21 @@ export function accessoryCard(card){
   const lastSets = last && last.setDetails ? last.setDetails : [];
   const draft = draftFor(card.key);
   const showWeight = rx.loadMode !== "bodyweight";
-  const base = already && already.setDetails && already.setDetails.length
-    ? already.setDetails
-    : rep(rx.sets, {}).map((_, i) => ({
-        reps: lastSets[i]?.reps ?? repsOf(rx.reps),
-        weight: rx.kg ?? lastSets[i]?.weight ?? lastSets[0]?.weight ?? '',
-      }));
+  const planned = rep(rx.sets, {}).map((_, i) => ({
+    reps: lastSets[i]?.reps ?? repsOf(rx.reps),
+    weight: rx.kg ?? lastSets[i]?.weight ?? lastSets[0]?.weight ?? '',
+  }));
+  const base = already && already.setDetails && already.setDetails.length ? loggedRows(already, planned) : planned;
   const prefill = draft.rows || base;
+  const logged = loggedCount(already, base);
   const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
         ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}${estimateLines(rx, card)}`;
   return `<div class="card" data-card="${esc(card.key)}" data-extype="sets"
-      ${already?`data-logid="${esc(already.id)}"`:''}>
+      ${already?`data-logid="${esc(already.id)}" data-logged="${logged}"`:''}>
     ${header(card, extra)}
     ${already ? '' : lastTimeBox(card, last)}
-    ${already ? loggedLine(already) : tickProgress(card.key, prefill.length)}
-    <div style="margin-top:12px">${setRows(card, prefill, { weight: showWeight })}</div>
+    ${already ? loggedLine(already) : ''}${tickProgress(card.key, prefill.length, logged)}
+    <div style="margin-top:12px">${setRows(card, prefill, { weight: showWeight, logged, planned: planned.length })}</div>
     <div class="xsmall accent form-error" role="alert"></div>
     ${actions(already, "log-sets-btn", "Log Sets", "update-sets-btn")}
   </div>`;
@@ -286,7 +322,8 @@ export function runCard(card, goal){
     ${already ? loggedLine(already) : ''}
     <div class="grid2" style="margin-top:12px;gap:8px">
       <div><div class="lbl">Distance km</div>${numInput('f-km', kmVal, 'e.g. 8.2', 'aria-label="Distance km"')}</div>
-      <div><div class="lbl">Time (mm:ss)</div><input type="text" inputmode="numeric" class="f-time tab-num" value="${esc(timeVal)}" placeholder="e.g. 42:30" aria-label="Time (mm:ss)"/></div>
+      <div><div class="lbl">Time (mm:ss)</div><input type="text" inputmode="numeric" autocomplete="off" class="f-time timefield tab-num" value="${esc(timeVal)}" placeholder="e.g. 42:30" aria-label="Time (mm:ss)"/>
+        <div class="xsmall muted time-hint">${esc(t("card.time.hint"))}</div></div>
     </div>
     <input type="text" class="f-notes" style="margin-top:8px" placeholder="Notes (optional) - splits, how it felt" aria-label="Run notes" value="${esc(notesVal)}"/>
     <div class="xsmall accent run-error" role="alert" style="margin-top:6px"></div>

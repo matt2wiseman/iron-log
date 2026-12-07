@@ -17,6 +17,15 @@ export function parseTime(str){
   if(parts.length === 2) return parts[0]*60 + parts[1];
   return parts[0]*3600 + parts[1]*60 + parts[2];
 }
+// Typing a time on a number pad (it has no ":"): digits only, with ":" placed
+// from the right as they're typed: "4230" -> "42:30", "14500" -> "1:45:00".
+// One or two digits stay as typed (parseTime reads "42" as 42 minutes).
+export function formatTimeDigits(raw){
+  const d = String(raw ?? "").replace(/\D/g, "").replace(/^0+(?=\d{3})/, "").slice(0, 6);
+  if(d.length <= 2) return d;
+  if(d.length <= 4) return `${d.slice(0, -2)}:${d.slice(-2)}`;
+  return `${d.slice(0, -4)}:${d.slice(-4, -2)}:${d.slice(-2)}`;
+}
 // A time trial over a distance other than 10km converts with Riegel's formula.
 export function tenKEquivalent(km, sec){ return km === 10 ? sec : sec * Math.pow(10/km, 1.06); }
 

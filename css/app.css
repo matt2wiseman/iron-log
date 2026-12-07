@@ -103,6 +103,16 @@ input[type=number] { -moz-appearance: textfield; }
 .settick:checked { background: #7FB069; border-color: #7FB069; }
 .settick:checked::before { transform: scale(1); }
 .settick:focus { box-shadow: none; }
+/* A set saved in the card's log: a deeper green, locked until edited or tapped. */
+.settick.logged:checked { background: #3A5E3C; border-color: #5C8C55; }
+.settick.logged::before { background: #D3E8C8; }
+.setrow.logged .setno { color: #6E9A62; }
+/* A planned set a logged card doesn't hold yet: dimmed until ticked. */
+.setrow.unlogged .numfield { color: var(--muted); }
+.set-tools { display: flex; justify-content: space-between; gap: 12px; margin: -2px 0 0 50px; }
+.set-tools .linkbtn { min-height: 36px; padding: 0; font-size: 12px; color: var(--muted2); }
+.set-tools .remove-set-btn { margin-left: auto; }
+.time-hint { margin-top: 4px; }
 
 .btn { width: 100%; border: none; border-radius: 12px; padding: 10px;
   font-family: 'Oswald', sans-serif; text-transform: uppercase; font-weight: 600;
@@ -277,3 +287,15 @@ body.sheet-open { overflow: hidden; }
 .fchip { min-height: 44px; min-width: 56px; padding: 0 14px; border-radius: 999px; border: 1px solid #3A3E45; background: transparent; color: var(--text2);
   font: 600 13px 'Inter', sans-serif; text-transform: uppercase; cursor: pointer; }
 .fchip.on { background: var(--text); color: #121316; border-color: var(--text); }
+
+/* ---------- Lifts tab groups: main lifts, accessories, skills, cardio ---------- */
+.section-body .max-card, .section-body .running-card { background: #23262B; }
+.section-body .max-card { margin-bottom: 0; }
+.max-group + .max-group, .max-group + .ex-sub { margin-top: 14px; }
+.ex-sub { text-transform: uppercase; letter-spacing: 0.03em; margin: 14px 0 8px; }
+.section-body > .ex-sub:first-child { margin-top: 0; }
+.ex-row { padding: 12px; }
+.ex-row .ex-name { font-weight: 500; }
+.ex-row .ex-plan { margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.ex-row .ex-last { margin-top: 6px; color: var(--text2); overflow-wrap: anywhere; }
+.ex-row .ex-best { margin-top: 2px; }

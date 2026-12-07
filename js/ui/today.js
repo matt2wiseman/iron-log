@@ -4,15 +4,15 @@
 
 import * as G from "../gen/index.js";
 import { STATE, now, render, renderMain, activeState, activeProgram, engineProfile, dayPlan, weekPlan, position,
-         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, clearSetTicks, persistMeta, settingsFor, maxes, skipTest, changePlan } from "../state.js";
+         dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, unlockSetTick, setSetTicks, clearSetTicks, persistMeta, settingsFor, maxes, skipTest, changePlan } from "../state.js";
 import { DAY_ORDER } from "../engine/dates.js";
 import { parseTime, fmtPace } from "../engine/paces.js";
 import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
 import * as LB from "../engine/logbook.js";
 import { ACCENT, GOOD, ICONS, esc, fmtDate, iconSpan, section } from "./html.js";
-import { CARDS, cardFor, partCard, loggedFor, isLoggable } from "./cards.js";
+import { CARDS, cardFor, partCard, loggedFor, isLoggable, tickStatus } from "./cards.js";
 import { wodUi, wodEditor, savedWodCard, attachWodHandlers } from "./wod.js";
-import { wireNumFields, rawSetRows, showFormErrors, copyToClipboard } from "./components.js";
+import { wireNumFields, wireTimeFields, rawSetRows, showFormErrors, copyToClipboard } from "./components.js";
 import { readSets, parseDecimal } from "../engine/inputs.js";
 import { renderDayNotes, attachDayNotes } from "./day-notes.js";
 import { t } from "./strings.js";
@@ -224,27 +224,44 @@ function nextSession(day){
   return null;
 }
 
+// How many of a set card's rows are in its log (null when it isn't logged).
+const loggedOf = card => card.dataset.logged != null ? parseInt(card.dataset.logged, 10) : null;
+const rowCountOf = card => card.querySelectorAll('.setrow[data-set]').length;
+
+// Show one row's tick as the state has it, and the card's progress line.
+function paintTick(card, idx){
+  const key = card.dataset.card, n = rowCountOf(card), logged = loggedOf(card);
+  const ticks = setTicksFor(key, n, logged);
+  const row = card.querySelector('.setrow[data-set="'+idx+'"]');
+  const box = row && row.querySelector('.settick');
+  if(row){
+    const v = ticks[idx];
+    row.classList.toggle('ticked', !!v);
+    row.classList.toggle('logged', v === "logged");
+    row.classList.toggle('unlogged', logged != null && !v);
+    box.checked = !!v;
+    box.classList.toggle('logged', v === "logged");
+    box.setAttribute('aria-label', `Set ${idx + 1} ${v === "logged" ? "logged" : "done"}`);
+  }
+  const prog = card.querySelector('.tick-progress');
+  if(prog){
+    const st = tickStatus(ticks, logged);
+    prog.textContent = st.text;
+    prog.style.color = st.color;
+  }
+}
+
 // Ticks update the row in place rather than re-rendering the whole tab, so a
-// weight being typed in another row isn't wiped out mid-session.
+// weight being typed in another row isn't wiped out mid-session. On a logged
+// card, tapping a logged (locked) tick unlocks and clears it.
 function wireSetTicks(){
   document.querySelectorAll('[data-card] .settick').forEach(box=>{
     box.onchange = () => {
       const card = box.closest('[data-card]');
       if(!card) return;
-      const key = card.dataset.card;
-      const rowCount = card.querySelectorAll('.setrow[data-set]').length;
       const idx = parseInt(box.dataset.tickidx,10);
-      const on = toggleSetTick(key, idx, rowCount);
-      box.checked = on;
-      const row = card.querySelector('.setrow[data-set="'+idx+'"]');
-      if(row) row.classList.toggle('ticked', on);
-      const prog = card.querySelector('.tick-progress');
-      if(prog){
-        const done = setTicksFor(key, rowCount).filter(Boolean).length;
-        const all = done === rowCount;
-        prog.textContent = done ? done+'/'+rowCount+' sets ticked'+(all?' - ready to log':'') : '';
-        prog.style.color = all ? GOOD : '#8B8F96';
-      }
+      toggleSetTick(card.dataset.card, idx, rowCountOf(card), loggedOf(card));
+      paintTick(card, idx);
     };
   });
 }
@@ -263,11 +280,20 @@ const cardCtx = c => ({ ...ctx(), day: c.day, date: c.planDate });
 
 export function attachTodayHandlers(){
   wireNumFields();
+  wireTimeFields();
   wireSetTicks();
   document.querySelectorAll('[data-card]').forEach(card => {
     card.addEventListener('input', e => {
       if(e.target.classList) e.target.classList.remove('invalid');
-      if(e.target.matches && e.target.matches('input:not(.settick)')) saveDraft(card);
+      if(!(e.target.matches && e.target.matches('input:not(.settick)'))) return;
+      saveDraft(card);
+      // Changing a logged set's reps or weight unlocks its tick (ux: back to
+      // the normal colour, so it can be ticked or unticked before Update).
+      const row = e.target.closest('.setrow[data-set]');
+      if(row && loggedOf(card) != null){
+        const idx = parseInt(row.dataset.set, 10);
+        if(unlockSetTick(card.dataset.card, idx, rowCountOf(card), loggedOf(card))) paintTick(card, idx);
+      }
     });
   });
   const cw = document.getElementById('change-week-link');
@@ -322,6 +348,29 @@ export function attachTodayHandlers(){
     const repUnit = c.repUnit === "m" || c.repUnit === "s" ? c.repUnit : undefined;
     // Added-load lifts (weighted pull-up) treat a blank as bodyweight only.
     const weightRequired = !(c.rx && c.rx.loadMode === "addedLoad");
+    const logged = loggedOf(el);
+    // Add a set (a copy of the last row) or remove the last one. Kept in the
+    // card's draft and ticks until Log or Update; an added set comes ticked
+    // on a logged card, or when other sets are ticked, so it's saved.
+    const addBtn = el.querySelector('.add-set-btn');
+    if(addBtn) addBtn.onclick = () => {
+      const rows = rawSetRows(el);
+      const ticks = setTicksFor(c.key, rows.length, logged);
+      const last = rows[rows.length - 1] || {};
+      STATE.drafts[c.key] = { rows: [...rows, { reps: last.reps, weight: last.weight }] };
+      setSetTicks(c.key, [...ticks, logged != null || ticks.some(Boolean)]);
+      renderMain();
+      const card = document.querySelector(`[data-card="${CSS.escape(c.key)}"]`);
+      card?.querySelector('.add-set-btn')?.focus({ preventScroll: true });
+    };
+    const removeBtn = el.querySelector('.remove-set-btn');
+    if(removeBtn) removeBtn.onclick = () => {
+      const rows = rawSetRows(el);
+      STATE.drafts[c.key] = { rows: rows.slice(0, -1) };
+      setSetTicks(c.key, setTicksFor(c.key, rows.length, logged).slice(0, -1));
+      renderMain();
+      refocus(c.key);
+    };
     // Log records only the ticked rows when some (not all) are ticked.
     const logBtn = el.querySelector('.log-sets-btn');
     if(logBtn) logBtn.onclick = () => {
@@ -331,15 +380,18 @@ export function attachTodayHandlers(){
       const patch = LB.logSets(book(), c, r.sets, cardCtx(c));
       if(apply(patch)){ clearDraft(c.key); clearSetTicks(c.key); renderMain(); refocus(c.key); checkTestMax(c, patch.logs[0].id); }
     };
+    // Update saves the ticked rows: the logged ones, any set ticked to add
+    // it, minus any logged set unticked.
     const updBtn = el.querySelector('.update-sets-btn');
     if(updBtn && logId) updBtn.onclick = () => {
-      const r = readSets(rawSetRows(el), { repUnit, weightRequired });
+      const rows = rawSetRows(el);
+      const r = readSets(rows, { repUnit, weightRequired, ticks: setTicksFor(c.key, rows.length, logged), onlyTicked: true });
       if(r.errors.length) return showFormErrors(el, r.errors);
-      if(apply(LB.updateSetLog(book(), logId, c, r.sets, cardCtx(c)))){ clearDraft(c.key); renderMain(); refocus(c.key); checkTestMax(c, logId); }
+      if(apply(LB.updateSetLog(book(), logId, c, r.sets, cardCtx(c)))){ clearDraft(c.key); clearSetTicks(c.key); renderMain(); refocus(c.key); checkTestMax(c, logId); }
     };
     const delBtn = el.querySelector('.delete-log-btn');
     if(delBtn && logId) delBtn.onclick = () => {
-      if(confirmDelete(c)){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); renderMain(); refocus(c.key); }
+      if(confirmDelete(c)){ apply(LB.deleteLog(book(), logId)); clearDraft(c.key); clearSetTicks(c.key); renderMain(); refocus(c.key); }
     };
   });
 

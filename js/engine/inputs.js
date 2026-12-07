@@ -49,23 +49,26 @@ export function checkOneRM(raw){
 }
 
 // Which rows a Log press records: only the ticked ones when some (but not
-// all) are ticked, otherwise every row.
-export function rowsToLog(rowCount, ticks){
+// all) are ticked, otherwise every row. With onlyTicked (Update on a logged
+// card, where a tick means "this set is in the log") only the ticked rows,
+// none when none are. A tick may be true or "logged".
+export function rowsToLog(rowCount, ticks, onlyTicked = false){
   const all = Array.from({ length: rowCount }, (_, i) => i);
   const ticked = all.filter(i => ticks && ticks[i]);
+  if(onlyTicked) return ticked;
   return ticked.length && ticked.length < rowCount ? ticked : all;
 }
 
 // Turn the raw rows of a set card into set details.
 //   rows:  [{ reps: "5", weight: "100" }]  (weight undefined for bodyweight)
-//   opts:  { repUnit, ticks, weightRequired }  ticks only when logging (not
-//          when updating); weightRequired: a set with reps but a blank weight
+//   opts:  { repUnit, ticks, onlyTicked, weightRequired }  ticks when logging,
+//          and with onlyTicked when updating (rowsToLog); weightRequired: a set with reps but a blank weight
 //          is an error, not 0 kg (REVIEW "a blank weight is saved as 0"); an
 //          explicit 0 is still accepted
 // Returns { sets, errors, used } where errors are { row, field, message } and
 // row is the 0-based index; an empty result carries one { row: null } error.
 export function readSets(rows, opts = {}){
-  const used = opts.ticks ? rowsToLog(rows.length, opts.ticks) : rows.map((_, i) => i);
+  const used = opts.ticks ? rowsToLog(rows.length, opts.ticks, !!opts.onlyTicked) : rows.map((_, i) => i);
   const sets = [], errors = [];
   used.forEach(i => {
     const r = rows[i] || {};
@@ -77,7 +80,8 @@ export function readSets(rows, opts = {}){
     if(!reps.error && !weight.error && reps.value != null) sets.push({ reps: reps.value, weight: weight.value });
   });
   if(!errors.length && !sets.length){
-    errors.push({ row: null, field: "reps", message: used.length < rows.length ? "The ticked sets have no reps entered." : "Enter reps for at least one set." });
+    errors.push({ row: null, field: "reps", message: opts.onlyTicked && !used.length ? "Tick the sets you did, or use the bin to delete this entry."
+      : used.length < rows.length ? "The ticked sets have no reps entered." : "Enter reps for at least one set." });
   }
   return { sets, errors, used };
 }
