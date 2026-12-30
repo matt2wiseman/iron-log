@@ -10,7 +10,9 @@
 import { store } from "./store.js";
 import * as G from "./gen/index.js";
 import { DAY_ORDER } from "./engine/dates.js";
+import { assumedRunGoal } from "./engine/paces.js";
 import { programDef, ensureProgram, addEventToAll } from "./programs.js";
+import { syncGymSwaps } from "./gym.js";
 
 export const STATE = {
   tab: "today",
@@ -65,15 +67,22 @@ export const activeState = () => STATE.programStates[activeKey()];
 export const settingsFor = (key = activeKey()) => (STATE.profile.programs || {})[key] || {};
 export const activeProgram = () => programDef(activeKey());
 
-// Run goal: the profile's goal, else a 45:00 10k (paces need something).
-export const DEFAULT_RUN_GOAL = Object.freeze({ distanceM: 10000, timeSec: 45 * 60 });
+// Run goal: the profile's goal, else an assumed one for the level being
+// trained at (paces need something). isDefault: nobody gave this time, so
+// the app says so wherever it shows it.
 export function runGoal(){
   const g = STATE.profile && STATE.profile.runGoal;
-  return g ? { distanceM: g.distanceM, timeSec: g.timeSec, isDefault: false } : { ...DEFAULT_RUN_GOAL, isDefault: true };
+  if(g && !g.assumed) return { distanceM: g.distanceM, timeSec: g.timeSec, isDefault: false };
+  const s = settingsFor();
+  const d = assumedRunGoal(g ? g.distanceM : 10000, s.runTier || s.tier);
+  return { distanceM: d.distanceM, timeSec: d.timeSec, isDefault: true };
 }
-// The profile as the engine sees it: with the default goal filled in.
+// The profile as the engine sees it: with the assumed goal filled in.
 export function engineProfile(){
-  return STATE.profile.runGoal ? STATE.profile : { ...STATE.profile, runGoal: { ...DEFAULT_RUN_GOAL } };
+  const g = STATE.profile.runGoal;
+  if(g && !g.assumed) return STATE.profile;
+  const { distanceM, timeSec } = runGoal();
+  return { ...STATE.profile, runGoal: { distanceM, timeSec } };
 }
 
 // sessionsForDate for a weekday of this week (or a date key).
@@ -112,7 +121,7 @@ export function planPositionOf(data, at = now()){
     const p = data.profile, key = p.activeProgram, def = programDef(key);
     if(!def) return "-";
     const pos = G.positionAt(data.programStates[key], data.logs || [], G.planDateKey(at), { settings: p.programs[key] });
-    if(!pos || pos.staggered || pos.weekIndex == null || !pos.blockWeeks) return def.name;
+    if(!pos || pos.staggered || pos.weekIndex == null || !pos.blockWeeks || G.isLinear(p.programs[key])) return def.name;
     return `${def.name} · Week ${pos.weekIndex + 1} of ${pos.blockWeeks}`;
   }catch{ return "-"; }
 }
@@ -241,6 +250,8 @@ function commitPlan(st, profile, { effWeek, resetLayout = false } = {}){
     const s = G.settingsAt(profile.programs[key], st.events || [], week);
     if(!sameLayout(before, G.dayLayoutFor(st, s, { weekId: week }))) st = G.saveLayout(st, profile, before, { settings: s, weekId: week }).state;
   }
+  // Another level or day count can bring in exercises the gym rules out.
+  st = syncGymSwaps(st, profile, { at: now().toISOString() }).state;
   persistProgramStates({ ...STATE.programStates, [key]: st });
   persistProfile(profile);
 }
@@ -261,7 +272,8 @@ export function changePlan(change, { start = null, resetLayout = false } = {}){
 // Follow another program. The one followed now pauses where it is; the other
 // picks up where it paused (within a few weeks, else a new block, maxes kept)
 // or is set up the first time (first block this week, every max carried
-// over). dry: work it out without saving.
+// over, on the same training days). Either way its swaps fit the person's gym
+// as it is now. dry: work it out without saving.
 export function changeProgram(key, { dry = false } = {}){
   const from = activeKey();
   if(key === from) return null;
@@ -273,7 +285,7 @@ export function changeProgram(key, { dry = false } = {}){
   let res = { kind: null, paused: null, weeksAway: 0 };
   if(!r.created){
     res = G.resumeProgram(programStates[key], { now: o.now, settings: r.profile.programs[key] });
-    programStates = { ...programStates, [key]: res.state };
+    programStates = { ...programStates, [key]: syncGymSwaps(res.state, r.profile, { at: o.now.toISOString() }).state };
   }
   const profile = { ...r.profile, activeProgram: key };
   const out = { created: r.created, kind: res.kind, paused: res.paused, weeksAway: res.weeksAway, profile, programStates };

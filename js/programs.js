@@ -3,10 +3,11 @@
 // function takes `now` and returns new objects. Used by the upgrade, the
 // store's repair and the screens.
 
-import { defaultData, defaultProgramSettings, newProgramState, templateForProgram } from "./gen/index.js";
+import { defaultData, defaultProgramSettings, newProgramState, templateForProgram, validDayCounts, defaultLayout, suggestWeekdays } from "./gen/index.js";
+import { PROGRAM_KEYS, TIERS } from "./gen/util.js";
+import { syncGymSwaps } from "./gym.js";
 
-export const PROGRAM_KEYS = ["crossfit", "crossfitClass", "hyrox", "powerlifting", "strength", "hybrid"];
-export const TIERS = ["beginner", "intermediate", "advanced", "elite"];
+export { PROGRAM_KEYS, TIERS };
 export const DEFAULT_PROGRAM = "crossfit";
 
 export function programDef(key){
@@ -45,9 +46,27 @@ export function addEventToAll(programStates, ev){
   return out;
 }
 
+// The training days a person already keeps, on a program they're new to: the
+// same weekdays when the program can use them, else the nearest set it can,
+// at the nearest day count it offers. `from` is the settings they follow now.
+export function carryDays(key, settings, from){
+  const own = [...new Set((from && from.preferredWeekdays) || [])].filter(d => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => a - b);
+  if(own.length < 2) return settings;
+  const counts = validDayCounts(key, settings.tier).options.map(o => o.n);
+  if(!counts.length) return settings;
+  const n = counts.reduce((best, c) => Math.abs(c - own.length) < Math.abs(best - own.length) ? c : best, counts[0]);
+  let days = null;
+  try{
+    if(n === own.length && !defaultLayout(key, settings.tier, n, own).blocked.length) days = own;
+    else days = suggestWeekdays(key, settings.tier, n, own, { limit: 1 })[0] || null;
+  }catch{ days = null; }
+  return days ? { ...settings, daysPerWeek: n, preferredWeekdays: days } : settings;
+}
+
 // Make sure `key` has settings and a state. A new program starts its first
 // block in the training week of `now`, at `tier` (default: the active
-// program's tier, else beginner), with every max already known.
+// program's tier, else beginner), with every max already known, on the
+// training days the person keeps now and with swaps for gear they don't have.
 export function ensureProgram({ profile, programStates }, key, { now, tier } = {}){
   const p = programDef(key);
   if(!p) throw new Error(`unknown program ${key}`);
@@ -58,14 +77,13 @@ export function ensureProgram({ profile, programStates }, key, { now, tier } = {
   const t = TIERS.includes(tier) ? tier : (cur && TIERS.includes(cur.tier) ? cur.tier : "beginner");
   if(!settings || !templateFor(key, settings)){
     settings = { ...defaultProgramSettings(key, p.tiers[t] ? t : "beginner", { sex: profile.sex || null }), ...(settings && settings.hyrox ? { hyrox: settings.hyrox } : {}) };
+    if(cur && profile.activeProgram !== key) settings = carryDays(key, settings, cur);
   }
   if(!state){
     state = newProgramState(key, { now });
     state.events.push(...tmSeeds(programStates).map(e => ({ ...e })));
   }
-  return {
-    profile: { ...profile, programs: { ...(profile.programs || {}), [key]: settings } },
-    programStates: { ...(programStates || {}), [key]: state },
-    created: true,
-  };
+  const nextProfile = { ...profile, programs: { ...(profile.programs || {}), [key]: settings } };
+  state = syncGymSwaps(state, nextProfile, { at: new Date(now).toISOString() }).state;
+  return { profile: nextProfile, programStates: { ...(programStates || {}), [key]: state }, created: true };
 }

@@ -89,7 +89,7 @@ export function prescribeLift(part, ctx) {
     const n = proto === "repMax" ? reps : proto === "topTriple" ? 3 : 1;
     // Rounded to the nearest step, not down (audit P1): tm.js reads this
     // exact weight back as the same max.
-    let target = !tm ? null : lm === "addedLoad" ? kgFor(loadPct(n, 1)) : Math.max((ex?.equipment || []).includes("barbell") ? EMPTY_BAR_KG : 0, testTargetKg(tm, n, incrementFor(ex)));
+    let target = !tm ? null : lm === "addedLoad" ? kgFor(loadPct(n, 1)) : Math.max(barFloor(ex, ctx.logs, ctx.exerciseId), testTargetKg(tm, n, incrementFor(ex)));
     // Beginner AMRAP (§d.10, audit S5): one set at the current LP weight plus
     // one increment, not a near-max single.
     if (proto === "amrap") {
@@ -276,6 +276,20 @@ function lpSeedFromHeavy(part, stage0, startRir, ctx) {
 // Fly: in the first 3 weeks, last-set AMRAP reps >= target + 5 (or a set
 // logged at RIR >= 4) adds two increments.
 const FLY_DAYS = 21;
+
+const LIGHTEST_BAR_KG = 5;   // technique bars; anything lighter is a typo
+// The lightest a barbell load can go: an empty 20 kg bar, or the lighter bar
+// (15 kg, 10 kg) the person has already logged this lift with.
+function barFloor(ex, logs, exerciseId) {
+  if (!(ex?.equipment || []).includes("barbell")) return 0;
+  const id = exerciseId ?? ex.id;
+  let floor = EMPTY_BAR_KG;
+  for (const l of logs || []) {
+    if (!l || l.exercise !== id || !Array.isArray(l.setDetails)) continue;
+    for (const s of l.setDetails) if (s.weight >= LIGHTEST_BAR_KG && s.weight < floor) floor = s.weight;
+  }
+  return floor;
+}
 export function linearProgression(part, block, ctx) {
   const { tm, ex } = ctx;
   const lp = block.lp || {};
@@ -284,7 +298,8 @@ export function linearProgression(part, block, ctx) {
   const resetFactor = lp.resetFactor ?? block.progression?.resetFactor ?? 0.9;
   const inc = lp.increment?.[part.lift] || [block.progression?.stepKg ?? incrementFor(ex), block.progression?.smallStepKg ?? incrementFor(ex)];
   const step = Math.min(incrementFor(ex), ...inc.filter((x) => x > 0));
-  const lpKg = (kg) => Math.max((ex?.equipment || []).includes("barbell") ? EMPTY_BAR_KG : 0, roundDown(kg, step));
+  const floor = barFloor(ex, ctx.logs, ctx.exerciseId);
+  const lpKg = (kg) => Math.max(floor, roundDown(kg, step));
   const role = lpRole(part.role);
   let stage = 0, weight = tm ? prescribeKg(tm * loadPct(stages[0].reps, startRir), ex) : null, misses = 0, missedEver = false, outcome = "start", retest = false;
   // Deload, taper, test and race-week sessions are light by design (audit
@@ -295,10 +310,21 @@ export function linearProgression(part, block, ctx) {
   if (weight == null && !logs.length && role !== "heavy" && !ctx.noSeed) weight = lpSeedFromHeavy(part, stages[0], startRir, ctx);
   // Logs carry a full timestamp (logbook.js); the fly rule counts calendar days.
   const dayOf = (l) => dateKeyOf(l.planDate || l.date);
-  const first = logs[0] && dayOf(logs[0]);
+  // A log from another program was done to that program's rep target, so this
+  // program's stages can't score it (3 x 5 would read as a miss of 3 x 6).
+  // It sets the starting weight instead: the same effort at this stage's reps.
+  const programKey = ctx.programKey ?? ctx.program?.key ?? null;
+  const foreign = (l) => !!programKey && !!l.programKey && l.programKey !== programKey;
+  const firstOwn = logs.find((l) => !foreign(l));
+  const first = firstOwn && dayOf(firstOwn);
   for (const l of logs) {
     const st = stages[stage];
     const w = Math.max(...l.setDetails.map((s) => s.weight || 0));
+    if (foreign(l)) {
+      const done = l.reps > 0 ? l.reps : Math.min(...l.setDetails.map((s) => s.reps || 0));
+      if (w > 0 && done > 0) { weight = lpKg(w * loadPct(st.reps, startRir) / loadPct(done, startRir)); misses = 0; retest = false; outcome = "start"; }
+      continue;
+    }
     if (weight == null) weight = w;
     if (retest) {
       const reps = Math.max(0, ...l.setDetails.filter((s) => (s.weight || 0) >= w).map((s) => s.reps || 0));
@@ -348,12 +374,14 @@ function lpWeek(rx, ctx, block, stageSets = 3) {
 }
 
 // nextLoad(exercise, lastLogs) (UX, §d.2). `role` picks the LP track (S1).
-export function nextLoad(exerciseId, lastLogs, { block, lift = null, role = null, tm = null, data } = {}) {
+export function nextLoad(exerciseId, lastLogs, { block, lift = null, role = null, tm = null, programKey = null, data } = {}) {
   const D = dataOf(data);
   const ex = D.library.byId[exerciseId];
   const b = block || { lp: { stages: [{ sets: 3, reps: 5 }], startRir: 3 } };
-  const r = linearProgression({ lift, role }, b, { tm, ex, logs: lastLogs, exerciseId });
-  const lastW = [...(lastLogs || [])].filter((l) => l.exercise === exerciseId && lpRole(l.role) === lpRole(role)).map((l) => Math.max(...(l.setDetails || [{ weight: 0 }]).map((s) => s.weight || 0))).pop() ?? null;
+  const r = linearProgression({ lift, role }, b, { tm, ex, logs: lastLogs, exerciseId, programKey });
+  // Measured from the last working session (r.lastKg), not from a test or a
+  // light week's sets: "+20kg" after a test week's easy sets was wrong.
+  const lastW = r.lastKg ?? null;
   return { weight: r.kg, delta: lastW != null && r.kg != null ? Math.round((r.kg - lastW) * 10) / 10 : null, outcome: r.outcome === "start" ? "same" : r.outcome, ...(r.retest ? { retest: true } : {}) };
 }
 
@@ -367,7 +395,11 @@ export function doubleProgression(part, ex, logs = [], { tm = null, weekType = "
   if (ex?.bodyweight && !ex?.addedLoad) kg = null;
   else if (last) {
     const w = Math.max(...last.setDetails.map((s) => s.weight || 0));
-    const allTop = last.setDetails.every((s) => (s.reps || 0) >= hi);
+    // Every planned set, not just the ones logged: 1 of 3 sets at the top of
+    // the range used to raise the weight. hitTarget is the log's own check
+    // against that day's plan (which halves the sets in light weeks); logs
+    // without one (the old app's) count as complete.
+    const allTop = last.hitTarget !== false && last.setDetails.every((s) => (s.reps || 0) >= hi);
     const prev = mine[mine.length - 2];
     const below = (l) => l && l.setDetails.some((s) => (s.reps || 0) < lo);
     if (allTop) { kg = w + (stepKg ?? incrementFor(ex)); outcome = "up"; }

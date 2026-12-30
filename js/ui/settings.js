@@ -10,12 +10,13 @@ import { STATE, now, render, renderMain, activeProgram, activeKey, activeState, 
          runGoal, changePlan, todayKey } from "../state.js";
 import { BODYWEIGHT_MIN, BODYWEIGHT_MAX } from "../store.js";
 import { parseDecimal } from "../engine/inputs.js";
-import { fmtTime, parseTime, formatTimeDigits } from "../engine/paces.js";
+import { fmtTime, parseTime, formatTimeDigits, assumedRunGoal, RUN_PACE_LIMITS } from "../engine/paces.js";
 import { ICONS, esc, relTime, fmtDate } from "./html.js";
 import { t, opts } from "./strings.js";
 import { snackbar, openSheet } from "./sheet.js";
 import { ts, optsSetup } from "./strings-setup.js";
-import { equipmentSwaps, gymSwapRecords, expandEquipment, isFullGym } from "./onboarding-gym.js";
+import { isFullGym } from "./onboarding-gym.js";
+import { syncGymSwaps } from "../gym.js";
 import { divisionLabel, hyroxGoalSec } from "./onboarding.js";
 import { GEAR_GROUPS, GYM_PRESET_ITEMS, GYM_PRESET_ORDER, profileEquipment, itemChecked, checkedCount, toggleItem } from "./gear.js";
 import { renderDataGroup, attachDataGroup } from "./data-card.js";
@@ -107,7 +108,7 @@ function profileGroup(){
 
 function goalsGroup(){
   const g = runGoal();
-  const draft = goalDraft || { distanceM: g.distanceM, text: fmtTime(g.timeSec) };
+  const draft = goalDraft || { distanceM: g.distanceM, text: g.isDefault ? "" : fmtTime(g.timeSec) };
   const sec = parseTime(draft.text);
   const distLabels = opts("set.runGoal.dist").slice(0, GOAL_DISTANCES.length);
   const editor = `${seg("goaldist", GOAL_DISTANCES, distLabels, draft.distanceM)}
@@ -120,7 +121,7 @@ function goalsGroup(){
     ${errorLine("runGoal")}
     <div class="xs muted2 lh" style="margin-top:8px">${esc(t("set.runGoal.help"))}</div>`;
   return `<div class="grp-t">${esc(t("set.goals"))}</div>
-  <div class="list">${row("runGoal", t("set.runGoal"), esc(goalText(g)), editor)}${activeKey() === "hyrox" ? raceRows() : ""}</div>`;
+  <div class="list">${row("runGoal", t("set.runGoal"), esc(g.isDefault ? t("set.runGoal.assumed", { goal: goalText(g) }) : goalText(g)), editor)}${activeKey() === "hyrox" ? raceRows() : ""}</div>`;
 }
 
 // ---------- Hyrox race (ux §7.3): date, division, goal time ----------
@@ -311,7 +312,14 @@ function saveGoal(){
   const input = document.getElementById("goal-time");
   const draft = goalDraft || { distanceM: runGoal().distanceM, text: input ? input.value : "" };
   const text = (input ? input.value : draft.text).trim();
-  const prev = profile().runGoal || null;
+  const stored = profile().runGoal || null;
+  const prev = stored && !stored.assumed ? stored : null;
+  if(text === "" && !prev){
+    // No time given: another distance still counts (an assumed time for it).
+    const s = settingsFor();
+    if(draft.distanceM !== runGoal().distanceM) updateProfile({ runGoal: assumedRunGoal(draft.distanceM, s.runTier || s.tier) });
+    return true;
+  }
   if(text === ""){
     // Clearing the field goes back to the default goal, with Undo.
     if(prev){
@@ -323,8 +331,8 @@ function saveGoal(){
   }
   const sec = parseTime(text);
   const pace = sec ? sec / (draft.distanceM / 1000) : 0;
-  // A pace outside 2:30-15:00 per km is almost certainly a typo.
-  if(!sec || pace < 150 || pace > 900){ fieldError = { key: "runGoal", text: t("input.time.format") }; return false; }
+  // A pace outside 2:30-20:00 per km is almost certainly a typo.
+  if(!sec || pace < RUN_PACE_LIMITS.min || pace > RUN_PACE_LIMITS.max){ fieldError = { key: "runGoal", text: t("input.time.format") }; return false; }
   if(!prev || prev.distanceM !== draft.distanceM || prev.timeSec !== sec){
     // Hybrid's run doses follow the goal: a dated plan change through the engine.
     if(activeKey() === "hybrid") changePlan({ type: "runGoal", distanceM: draft.distanceM, timeSec: sec });
@@ -440,25 +448,22 @@ function saveSex(v){
   updateProfile({ sex: v, programs });
 }
 
-// Save the gym. When the plan uses gear that's now missing, preview the
-// automatic swaps first (ux §7.4); they're normal swaps, badged and revertible.
+// Save the gym. When the plan uses gear that's now missing, or gear is back
+// that an automatic swap stood in for, preview the changes first (ux §7.4);
+// they're normal swaps, badged and revertible.
 function saveGym(){
   const d = gymDraft;
   if(!d){ closeRows(); return; }
   const equipment = isFullGym(d.equipment) ? null : d.equipment;
-  const level = settingsFor().tier || "intermediate";
   const st = activeState();
   const nextProfile = { ...profile(), gymPreset: d.preset, equipment };
-  let list = [];
-  try{ list = equipmentSwaps(st, nextProfile, STATE.logs, expandEquipment(equipment), { from: G.weekIdAt(todayKey()), level }).filter(x => x.to); }catch{ list = []; }
+  let sync = { state: st, added: [], removed: [] };
+  try{ sync = syncGymSwaps(st, nextProfile, { at: now().toISOString() }); }catch{ /* save the gym without swaps */ }
+  // An exercise swapped back and then away again reads as one change.
+  const list = [...sync.added, ...sync.removed.filter(x => !sync.added.some(a => a.key === x.key))];
   const commit = () => {
     persistProfile(nextProfile);
-    if(list.length){
-      const at = now().toISOString();
-      const keys = new Set(list.map(x => x.key));
-      const swaps = [...(st.swaps || []).filter(sw => !(sw.scope === "program" && keys.has(sw.key))), ...gymSwapRecords(list, at)];
-      persistProgramStates({ ...STATE.programStates, [activeKey()]: { ...st, swaps } });
-    }
+    if(sync.state !== st) persistProgramStates({ ...STATE.programStates, [activeKey()]: sync.state });
     gymDraft = null; gymAdjust = false;
     closeRows();
   };

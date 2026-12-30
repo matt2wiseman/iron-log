@@ -33,3 +33,18 @@ export function runResult(km, sec, notes){
   const pace = km > 0 ? sec / km : null;
   return `${km} km in ${fmtTime(sec)}${pace ? ` (${fmtPace(pace)})` : ""}${notes ? ` - ${notes}` : ""}`;
 }
+
+// The goal paces are worked out from until the person sets one or logs a time
+// trial: an assumption, always shown as one. [Guessing] A beginner's is a slow
+// one on purpose (easy runs around 8:00/km): paces that are too fast are how
+// new runners get hurt.
+const ASSUMED_GOAL_SEC = { 5000: 22 * 60, 10000: 45 * 60, 21097.5: 100 * 60 };
+const ASSUMED_BEGINNER_GOAL_SEC = { 5000: 31 * 60, 10000: 65 * 60, 21097.5: 144 * 60 };
+export function assumedRunGoal(distanceM = 10000, tier = "intermediate"){
+  const table = tier === "beginner" ? ASSUMED_BEGINNER_GOAL_SEC : ASSUMED_GOAL_SEC;
+  const d = table[distanceM] ? distanceM : 10000;
+  return { distanceM: d, timeSec: table[d], assumed: true };
+}
+// Slowest pace a logged run can have, per km: a slow walk. Anything slower (or
+// faster than 2:30) is almost certainly a mistyped time.
+export const RUN_PACE_LIMITS = { min: 150, max: 1200 };

@@ -7,6 +7,8 @@ import { needsWeight, findWodHistoryLog } from "../engine/wod.js";
 import { isThisTrainingWeek } from "../engine/dates.js";
 import { parseWod, MAX_WOD_CHARS } from "../api.js";
 import { esc, iconSpan, numInput } from "./html.js";
+import { snackbar } from "./sheet.js";
+import { t } from "./strings.js";
 
 // Per-date editor state, so a parse started on Monday lands on Monday even if
 // you've moved to Tuesday, and each day has its own button and error.
@@ -83,7 +85,7 @@ export function savedWodCard(date, w){
     <div class="small" style="color:#d6d3d1;margin-top:2px">${esc(w.result||'Not logged yet')}</div></div>
     <div class="flex-gap" style="margin-top:10px">
       <button class="btn btn-ghost" id="wod-edit-btn" style="flex:1">Edit</button>
-      <button class="btn btn-ghost" id="wod-clear-btn" style="flex:0 0 44px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
+      <button class="btn btn-ghost" id="wod-clear-btn" aria-label="Delete this WOD" style="flex:0 0 44px;padding:10px 0">${iconSpan('trash',14,'#8B8F96')}</button>
     </div>
     ${historyLogFor(date, w)
       ? `<div class="xsmall good" style="text-align:center;margin-top:8px">Saved to history - edits update it</div>`
@@ -173,8 +175,12 @@ export function attachWodHandlers(){
 
   const clearBtn = document.getElementById('wod-clear-btn');
   if(clearBtn) clearBtn.onclick = () => {
+    const gone = STATE.dayWods[date];
     const next = { ...STATE.dayWods }; delete next[date];
     persistDayWods(next); resetWodUi(date); renderMain();
+    snackbar("WOD deleted.", { label: t("common.undo"), onClick: () => {
+      if(gone && !STATE.dayWods[date]){ persistDayWods({ ...STATE.dayWods, [date]: gone }); renderMain(); snackbar(t("common.undone")); }
+    } });
   };
 
   const histBtn = document.getElementById('wod-history-btn');

@@ -77,7 +77,7 @@ function renderRunning(){
   return `<div>
     <div class="card running-card">
       <div class="goal-line" style="margin-top:0">
-        <span class="small tab-num">${esc(t("lifts.goal", { distance: goalDistanceLabel(g.distanceM), time: fmtTime(g.timeSec) }))} <span class="xsmall muted">(${esc(fmtPace(g.timeSec / (g.distanceM / 1000)))})</span></span>
+        <span class="small tab-num">${esc(t(g.isDefault ? "lifts.goal.assumed" : "lifts.goal", { distance: goalDistanceLabel(g.distanceM), time: fmtTime(g.timeSec) }))} <span class="xsmall muted">(${esc(fmtPace(g.timeSec / (g.distanceM / 1000)))})</span></span>
         <button class="linkbtn" id="run-goal-edit">${esc(t("common.edit"))}</button>
       </div>
       ${p ? `<div class="lbl" style="margin-top:10px">${esc(t("lifts.paces"))}</div>

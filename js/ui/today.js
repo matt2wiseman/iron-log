@@ -6,7 +6,7 @@ import * as G from "../gen/index.js";
 import { STATE, now, render, renderMain, activeState, activeProgram, engineProfile, dayPlan, weekPlan, position,
          dateFor, todayKey, runGoal, book, ctx, apply, setTicksFor, toggleSetTick, unlockSetTick, setSetTicks, clearSetTicks, persistMeta, settingsFor, maxes, skipTest, changePlan } from "../state.js";
 import { DAY_ORDER } from "../engine/dates.js";
-import { parseTime, fmtPace } from "../engine/paces.js";
+import { parseTime, fmtPace, RUN_PACE_LIMITS } from "../engine/paces.js";
 import { buildDayCopyText, dayHasLogged } from "../engine/copytext.js";
 import * as LB from "../engine/logbook.js";
 import { ACCENT, GOOD, ICONS, esc, fmtDate, iconSpan, section } from "./html.js";
@@ -434,9 +434,9 @@ export function attachTodayHandlers(){
       const notes = el.querySelector('.f-notes').value.trim();
       if(!(km > 0)){ err.textContent = "Enter the distance in km."; return null; }
       if(!sec){ err.textContent = "Enter the time as mm:ss (or h:mm:ss)."; return null; }
-      // Anything outside 2:30-15:00 per km is almost certainly a typo (e.g. "4230" for 42:30).
+      // Anything outside 2:30-20:00 per km is almost certainly a typo (e.g. "4230" for 42:30).
       const pace = sec / km;
-      if(pace < 150 || pace > 900){ err.textContent = `That works out to ${fmtPace(pace)} - check the time is mm:ss, e.g. 42:30.`; return null; }
+      if(pace < RUN_PACE_LIMITS.min || pace > RUN_PACE_LIMITS.max){ err.textContent = `That works out to ${fmtPace(pace)} - check the time is mm:ss, e.g. 42:30.`; return null; }
       return { km, sec, notes };
     };
     const logBtn = el.querySelector('.log-run-btn');

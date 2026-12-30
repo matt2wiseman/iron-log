@@ -131,6 +131,14 @@ function liftExercise(program, part, bi) {
   return bi.block?.exercise ?? program.lifts?.[part.lift]?.exercise ?? (bi.skillKey ? program.skillBlocks?.[bi.skillKey]?.exercise : null) ?? null;
 }
 
+// Every exercise a lift part can train at a tier, across its block rotation.
+export function liftExercises(program, tier, part, { templateSet } = {}) {
+  const n = program.tiers[tier]?.lifts?.[part.lift]?.rotation?.length || 1;
+  const out = new Set();
+  for (let block = 0; block < n; block++) out.add(liftExercise(program, part, liftBlockFor(program, tier, part.lift, part.role, { templateSet, block })));
+  return [...out].filter(Boolean);
+}
+
 // Models whose maxes change on tests only (§f). Exported so screens that
 // list maxes fold them exactly as sessionsForDate does.
 export function tmCtxFor(program) {

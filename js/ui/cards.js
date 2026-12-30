@@ -240,7 +240,7 @@ export function liftCard(card){
       const program = activeProgram();
       const tm = maxes(card.planDate)[card.exercise];
       try{ cue = lpCue(rx, { logged: already, lastKg: topWeight(already),
-        next: G.nextLoad(card.exercise, STATE.logs.filter(l => l.date <= already.date), { block: program.blocks[rx.blockKey], lift: rx.lift, role: rx.role, tm: tm ? tm.kg : null }) }); }catch{ cue = null; }
+        next: G.nextLoad(card.exercise, STATE.logs.filter(l => l.date <= already.date), { block: program.blocks[rx.blockKey], lift: rx.lift, role: rx.role, tm: tm ? tm.kg : null, programKey: card.programKey }) }); }catch{ cue = null; }
     } else cue = lpCue(rx, { lastKg });
   }
   const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
@@ -266,8 +266,9 @@ export function accessoryCard(card){
   const lastSets = last && last.setDetails ? last.setDetails : [];
   const draft = draftFor(card.key);
   const showWeight = rx.loadMode !== "bodyweight";
+  // After a weight increase the reps start again from the bottom of the range.
   const planned = rep(rx.sets, {}).map((_, i) => ({
-    reps: lastSets[i]?.reps ?? repsOf(rx.reps),
+    reps: rx.outcome === "up" ? repsOf(rx.reps) : lastSets[i]?.reps ?? repsOf(rx.reps),
     weight: rx.kg ?? lastSets[i]?.weight ?? lastSets[0]?.weight ?? '',
   }));
   const base = already && already.setDetails && already.setDetails.length ? loggedRows(already, planned) : planned;
@@ -297,7 +298,7 @@ export function pacesSource(p, goal){
     const tt = G.latestTimeTrial(STATE.logs, G.planDateKey(now()));
     return t("card.paces.tt", { date: tt ? fmtDate(tt.date) : "-" });
   }
-  return t("card.paces.goal", { goal: `${goal.distanceM === 21097.5 ? "half marathon" : `${goal.distanceM / 1000}k`} in ${fmtTime(goal.timeSec)}` });
+  return t(goal.isDefault ? "card.paces.assumed" : "card.paces.goal", { goal: `${goal.distanceM === 21097.5 ? "half marathon" : `${goal.distanceM / 1000}k`} in ${fmtTime(goal.timeSec)}` });
 }
 
 export function runCard(card, goal){

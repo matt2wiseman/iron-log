@@ -12,13 +12,14 @@
 import * as G from "../gen/index.js";
 import { STATE, now, render, todayKey, todayDay, persistProfile, persistProgramStates, persistMeta, persistLogs, invalidate } from "../state.js";
 import * as LB from "../engine/logbook.js";
-import { parseTime } from "../engine/paces.js";
+import { parseTime, assumedRunGoal } from "../engine/paces.js";
 import { parseDecimal } from "../engine/inputs.js";
 import { esc, fmtDate } from "./html.js";
 import { maskTimeInput } from "./components.js";
 import { ts, optsSetup } from "./strings-setup.js";
 import { GEAR_GROUPS, GYM_PRESET_ITEMS, GYM_PRESET_ORDER, checkedCount, toggleItem } from "./gear.js";
-import { expandEquipment, isFullGym, equipmentSwaps, gymSwapRecords } from "./onboarding-gym.js";
+import { expandEquipment, isFullGym } from "./onboarding-gym.js";
+import { equipmentSwaps, gymSwapRecords } from "../gym.js";
 import { renderUpgradeIntro, UPGRADE_STEPS, upgradeSteps, checkDraft } from "./upgrade-screen.js";
 import { parseImport } from "../store.js";
 import { confirmRestore } from "./data-card.js";
@@ -32,7 +33,6 @@ export const HISTORY = ["lt1", "1to3", "3plus", "compete"];
 export const levelName = l => ts(`level.${l}`);
 const DRAFT_KEY = "ironlog-setup-draft";
 const RUN_GOALS = [5000, 10000, 21097.5];
-const DEFAULT_GOAL_SEC = { 5000: 22 * 60, 10000: 45 * 60, 21097.5: 100 * 60 };
 
 // ---------- Flow state ----------
 // F = { mode: "fresh" | "check", step, d: answers, err }
@@ -137,7 +137,7 @@ function runGoalOf(d){
   if(programKeyOf(d) !== "hybrid") return null;
   const dist = RUN_GOALS.includes(Number(d.runGoal)) ? Number(d.runGoal) : 10000;
   const sec = timeSec(d.runGoalTime);
-  return { distanceM: dist, timeSec: sec > 0 ? sec : DEFAULT_GOAL_SEC[dist] };
+  return sec > 0 ? { distanceM: dist, timeSec: sec } : assumedRunGoal(dist, d.level || "beginner");
 }
 
 // { key, settings, profile, state } for the answers so far.
@@ -158,7 +158,7 @@ export function buildPlan(d, { tms = {}, withGymSwaps = true } = {}){
     equipment, activeProgram: key, programs: { [key]: settings }, runGoal: runGoalOf(d) };
   let state = G.newProgramState(key, { now: now(), tms });
   if(withGymSwaps && equipment){
-    const gs = equipmentSwaps(state, profile, [], expandEquipment(equipment), { from: G.weekIdAt(todayKey()), level });
+    const gs = equipmentSwaps(state, profile, expandEquipment(equipment), { level });
     state = { ...state, swaps: gymSwapRecords(gs, now().toISOString()) };
   }
   return { key, settings, profile, state };
@@ -425,7 +425,7 @@ const STEPS = {
       let swapsNote = "";
       try{
         const { profile, state } = buildPlan(d, { withGymSwaps: false });
-        const gs = profile.equipment ? equipmentSwaps(state, profile, [], expandEquipment(profile.equipment), { from: G.weekIdAt(todayKey()), level: d.level }) : [];
+        const gs = profile.equipment ? equipmentSwaps(state, profile, expandEquipment(profile.equipment), { level: d.level }) : [];
         const named = gs.filter(s => s.to).map(s => `${G.exerciseName(LIB(), s.from)} → ${G.exerciseName(LIB(), s.to)}`);
         if(named.length) swapsNote = `<div class="swap-notice info" role="note">${esc(ts(named.length === 1 ? "onb.gym.swaps.one" : "onb.gym.swaps", { n: named.length, list: named.join(", ") }))}</div>`;
       }catch{ swapsNote = ""; }
@@ -535,7 +535,7 @@ const STEPS = {
         ts("onb.plan.days", { n: settings.daysPerWeek, days: fmtDays(settings.preferredWeekdays) }),
         settings.tier !== "beginner" && !(key === "hyrox" && d.raceDate) ? ts("onb.plan.blocks", { n: settings.blockWeeks }) : null,
         key === "hyrox" && d.raceDate ? ts("onb.plan.race", { date: fmtDate(d.raceDate) }) : null,
-        key === "hybrid" ? ts("onb.plan.runGoal", { goal: goalText(profile.runGoal) }) : null,
+        key === "hybrid" ? ts(profile.runGoal.assumed ? "onb.plan.runGoal.assumed" : "onb.plan.runGoal", { goal: goalText(profile.runGoal) }) : null,
         names[GYM_PRESET_ORDER.indexOf(d.preset || "full")] + (d.gearAdjusted ? ` (${ts("onb.gym.adjusted", { n: checkedCount(d.gear || []) })})` : ""),
       ].filter(Boolean);
       const startDay = DAY3[G.weekdayOf(today)];
@@ -677,7 +677,6 @@ function go(delta){
   saveDraft();
   draw(ROOT);
   window.scrollTo(0, 0);
-  void i;
 }
 
 // Back from the first step: the welcome screen, or the upgrade screen.

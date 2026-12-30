@@ -129,7 +129,7 @@ export const STRINGS_SETUP = {
   "onb.program.cfTitle": "CrossFit",
   "onb.hyrox.division.help": "Sets your station weights. Open is the standard division.",
   "onb.hybrid.goal.opts": "5k / 10k / Half marathon",
-  "onb.hybrid.goalTime.help": "Optional. Like 24:30 for a 5k or 1:45:00 for a half. Leave empty and your paces come from your first time trial.",
+  "onb.hybrid.goalTime.help": "Optional. Like 24:30 for a 5k or 1:45:00 for a half. Leave empty and the app assumes a time until your first time trial.",
   "onb.time.bad": "Use minutes and seconds, like 24:30, or hours like 1:45:00.",
   "onb.about.bw.bad": "Enter your bodyweight in kg, between 30 and 250.",
   "onb.about.history.need": "Pick how long you've trained.",
@@ -149,6 +149,7 @@ export const STRINGS_SETUP = {
   "onb.plan.gym": "Gym",
   "onb.plan.today": "Today",
   "onb.plan.runGoal": "Run goal: {goal}",
+  "onb.plan.runGoal.assumed": "Run paces from an assumed {goal} until you log a time trial",
   "onb.week.short": "{days}",
   "onb.draft.resumed": "Picked up where you left off.",
 
