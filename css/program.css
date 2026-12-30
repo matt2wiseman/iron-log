@@ -147,3 +147,4 @@ body.prog-moving .snackbar { bottom: calc(96px + env(safe-area-inset-bottom)); }
   .dr-swap span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
 #week-control, #plan-settings { scroll-margin-top: 12px; }
+.prog-pending { margin: 0 2px 10px; color: var(--text2); }

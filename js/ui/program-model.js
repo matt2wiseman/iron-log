@@ -137,8 +137,9 @@ export function weekDiff(oldView, oldLayout, newView, newLayout){
   const count = xs => xs.reduce((m, x) => m.set(x, (m.get(x) || 0) + 1), new Map());
   const a = count(labels(oldView, oldLayout)), b = count(labels(newView, newLayout));
   const dropped = [], added = [];
-  for(const [k, n] of a) for(let i = 0; i < n - (b.get(k) || 0); i++) dropped.push(k);
-  for(const [k, n] of b) for(let i = 0; i < n - (a.get(k) || 0); i++) added.push(k);
+  const put = (list, k, n) => { if(n > 0) list.push(n > 1 ? `${n} x ${k}` : k); };
+  for(const [k, n] of a) put(dropped, k, n - (b.get(k) || 0));
+  for(const [k, n] of b) put(added, k, n - (a.get(k) || 0));
   return { dropped, added };
 }
 
@@ -282,9 +283,19 @@ export function daysPreview({ cur, pos, thisWeek, n, days, oldView, oldLayout, n
     groups: [group(fromTitle(applyNow ? thisWeek : weekId, thisWeek), lines), keptGroup(keep)] };
 }
 
+// Another version of a course (Intro to Lifting: with cardio, with running).
+export function versionPreview({ name, pos, thisWeek, weekId, n, days, sameDays, oldView, oldLayout, newView, newLayout, custom }){
+  const { dropped, added } = weekDiff(oldView, oldLayout, newView, newLayout);
+  const lines = [sameDays ? null : tp("plan.version.days", { n, days: dayListShort(days) }), tp("plan.week.preview", { list: weekListing(newView, newLayout) }),
+    dropped.length ? tp("plan.week.dropped", { list: andList(dropped) }) : null, added.length ? tp("plan.week.added", { list: andList(added) }) : null,
+    custom ? tp("plan.week.layoutReset") : null];
+  return { heading: tp("plan.version.title", { name }), confirm: tp("change.confirm"), weekId,
+    groups: [group(fromTitle(weekId, thisWeek), lines), keptGroup([pos ? tp("plan.kept.position", { w: pos.weekIndex + 1, total: pos.blockWeeks }) : null, tp("plan.version.kept")])] };
+}
+
 // Switching program: the old one pauses, the new one resumes or starts.
 //   resume: { kind, paused } from resumeProgram (dry run); newPos after it.
-export function programPreview({ oldName, newName, oldPos, resume, newPos, newSummary, created }){
+export function programPreview({ oldName, newName, oldPos, resume, newPos, newSummary, created, swapped = [] }){
   const lines = [];
   if(oldPos && !oldPos.staggered && oldPos.weekIndex != null) lines.push(tp("change.program.body", { old: oldName, w: oldPos.weekIndex + 1, total: oldPos.blockWeeks }));
   else lines.push(tp("plan.program.pausedLifts", { old: oldName }));
@@ -294,6 +305,7 @@ export function programPreview({ oldName, newName, oldPos, resume, newPos, newSu
   else if(resume?.kind === "resume") next.push(at ? tp("plan.program.resume", { new: newName, ...at }) : tp("plan.program.resumeLifts", { new: newName }));
   else if(resume?.kind === "restart") next.push(tp("plan.program.restart", { new: newName }));
   else if(at) next.push(tp("plan.program.same", { new: newName, ...at }));
+  for(const s of swapped) next.push(tp("plan.program.swapped", s));
   next.push(tp("plan.program.after"));
   return { heading: tp("change.program.title", { new: newName }), confirm: tp("change.program.confirm", { new: newName }),
     groups: [group(newName, next), group(oldName, lines)] };

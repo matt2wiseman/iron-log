@@ -5,14 +5,15 @@
 // stays, before anything is saved; the snackbar's Undo puts it back.
 
 import * as G from "../gen/index.js";
-import { STATE, activeKey, activeProgram, settingsFor, position, weekPlan, thisWeekId, todayKey, setWeek, weekSettings,
+import { STATE, render, activeState, now, activeKey, activeProgram, settingsFor, position, weekPlan, thisWeekId, todayKey, setWeek, weekSettings,
          changePlan, changeProgram, previewChange, planSnapshot, templateOfferNow, dismissTemplateOffer, acceptTemplateOffer } from "../state.js";
 import { PROGRAM_KEYS, programDef } from "../programs.js";
 import { ICONS, esc } from "./html.js";
 import { openSheet, closeSheet } from "./sheet.js";
 import { tp } from "./strings-program.js";
 import * as M from "./program-model.js";
-import { pushUndo, undoSnack, rerender } from "./day-editor.js";
+import { pushUndo, undoSnack, rerender, weekCtx } from "./day-editor.js";
+import { phaseOf, finishedCard, attachFinishedCard } from "./course.js";
 import { openSettingsRow } from "./settings.js";
 
 const MIN_BLOCK = 4, MAX_BLOCK = 12;
@@ -20,9 +21,12 @@ const tierName = t => M.TIER_LABEL[t] || t;
 const loggedThisWeek = key => STATE.logs.some(l => (!l.programKey || l.programKey === key) && G.weekIdAt(l.planDate || G.dateKeyOf(l.date)) === thisWeekId());
 
 // ---------------------------------------------------------------- summary
+// "8 weeks · 3 days a week · Gym only"
+const courseSummary = (p, s) => tp("prog.summary.course", { weeks: p.course.weeks, n: s.daysPerWeek, version: (G.courseVersion(p, s) || {}).name || "" });
+
 export function renderSummary(ctx){
   const p = ctx.program, s = settingsFor();
-  const line = G.isLinear(s)
+  const line = p.course ? courseSummary(p, { ...s, daysPerWeek: ctx.n }) : G.isLinear(s)
     ? tp("prog.summary.beginner", { n: ctx.n })
     : tp("prog.summary", { level: tierName(ctx.s.tier), n: ctx.n, weeks: ctx.s.blockWeeks });
   return `<div class="prog-sum">
@@ -84,8 +88,11 @@ export function renderBlock(ctx){
   let h = `<div class="card prog-block" id="prog-block">`;
   if(G.isLinear(ctx.s)) h += progressCard(ctx);
   else if(!pos.staggered){
-    h += `<div class="prog-block-h"><span class="disp prog-block-t">${esc(tp("prog.block", { b: Math.max(1, (pos.block ?? 0) + 1), w: pos.weekIndex + 1, total: pos.blockWeeks }))}</span></div>`;
+    const course = pos.courseWeek != null;
+    h += `<div class="prog-block-h"><span class="disp prog-block-t">${esc(course ? tp(pos.courseDone ? "prog.course.again" : "prog.course.week", { w: pos.weekIndex + 1, total: pos.blockWeeks }) : tp("prog.block", { b: Math.max(1, (pos.block ?? 0) + 1), w: pos.weekIndex + 1, total: pos.blockWeeks }))}</span></div>`;
     h += strip(pos);
+    const phase = course && phaseOf(pos.courseWeek);
+    if(phase) h += `<p class="small lh prog-status"><b>${esc(phase.label)}.</b> ${esc(phase.text)}</p>`;
     const status = M.blockStatus(pos);
     if(status) h += `<p class="small prog-status">${esc(status)}</p>`;
   } else {
@@ -102,7 +109,7 @@ export function renderBlock(ctx){
       <button class="linkbtn link-accent prog-race-edit" aria-label="${esc(tp("prog.race.edit"))}">${esc(tp("common.edit"))}</button></p>`;
   }
   h += `<button class="linkbtn link-accent prog-changeweek">${esc(tp("prog.block.changeWeek"))}</button>`;
-  return h + `</div>`;
+  return h + `</div>` + finishedCard();
 }
 
 // The week picker (was confirm()): tap a week, then confirm.
@@ -179,13 +186,15 @@ export function renderPlanSettings(ctx){
   const hybrid = key === "hybrid" && s.strengthTier && s.runTier;
   let h = `<section class="prog-plan" id="prog-plan" aria-labelledby="prog-plan-t"><h2 class="lbl" id="prog-plan-t">${esc(tp("plan.title"))}</h2><div class="prog-rows">`;
   h += row("program", tp("settings.row.program"), ctx.program.name);
-  if(hybrid){
+  // A course has one level and one length; what can change is what it includes.
+  if(ctx.program.course) h += row("version", tp("plan.row.version"), (G.courseVersion(ctx.program, s) || {}).name || "");
+  else if(hybrid){
     h += row("strengthTier", tp("plan.row.strength"), tierName(s.strengthTier));
     h += row("runTier", tp("plan.row.run"), tierName(s.runTier));
   } else h += row("tier", tp("settings.row.level"), tierName(s.tier));
   const days = M.layoutDays(ctx.layout);
   h += row("days", tp("settings.row.days"), tp("plan.row.days.value", { n: days.length, days: M.dayListShort(days) }));
-  if(!G.isLinear(s)) h += row("block", tp("settings.row.block"), tp("plan.row.block.value", { n: s.blockWeeks }));
+  if(!G.isLinear(s) && !ctx.program.course) h += row("block", tp("settings.row.block"), tp("plan.row.block.value", { n: s.blockWeeks }));
   if(key === "crossfit" || key === "crossfitClass") h += row("mode", tp("settings.row.mode"), tp(key === "crossfit" ? "plan.mode.full" : "plan.mode.class"));
   return h + `</div></section>`;
 }
@@ -244,25 +253,66 @@ const optRow = (attr, value, on, name, how, extra = "") => `<button class="opt p
   <span class="radio" aria-hidden="true"></span><span class="popt-b"><span class="popt-n">${esc(name)}${extra}</span>${how ? `<span class="popt-h">${esc(how)}</span>` : ""}</span></button>`;
 
 // ---- Program and mode
-function programSheet(ctx, keys = PROGRAM_KEYS, title = tp("plan.pick.program")){
+function programSheet(ctx, keys = PROGRAM_KEYS, title = tp("plan.pick.program"), pick = null){
   const cur = activeKey();
-  const st = { key: null };
-  openPlanSheet({ title, st, anchor: "#prog-root",
+  const st = { key: pick && pick !== cur ? pick : null, version: null };
+  // The version a course would start in: the one picked, else the one it had.
+  const versionFor = s => { const c = s.key && programDef(s.key).course; return c ? s.version || (settingsFor(s.key) || {}).templateSet || "standard" : undefined; };
+  const { root } = openPlanSheet({ title, st, anchor: "#prog-root",
     body: () => `<div role="radiogroup" aria-label="${esc(title)}">${keys.map(k => {
       const p = programDef(k);
       const label = keys.length === 2 ? tp(k === "crossfit" ? "plan.mode.full" : "plan.mode.class") : p.name;
-      return optRow("data-prog", k, (st.key || cur) === k, label, p.blurb || "", k === cur ? ` <span class="chip">${esc(tp("plan.current"))}</span>` : "");
+      return optRow("data-prog", k, (st.key || cur) === k, label, p.blurb || "", k === cur ? ` <span class="chip">${esc(tp("plan.current"))}</span>` : "")
+        + (p.course && st.key === k ? `<div class="prog-versions" role="radiogroup" aria-label="${esc(tp("plan.pick.version"))}">${versionRows(p, versionFor(st))}</div>` : "");
     }).join("")}</div>`,
-    wire: (el, s, draw) => el.querySelectorAll("[data-prog]").forEach(b => { b.onclick = () => { s.key = b.dataset.prog === cur ? null : b.dataset.prog; draw(`[data-prog="${b.dataset.prog}"]`); }; }),
+    wire: (el, s, draw) => {
+      el.querySelectorAll("[data-prog]").forEach(b => { b.onclick = () => { s.key = b.dataset.prog === cur ? null : b.dataset.prog; draw(`[data-prog="${b.dataset.prog}"]`); }; });
+      el.querySelectorAll("[data-version]").forEach(b => { b.onclick = () => { s.version = b.dataset.version; draw(`[data-version="${s.version}"]`); }; });
+    },
     preview: s => {
       if(!s.key) return null;
-      const dry = changeProgram(s.key, { dry: true });
+      const dry = changeProgram(s.key, { dry: true, templateSet: versionFor(s) });
       const nps = dry.profile.programs[s.key];
       const newPos = G.positionAt(dry.programStates[s.key], STATE.logs, todayKey(), { settings: nps });
-      const summary = G.isLinear(nps) ? tp("prog.summary.beginner", { n: nps.daysPerWeek }) : tp("prog.summary", { level: tierName(nps.tier), n: nps.daysPerWeek, weeks: nps.blockWeeks });
-      return M.programPreview({ oldName: ctx.program.name, newName: programDef(s.key).name, oldPos: ctx.pos, resume: dry, newPos, newSummary: summary, created: dry.created });
+      const np = programDef(s.key);
+      const summary = np.course ? courseSummary(np, nps) : G.isLinear(nps) ? tp("prog.summary.beginner", { n: nps.daysPerWeek }) : tp("prog.summary", { level: tierName(nps.tier), n: nps.daysPerWeek, weeks: nps.blockWeeks });
+      return M.programPreview({ oldName: ctx.program.name, newName: programDef(s.key).name, oldPos: ctx.pos, resume: dry, newPos, newSummary: summary, created: dry.created,
+        swapped: dry.created ? (dry.programStates[s.key].swaps || []).filter(w => w.origin === "course").map(w => ({ from: G.exerciseName(G.defaultData().library, w.from), to: G.exerciseName(G.defaultData().library, w.exercise) })) : [] });
     },
-    apply: s => { changeProgram(s.key); return tp("plan.program.done", { new: programDef(s.key).name }); },
+    apply: s => { changeProgram(s.key, { templateSet: versionFor(s) }); return tp("plan.program.done", { new: programDef(s.key).name }); },
+  });
+  if(st.key) root.querySelector(`[data-prog="${st.key}"]`)?.scrollIntoView({ block: "start" });
+}
+
+const versionRows = (p, on, cur = null) => p.course.versions.map(v => optRow("data-version", v.id, on === v.id, v.name, v.blurb, v.id === cur ? ` <span class="chip">${esc(tp("plan.current"))}</span>` : "")).join("");
+
+// From a course's "finished" card: the program sheet, on the suggested one.
+export function openProgramSheet(key = null){
+  if(STATE.tab !== "program"){ STATE.tab = "program"; render(); window.scrollTo(0, 0); }
+  programSheet(weekCtx(), PROGRAM_KEYS, tp("plan.pick.program"), key);
+}
+
+// ---- Version of a course (gym only, with cardio, with running)
+function versionSheet(ctx){
+  const key = ctx.key, s = settingsFor(), cur = s.templateSet || "standard";
+  const o = { now: now(), logs: STATE.logs };
+  openPlanSheet({ title: tp("plan.pick.version"), st: { version: null }, anchor: "#prog-week",
+    body: st => `<div role="radiogroup" aria-label="${esc(tp("plan.pick.version"))}">${versionRows(ctx.program, st.version || cur, cur)}</div>`,
+    wire: (el, st, draw) => el.querySelectorAll("[data-version]").forEach(b => { b.onclick = () => { st.version = b.dataset.version === cur ? null : b.dataset.version; draw(`[data-version="${b.dataset.version}"]`); }; }),
+    preview: st => {
+      if(!st.version) return null;
+      const change = { type: "templateSet", templateSet: st.version };
+      const weekId = G.effectiveWeekFor(change, { ...o, program: key });
+      const ns = G.applyPlanChange(activeState(), STATE.profile, change, o).profile.programs[key];
+      const newLayout = G.defaultLayout(key, ns.tier, ns.daysPerWeek, ns.preferredWeekdays, { templateSet: ns.templateSet }).layout;
+      return M.versionPreview({ name: G.courseVersion(ctx.program, ns).name, pos: ctx.pos, thisWeek: thisWeekId(), weekId, n: ns.daysPerWeek, days: ns.preferredWeekdays,
+        sameDays: ns.daysPerWeek === ctx.n, custom: ctx.custom, oldLayout: ctx.layout, newLayout,
+        oldView: M.weekView(key, { tier: ctx.s.tier, templateSet: ctx.s.templateSet, layout: ctx.layout }), newView: M.weekView(key, { tier: ns.tier, templateSet: ns.templateSet, layout: newLayout }) });
+    },
+    apply: (st, pv) => {
+      changePlan({ type: "templateSet", templateSet: st.version, weekId: pv.weekId }, { resetLayout: true });
+      return tp("plan.version.done", { name: G.courseVersion(ctx.program, { templateSet: st.version }).name });
+    },
   });
 }
 
@@ -313,7 +363,7 @@ function levelSheet(ctx, field){
 // ---- Days per week and which weekdays
 function daysSheet(ctx){
   const key = ctx.key, s = ctx.s;
-  const counts = G.validDayCounts(key, s.tier);
+  const counts = G.validDayCounts(key, s.tier, { templateSet: settingsFor().templateSet || s.templateSet });
   const curDays = M.layoutDays(ctx.layout);
   const st = { n: ctx.n, days: curDays.slice(), opt: "next", suggest: null, suggestFor: null };
   const thisWeek = thisWeekId(), logged = loggedThisWeek(key);
@@ -456,11 +506,13 @@ export function attachPlan(ctx){
     rerender("#prog-week");
     undoSnack(tp("offer.dismissed"));
   };
-  const ps = settingsFor(), classic = ps.templateSet && ps.templateSet !== "standard";
+  const ps = settingsFor(), classic = ps.templateSet === "classic";
+  attachFinishedCard(openProgramSheet, () => rerender("#prog-root"));
   document.querySelectorAll("[data-plan]").forEach(b => {
     b.onclick = () => {
       const id = b.dataset.plan;
       if(id === "program") return programSheet(ctx);
+      if(id === "version") return versionSheet(ctx);
       if(id === "mode") return programSheet(ctx, ["crossfit", "crossfitClass"], tp("settings.row.mode"));
       if(classic && (id === "tier" || id === "days" || id === "strengthTier" || id === "runTier")) return classicFirst();
       if(id === "tier" || id === "strengthTier" || id === "runTier") return levelSheet(ctx, id);

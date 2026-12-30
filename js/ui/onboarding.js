@@ -54,6 +54,12 @@ export function clearDraft(){ try{ localStorage.removeItem(DRAFT_KEY); }catch{ /
 // ---------- Helpers shared with the upgrade flow ----------
 
 export const programKeyOf = d => d.program === "crossfit" ? (d.cfMode === "class" ? "crossfitClass" : "crossfit") : d.program;
+// Intro to Lifting: a fixed course with one level and a choice of version, so
+// setup skips the level, block length and maxes.
+export const isCourse = d => !!(PROGRAMS()[programKeyOf(d)] || {}).course;
+const levelOf = d => isCourse(d) ? "beginner" : d.level;
+const versionOf = d => isCourse(d) ? d.introMode || "standard" : undefined;
+const versionName = d => (G.courseVersion(PROGRAMS()[programKeyOf(d)], { templateSet: versionOf(d) }) || {}).name || "";
 export const sexOf = d => d.sex === "female" || d.sex === "male" ? d.sex : null;
 
 // Hyrox division id from the division type and the category.
@@ -97,17 +103,17 @@ export function levelSuggestion(d, knownMaxes = {}){
 
 // Day-count options for the program and level (engine).
 export function dayCounts(d){
-  try{ return G.validDayCounts(programKeyOf(d), d.level); }catch{ return { options: [], unavailable: [] }; }
+  try{ return G.validDayCounts(programKeyOf(d), levelOf(d), { templateSet: versionOf(d) }); }catch{ return { options: [], unavailable: [] }; }
 }
 
 // The template's own weekdays for a count, or the engine's best spread.
 export function defaultWeekdays(d, n){
   try{
-    const l = G.defaultLayout(programKeyOf(d), d.level, n, null);
+    const l = G.defaultLayout(programKeyOf(d), levelOf(d), n, null, { templateSet: versionOf(d) });
     const days = l.layout.map((x, i) => (x.length ? i : -1)).filter(i => i >= 0);
     if(days.length === n) return days;
   }catch{ /* fall through */ }
-  const s = G.suggestWeekdays(programKeyOf(d), d.level, n);
+  const s = G.suggestWeekdays(programKeyOf(d), levelOf(d), n, undefined, { templateSet: versionOf(d) });
   return s[0] || [];
 }
 
@@ -116,9 +122,11 @@ export function layoutPreview(d){
   if(!d.weekdays || d.weekdays.length !== d.days) return null;
   try{
     const key = programKeyOf(d);
-    const r = G.defaultLayout(key, d.level, d.days, d.weekdays);
+    const r = G.defaultLayout(key, levelOf(d), d.days, d.weekdays, { templateSet: versionOf(d) });
     const prog = PROGRAMS()[key];
-    const text = r.layout.map((xs, i) => xs.length ? `${DAY3[i]} ${xs.map(k => G.sessionLabel(prog.sessions[k], d.level) || k).join(" + ")}` : null).filter(Boolean).join(" · ");
+    const tpl = G.templateForProgram(prog, levelOf(d), d.days, isCourse(d) && versionOf(d) !== "standard" ? versionOf(d) : undefined);
+    const sessionOf = k => prog.sessions[k] || prog.sessions[((tpl && tpl.entries.find(e => e.key === k)) || {}).session];
+    const text = r.layout.map((xs, i) => xs.length ? `${DAY3[i]} ${xs.map(k => G.sessionLabel(sessionOf(k), levelOf(d)) || k).join(" + ")}` : null).filter(Boolean).join(" · ");
     return { text, blocked: r.blocked, warned: r.warned };
   }catch{ return null; }
 }
@@ -144,8 +152,8 @@ function runGoalOf(d){
 export function buildPlan(d, { tms = {}, withGymSwaps = true } = {}){
   const key = programKeyOf(d);
   const sex = sexOf(d);
-  const level = d.level || "beginner";
-  const settings = G.defaultProgramSettings(key, level, { sex });
+  const level = levelOf(d) || "beginner";
+  const settings = G.defaultProgramSettings(key, level, { sex, templateSet: versionOf(d) });
   if(d.days){ settings.daysPerWeek = d.days; settings.preferredWeekdays = (d.weekdays && d.weekdays.length === d.days ? d.weekdays : defaultWeekdays(d, d.days)).slice().sort((a, b) => a - b); }
   if(level !== "beginner" && d.blockWeeks) settings.blockWeeks = d.blockWeeks;
   if(key === "hyrox"){
@@ -156,7 +164,7 @@ export function buildPlan(d, { tms = {}, withGymSwaps = true } = {}){
   const equipment = gymList(d);
   const profile = { ...G.defaultProfile(), ...(STATE.profile || {}), bodyweightKg: bodyweightOf(d), sex,
     equipment, activeProgram: key, programs: { [key]: settings }, runGoal: runGoalOf(d) };
-  let state = G.newProgramState(key, { now: now(), tms });
+  let state = G.newProgramState(key, { now: now(), tms, weekdays: settings.preferredWeekdays });
   if(withGymSwaps && equipment){
     const gs = equipmentSwaps(state, profile, expandEquipment(equipment), { level });
     state = { ...state, swaps: gymSwapRecords(gs, now().toISOString()) };
@@ -220,14 +228,19 @@ export const input = (f, value, { mode = "decimal", placeholder = "", type = "te
 
 // ---------- Steps (fresh install) ----------
 
-const PROGRAM_CARDS = ["crossfit", "hyrox", "powerlifting", "hybrid", "strength"];
-const PROGRAM_BLURB = { crossfit: "onb.program.crossfit", hyrox: "onb.program.hyrox", powerlifting: "onb.program.powerlifting", hybrid: "onb.program.hybrid", strength: "onb.program.sh" };
+const PROGRAM_CARDS = ["intro", "crossfit", "hyrox", "powerlifting", "hybrid", "strength"];
+const PROGRAM_BLURB = { intro: "onb.program.intro", crossfit: "onb.program.crossfit", hyrox: "onb.program.hyrox", powerlifting: "onb.program.powerlifting", hybrid: "onb.program.hybrid", strength: "onb.program.sh" };
 function dayRange(key){
-  const tiers = Object.values(PROGRAMS()[key].tiers || {});
+  const p = PROGRAMS()[key];
+  const tiers = [...Object.values(p.tiers || {}), ...(p.course ? Object.values(p.templateSets || {}) : [])];
   return { min: Math.min(...tiers.map(t => t.days?.min ?? 3)), max: Math.max(...tiers.map(t => t.days?.max ?? 5)) };
 }
 
 function programOptions(d){
+  if(isCourse(d)){
+    return `<div class="onb-opts"><div class="onb-field"><span class="lbl">${esc(ts("onb.intro.version"))}</span>
+      <div class="onb-list" role="radiogroup" aria-label="${esc(ts("onb.intro.version"))}">${PROGRAMS()[d.program].course.versions.map(v => optCard({ on: versionOf(d) === v.id, pick: `introMode:${v.id}`, name: v.name, how: v.blurb })).join("")}</div></div></div>`;
+  }
   if(d.program === "crossfit"){
     return `<div class="onb-opts">${field(ts("onb.crossfit.mode"), seg("cfMode", d.cfMode || "full", [["full", ts("onb.crossfit.full")], ["class", ts("onb.crossfit.supp")]], ts("onb.crossfit.mode")))}
       ${d.cfMode === "class" ? `<p class="onb-help">${esc(ts("onb.crossfit.supp.help"))}</p>` : ""}</div>`;
@@ -283,7 +296,7 @@ const STEPS = {
       html: PROGRAM_CARDS.map(k => {
         const r = dayRange(k === "crossfit" ? "crossfit" : k);
         const name = k === "crossfit" ? ts("onb.program.cfTitle") : PROGRAMS()[k].name;
-        return optCard({ on: d.program === k, pick: `program:${k}`, name, how: ts(PROGRAM_BLURB[k]), who: ts("onb.program.days", r) })
+        return optCard({ on: d.program === k, pick: `program:${k}`, name, how: ts(PROGRAM_BLURB[k]), who: PROGRAMS()[k].course ? ts("onb.program.introDays", { ...r, weeks: PROGRAMS()[k].course.weeks }) : ts("onb.program.days", r) })
           + (d.program === k ? programOptions(d) : "");
       }).join(""),
       next: { label: ts("common.next"), disabled: !d.program } }),
@@ -313,13 +326,13 @@ const STEPS = {
         html: `${field(ts("onb.about.bw"), input("bw", d.bw ?? "", { placeholder: "80" }), ts("onb.about.bw.help"), bwBad ? ts("onb.about.bw.bad") : "", "bw")}
           ${field(ts("onb.about.sex"), seg("sex", d.sex || "", [["female", sexes[0]], ["male", sexes[1]], ["none", sexes[2]]], ts("onb.about.sex")), ts("onb.about.sex.help"))}
           ${needCat ? field(ts("onb.hyrox.category"), seg("category", d.category || "", catOpts, ts("onb.hyrox.category")), d.sex === "none" ? ts("onb.hyrox.category.help") : "") : ""}
-          <div class="onb-field"><span class="lbl">${esc(ts("onb.about.history"))}</span>
-            <div class="onb-list">${HISTORY.map((h, i) => optCard({ on: d.history === h, pick: `history:${h}`, name: hist[i] })).join("")}</div></div>
+          ${isCourse(d) ? "" : `<div class="onb-field"><span class="lbl">${esc(ts("onb.about.history"))}</span>
+            <div class="onb-list">${HISTORY.map((h, i) => optCard({ on: d.history === h, pick: `history:${h}`, name: hist[i] })).join("")}</div></div>`}
           <p class="onb-foot">${esc(ts("onb.about.privacy"))}</p>`,
-        next: { label: ts("common.next"), disabled: !bodyweightOf(d) || !d.history || (needCat && !d.category) } };
+        next: { label: ts("common.next"), disabled: !bodyweightOf(d) || (!d.history && !isCourse(d)) || (needCat && !d.category) } };
     },
-    validate: d => !bodyweightOf(d) ? ts("onb.about.bw.bad") : !d.history ? ts("onb.about.history.need") : null,
-    onLeave: d => { if(!d.level) d.level = levelSuggestion(d, d.knownMaxes || {}).level; },
+    validate: d => !bodyweightOf(d) ? ts("onb.about.bw.bad") : !d.history && !isCourse(d) ? ts("onb.about.history.need") : null,
+    onLeave: d => { if(!d.level && !isCourse(d)) d.level = levelSuggestion(d, d.knownMaxes || {}).level; },
   },
 
   level: {
@@ -333,8 +346,13 @@ const STEPS = {
             <div class="xsmall lh" style="margin-top:3px;color:var(--text2)">${esc(ts("onb.level.why", { reason: sug.reason }))}</div>
             ${F.mode === "fresh" ? `<div class="xsmall muted" style="margin-top:3px">${esc(ts("onb.level.why.foot", { n: counted.indexOf("maxes") + 1 }))}</div>` : `<div class="xsmall muted" style="margin-top:3px">${esc(ts("upg.levelHelp"))}</div>`}</div>
           ${LEVELS.map(l => optCard({ on: d.level === l, pick: `level:${l}`, name: levelName(l), chip: l === sug.level ? ts("onb.level.chip") : "",
-            how: ts(`level.${l}.how`, { min: block[0], max: block[block.length - 1] }), who: ts(`level.${l}.who`) })).join("")}`,
+            how: ts(`level.${l}.how`, { min: block[0], max: block[block.length - 1] }), who: ts(`level.${l}.who`) })).join("")}
+          ${F.mode === "fresh" && d.level === "beginner" ? `<div class="swap-notice info" role="note">${esc(ts("onb.level.intro"))} <button type="button" class="linkbtn link-accent" id="onb-to-intro">${esc(ts("onb.level.intro.go"))}</button></div>` : ""}`,
         next: { label: ts("common.next"), disabled: !d.level } };
+    },
+    wire: (root, d, redraw) => {
+      const b = root.querySelector("#onb-to-intro");
+      if(b) b.onclick = () => { d.program = "intro"; F.step = "program"; redraw('[data-pick="program:intro"]'); window.scrollTo(0, 0); };
     },
     onPick: d => {
       // A level change re-checks the day count and block length (ux §2 step 8).
@@ -347,8 +365,10 @@ const STEPS = {
   days: {
     view: d => {
       const c = dayCounts(d);
+      // The program or version may have changed since a count was picked.
+      if(d.days && !c.options.some(o => o.n === d.days)){ d.days = null; d.weekdays = null; }
       if(!d.days){ const rec = c.options.find(o => o.recommended) || c.options[0]; if(rec){ d.days = rec.n; d.weekdays = defaultWeekdays(d, rec.n); } }
-      const program = PROGRAMS()[programKeyOf(d)].name, level = levelName(d.level);
+      const program = PROGRAMS()[programKeyOf(d)].name, level = isCourse(d) ? versionName(d) : levelName(d.level);
       const unav = c.unavailable.map(u => `${u.n} ${u.n === 1 ? "day" : "days"} (${u.reason.charAt(0).toLowerCase()}${u.reason.slice(1)})`);
       return { title: ts("onb.days.title"), sub: ts("onb.days.sub", { program, level }),
         html: (c.options.length === 1 ? `<p class="onb-help">${esc(ts("onb.days.only", { program, level, n: c.options[0].n }))}</p>` : "")
@@ -368,7 +388,7 @@ const STEPS = {
       const prev = layoutPreview(d);
       let note = "";
       if(prev && prev.blocked.length){
-        const alt = G.suggestWeekdays(programKeyOf(d), d.level, n, picked)[0];
+        const alt = G.suggestWeekdays(programKeyOf(d), levelOf(d), n, picked, { templateSet: versionOf(d) })[0];
         const sug = alt ? alt.filter(x => !picked.includes(x)).map(x => DAY3[x]).join(" or ") + " instead of " + picked.filter(x => !alt.includes(x)).map(x => DAY3[x]).join(" and ") : "another day";
         note = `<div class="swap-notice warn" role="note">${esc(ts("onb.which.clash", { short: prev.blocked[0].short || prev.blocked[0].long || "two hard sessions land back to back", suggestion: sug }))}</div>`;
       } else if(prev && prev.warned.length) note = `<div class="swap-notice info" role="note">${esc(ts("onb.which.warn", { short: prev.warned[0].short || prev.warned[0].long }))}</div>`;
@@ -421,11 +441,12 @@ const STEPS = {
       const list = d.gear || GYM_PRESET_ITEMS[d.preset];
       const key = programKeyOf(d);
       const eq = new Set(expandEquipment(gymList(d)) || GYM_PRESET_ITEMS.full);
+      const course = isCourse(d) && !eq.has("barbell");
       const hyroxNote = key === "hyrox" && (!eq.has("sled") || !eq.has("ski-erg"));
       let swapsNote = "";
       try{
         const { profile, state } = buildPlan(d, { withGymSwaps: false });
-        const gs = profile.equipment ? equipmentSwaps(state, profile, expandEquipment(profile.equipment), { level: d.level }) : [];
+        const gs = profile.equipment ? equipmentSwaps(state, profile, expandEquipment(profile.equipment), { level: levelOf(d) }) : [];
         const named = gs.filter(s => s.to).map(s => `${G.exerciseName(LIB(), s.from)} → ${G.exerciseName(LIB(), s.to)}`);
         if(named.length) swapsNote = `<div class="swap-notice info" role="note">${esc(ts(named.length === 1 ? "onb.gym.swaps.one" : "onb.gym.swaps", { n: named.length, list: named.join(", ") }))}</div>`;
       }catch{ swapsNote = ""; }
@@ -434,7 +455,8 @@ const STEPS = {
           + `<button type="button" class="linkbtn link-accent" id="onb-adjust" aria-expanded="${!!d.adjustOpen}">${esc(ts("onb.gym.adjust"))}${d.gearAdjusted ? ` · ${esc(ts("onb.gym.adjusted", { n: checkedCount(list) }))}` : ""}</button>`
           + (d.adjustOpen ? `<div class="onb-gear">${GEAR_GROUPS.map(g => `<div class="gear-grp"><div class="lbl">${esc(g.title)}</div>${g.items.map(it =>
               `<label class="check-row"><input type="checkbox" data-gear="${esc(it.id)}" ${list.includes(it.id) ? "checked" : ""}/><span>${esc(it.label)}</span></label>`).join("")}</div>`).join("")}</div>` : "")
-          + (hyroxNote ? `<p class="onb-help">${esc(ts("onb.gym.hyrox"))}</p>` : "") + swapsNote,
+          + (hyroxNote ? `<p class="onb-help">${esc(ts("onb.gym.hyrox"))}</p>` : "")
+          + (course ? `<div class="swap-notice warn" role="note">${esc(ts("onb.gym.course"))}</div>` : "") + swapsNote,
         next: { label: ts("common.next") } };
     },
     onPick: (d, f) => { if(f === "preset"){ d.gear = [...GYM_PRESET_ITEMS[d.preset]]; d.gearAdjusted = false; } },
@@ -531,8 +553,9 @@ const STEPS = {
       const names = optsSetup("onb.gym.presets");
       const lines = [
         `${prog.name}${key === "hyrox" ? ` · ${divisionLabel(settings.hyrox.division)}` : ""}`,
-        levelName(settings.tier === settings.strengthTier || !settings.strengthTier ? settings.tier : settings.strengthTier),
+        prog.course ? versionName(d) : levelName(settings.tier === settings.strengthTier || !settings.strengthTier ? settings.tier : settings.strengthTier),
         ts("onb.plan.days", { n: settings.daysPerWeek, days: fmtDays(settings.preferredWeekdays) }),
+        prog.course ? ts("onb.plan.course", { n: prog.course.weeks }) : null,
         settings.tier !== "beginner" && !(key === "hyrox" && d.raceDate) ? ts("onb.plan.blocks", { n: settings.blockWeeks }) : null,
         key === "hyrox" && d.raceDate ? ts("onb.plan.race", { date: fmtDate(d.raceDate) }) : null,
         key === "hybrid" ? ts(profile.runGoal.assumed ? "onb.plan.runGoal.assumed" : "onb.plan.runGoal", { goal: goalText(profile.runGoal) }) : null,
@@ -551,7 +574,8 @@ const STEPS = {
       }).join("");
       return { title: ts("onb.plan.title"),
         html: `<div class="card onb-summary">${lines.map(l => `<div class="small">${esc(l)}</div>`).join("")}</div>
-          <div class="lbl" style="margin:14px 0 6px">${esc(ts("onb.plan.week"))}</div><div class="card onb-week">${days}</div>`,
+          <div class="lbl" style="margin:14px 0 6px">${esc(ts("onb.plan.week"))}</div><div class="card onb-week">${days}</div>
+          ${state.events.some(e => e.type === "setWeek" && e.source === "start") ? `<p class="onb-help">${esc(ts("onb.plan.course.midWeek"))}</p>` : ""}`,
         next: { label: ts("onb.plan.start") },
         below: `<button type="button" class="linkbtn onb-link" id="onb-change">${esc(ts("onb.plan.change"))}</button>` };
     },
@@ -603,6 +627,7 @@ function maxRow(id, m){
 export function steps(){
   if(F.mode === "check") return upgradeSteps(F.d);
   const d = F.d;
+  if(isCourse(d)) return ["welcome", "program", "about", "days", "which", "gym", "plan"];
   return ["welcome", "program", "about", "level", "days", "which", ...(d.level && d.level !== "beginner" ? ["block"] : []), "gym", "maxes", "plan"];
 }
 const stepDef = id => STEPS[id] || UPGRADE_STEPS[id];

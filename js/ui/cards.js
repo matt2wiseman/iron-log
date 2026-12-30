@@ -9,7 +9,7 @@
 // enough. Drafts and set ticks use the same key.
 
 import * as G from "../gen/index.js";
-import { STATE, now, setTicksFor, maxes, position, currentPaces, activeProgram, weekPlan } from "../state.js";
+import { STATE, now, setTicksFor, maxes, position, currentPaces, activeProgram, weekPlan, dayPlan } from "../state.js";
 import { logLine } from "../engine/copytext.js";
 import { fmtTime } from "../engine/paces.js";
 import { cardFor, logForCard, lastLogFor } from "../engine/logbook.js";
@@ -103,7 +103,9 @@ const rep = (n, row) => Array.from({ length: Math.max(1, n || 1) }, () => ({ ...
 
 // The rows a lift card starts with: top set(s) then back-off sets where the
 // engine gives them, else sets x reps at the prescribed weight.
-function plannedLiftRows(rx){
+function plannedLiftRows(rx, last){
+  // Bodyweight: as many as you can, so last time's reps are the ones to beat.
+  if(rx.model === "bodyweight") return rep(rx.sets, {}).map((_, i) => ({ reps: rx.isTest ? '' : last?.setDetails?.[i]?.reps ?? last?.setDetails?.at(-1)?.reps ?? '', weight: '' }));
   // An AMRAP check-in starts with the reps blank: a prefilled "1" logged as
   // is would read as a one-rep max at the LP weight (release QA).
   if(rx.isTest && rx.testProtocol === "amrap") return rep(rx.sets, { reps: '', weight: rx.kg ?? '' });
@@ -121,6 +123,12 @@ function lastTimeBox(card, last){
     return `<div class="xsmall muted" style="margin-top:8px">${esc(t("card.lastTime.first", { exercise: card.name }))}</div>`;
   return '';
 }
+
+// How to do the lift. In a course (Intro to Lifting) it's what the card is
+// for, so it gets the full width and a readable size until the lift is logged.
+const inCourse = card => card.rx.courseWeek != null;
+const styleLine = card => card.rx.style && !inCourse(card) ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(card.rx.style)}</div>` : '';
+const howTo = (card, already) => card.rx.style && inCourse(card) && !already ? `<p class="small lh how-to">${esc(card.rx.style)}</p>` : '';
 
 function loggedLine(already){
   return `<div class="xsmall good logged-line" style="margin-top:10px">${esc(t("card.logged", { date: fmtDate(already.date), edited: already.editedAt ? " (edited)" : "" }))}</div>`;
@@ -193,6 +201,20 @@ function liftWeekBadge(card){
   return `<div class="xsmall" style="text-transform:uppercase;letter-spacing:0.03em;color:${card.isTest ? GOOD : '#8B8F96'};margin-top:4px">Week ${lp.weekIndex + 1} of ${lp.blockWeeks}${label}</div>`;
 }
 
+// A course changes its sets and reps as the weeks pass, so the next weight is
+// read from the next session that has the lift, not from the lift's own steps.
+function nextInCourse(card, log){
+  for(let i = 1; i <= 14; i++){
+    const day = dayPlan(G.addDays(card.planDate, i));
+    for(const x of day.sessions) for(const p of x.parts){
+      if(p.kind !== "lift" || p.lift !== card.lift || p.exercise !== card.exercise) continue;
+      const rx = p.prescription || {};
+      return { weight: rx.kg, delta: rx.kg == null ? null : Math.round((rx.kg - (topWeight(log) || 0)) * 10) / 10, outcome: rx.outcome, test: !!p.isTest, sets: rx.sets, reps: rx.reps };
+    }
+  }
+  return null;
+}
+
 function estimateLines(rx, card){
   if(rx.find && !rx.isTest){
     const total = (repsOf(rx.reps) || 0) + (rx.rir || 0);
@@ -227,7 +249,7 @@ export function liftCard(card){
   const already = loggedFor(card);
   const last = lastFor(card, already && already.id);
   const draft = draftFor(card.key);
-  const planned = plannedLiftRows(rx);
+  const planned = plannedLiftRows(rx, last);
   const base = already && already.setDetails && already.setDetails.length ? loggedRows(already, planned) : planned;
   const prefill = draft.rows || base;
   const logged = loggedCount(already, base);
@@ -240,15 +262,15 @@ export function liftCard(card){
       const program = activeProgram();
       const tm = maxes(card.planDate)[card.exercise];
       try{ cue = lpCue(rx, { logged: already, lastKg: topWeight(already),
-        next: G.nextLoad(card.exercise, STATE.logs.filter(l => l.date <= already.date), { block: program.blocks[rx.blockKey], lift: rx.lift, role: rx.role, tm: tm ? tm.kg : null, programKey: card.programKey }) }); }catch{ cue = null; }
+        next: program.course ? nextInCourse(card, already) : G.nextLoad(card.exercise, STATE.logs.filter(l => l.date <= already.date), { block: program.blocks[rx.blockKey], lift: rx.lift, role: rx.role, tm: tm ? tm.kg : null, programKey: card.programKey }) }); }catch{ cue = null; }
     } else cue = lpCue(rx, { lastKg });
   }
   const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
-        ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}
+        ${styleLine(card)}
         ${rirLine(rx)}${estimateLines(rx, card)}${cueLine(cue)}${needsBodyweight(rx)}${liftWeekBadge(card)}${postponedLine(card)}`;
   return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="sets"
       ${already?`data-logid="${esc(already.id)}" data-logged="${logged}"`:''}>
-    ${header(card, extra)}
+    ${header(card, extra)}${howTo(card, already)}
     ${already ? '' : lastTimeBox(card, last)}
     ${already ? loggedLine(already) : ''}${tickProgress(card.key, prefill.length, logged)}
     <div style="margin-top:12px">${setRows(card, prefill, { weight: !bodyweight, weightLabel: added ? "Added kg" : "Weight kg", logged, planned: planned.length })}</div>
@@ -275,10 +297,10 @@ export function accessoryCard(card){
   const prefill = draft.rows || base;
   const logged = loggedCount(already, base);
   const extra = `<div class="xsmall muted rx-line" style="margin-top:2px">${esc(rx.text || "")}</div>
-        ${rx.style ? `<div class="xsmall" style="margin-top:4px;color:#d6d3d1">${esc(rx.style)}</div>` : ''}${estimateLines(rx, card)}`;
+        ${styleLine(card)}${estimateLines(rx, card)}`;
   return `<div class="card" data-card="${esc(card.key)}" data-extype="sets"
       ${already?`data-logid="${esc(already.id)}" data-logged="${logged}"`:''}>
-    ${header(card, extra)}
+    ${header(card, extra)}${howTo(card, already)}
     ${already ? '' : lastTimeBox(card, last)}
     ${already ? loggedLine(already) : ''}${tickProgress(card.key, prefill.length, logged)}
     <div style="margin-top:12px">${setRows(card, prefill, { weight: showWeight, logged, planned: planned.length })}</div>
@@ -313,8 +335,8 @@ export function runCard(card, goal){
   const notesVal = draft.notes ?? (already ? already.notes || '' : '');
   const name = card.isTest ? (card.name && card.name !== "Run" ? card.name : "Time Trial") : card.name;
   const extra = `<div class="small rx-line" style="margin-top:4px;color:#d6d3d1;line-height:1.45">${esc(rx.text || "")}</div>
-        ${card.isTest || card.swapped ? '' : pacesLine(p)}
-        ${p && !card.isTest && !card.swapped ? `<div class="xsmall muted" style="margin-top:2px">${esc(pacesSource(p, goal))}</div>` : ''}`;
+        ${card.isTest || card.swapped || rx.noPace ? '' : pacesLine(p)}
+        ${p && !card.isTest && !card.swapped && !rx.noPace ? `<div class="xsmall muted" style="margin-top:2px">${esc(pacesSource(p, goal))}</div>` : ''}`;
   return `<div class="card ${card.isTest?'test':''}" data-card="${esc(card.key)}" data-extype="run"
       ${already?`data-logid="${esc(already.id)}"`:''}>
     ${header({ ...card, name }, extra)}

@@ -7,6 +7,7 @@ import { weekIdAt, addWeeks, weeksBetween, logWeekId, dateKeyOf, isDateKey } fro
 import { minTier, clamp } from "./util.js";
 import { templateFor, templateLayout } from "./adjacency.js";
 import { defaultLayout, layoutKey, weekLayoutKey } from "./scheduler.js";
+import { nextBlockIndex, courseWeek } from "./course.js";
 
 export const MAX_OVERDUE_WEEKS = 2;
 // Audit M7: the first overdue week repeats the test week (Today offers "Skip
@@ -88,7 +89,7 @@ function foldClock({ program, programKey, settings, events, logs, target, anchor
   const first = sorted[0];
   const raceWeekOf = (s) => (s.raceDate ? weekIdAt(isDateKey(s.raceDate) ? s.raceDate : dateKeyOf(s.raceDate)) : null);
 
-  let w = first.weekId, block = 0, blockStart, idx, L, layout, race = false, overdue = 0, implied = [];
+  let w = first.weekId, block = 0, blockStart, idx, L, layout, race = false, overdue = 0, implied = [], finished = 0;
   // A block whose week `index` is `atWeek`.
   const startBlock = (atWeek, index = 0) => {
     const start = addWeeks(atWeek, -index);
@@ -100,7 +101,12 @@ function foldClock({ program, programKey, settings, events, logs, target, anchor
     L = layout.length;
     blockStart = start; idx = index; overdue = 0;
   };
+  // The block after a test week. A course repeats from its later weeks, not
+  // from the start: someone who has just tested a 5-rep max doesn't go back
+  // to learning the moves.
+  const afterTest = (atWeek, done = true) => { block++; if (done) finished++; startBlock(atWeek, nextBlockIndex(program)); };
   const applyAnchor = (a) => {
+    if (a.type === "start" || a.weekIndex < nextBlockIndex(program)) finished = 0;
     if (a.type === "setWeek") {
       startBlock(a.weekId, Math.min(a.weekIndex, 11));
       if (idx >= L) idx = L - 1;
@@ -133,30 +139,35 @@ function foldClock({ program, programKey, settings, events, logs, target, anchor
     const type = layout[idx];
     const tested = tests.has(w);
     const early = tested && type !== "X" && type !== "R" && idx > 0;
-    if (w === target) return describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied, skippedNow: type === "X" && !tested && skipped.has(w) });
+    if (w === target) return describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied, finished, skippedNow: type === "X" && !tested && skipped.has(w) });
     // advance one week
     const last = idx >= L - 1;
-    if (type === "R" || early || (type === "X" && (tested || skipped.has(w)))) { block++; startBlock(addWeeks(w, 1), 0); }
+    if ((type === "X" && (tested || skipped.has(w))) || (early && program.course)) afterTest(addWeeks(w, 1));
+    else if (type === "R" || early) { block++; startBlock(addWeeks(w, 1), 0); }
     else if (type === "X" && last) {
       if (overdue < MAX_OVERDUE_WEEKS) overdue++;
-      else { implied.push({ type: "testSkipped", weekId: w, implied: true, ...(lift ? { lift } : {}) }); block++; startBlock(addWeeks(w, 1), 0); }
+      else { implied.push({ type: "testSkipped", weekId: w, implied: true, ...(lift ? { lift } : {}) }); afterTest(addWeeks(w, 1), false); }
     } else if (last) { block++; startBlock(addWeeks(w, 1), 0); }
     else idx++;
     w = addWeeks(w, 1);
   }
 }
 
-function describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied, skippedNow = false }) {
+function describe({ program, settings, events, target, block, blockStart, idx, L, layout, race, overdue, early, lift, implied, finished = 0, skippedNow = false }) {
   const s = settingsAt(settings, events, target);
   const testOpen = !early && layout[idx] === "X" && overdue >= OPEN_TEST_FROM;
   const type = early ? "X" : testOpen ? "W" : layout[idx];
   // An open-test week trains like the block's last build week.
   const buildIndex = type === "W" ? [...layout.slice(0, idx + 1)].filter((c) => c === "W").length : null;
   const flags = weekFlags(program, s.tier, buildIndex, { every: compWeekEvery(program, s.tier) });
+  const cw = courseWeek(program, { weekIndex: idx, weekType: type });
   return { block, blockId: `${program.key}:${blockStart}${lift ? ":" + lift : ""}`, startWeekId: blockStart, weekId: target,
     weekIndex: idx, weekType: type, buildIndex, flags, overdue: overdue > 0, overdueWeeks: overdue, testedEarly: early, ...(testOpen ? { testOpen: true } : {}),
     // The user skipped this test week's test (M7): the next block starts next week.
     ...(skippedNow ? { testSkipped: true } : {}),
+    // A course: its week, and whether its tests were done (or skipped by hand;
+    // weeks away don't count) at least once.
+    ...(cw != null ? { courseWeek: cw, courseDone: finished > 0 } : {}),
     blockWeeks: L, layout, race, tier: s.tier, ...(lift ? { lift } : {}), impliedEvents: implied.slice() };
 }
 
@@ -224,6 +235,7 @@ export function dayLayoutFor(state, s, { data, weekId } = {}) {
   const key = layoutKey(s.tier, s.daysPerWeek, set);
   const saved = (weekId && state.layoutOverrides?.[weekLayoutKey(key, weekId)]) || state.layoutOverrides?.[key];
   if (saved) return saved.map((d) => d.slice());
-  if (set !== "standard") return templateLayout(templateFor(program, s.tier, s.daysPerWeek, set));
-  return defaultLayout(state.program, s.tier, s.daysPerWeek, s.preferredWeekdays, { data }).layout;
+  // The classic week keeps its own days; every other set follows the person's.
+  if (set !== "standard" && program.templateSets?.[set]?.rulesMode === "warnOnly") return templateLayout(templateFor(program, s.tier, s.daysPerWeek, set));
+  return defaultLayout(state.program, s.tier, s.daysPerWeek, s.preferredWeekdays, { templateSet: set, data }).layout;
 }

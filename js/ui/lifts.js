@@ -67,7 +67,7 @@ function planLifts(){
   return out;
 }
 
-const hasRunning = () => weekPlan().some(d => d.sessions.some(x => x.parts.some(p => p.kind === "run")))
+const hasRunning = () => weekPlan().some(d => d.sessions.some(x => x.parts.some(p => p.kind === "run" && !(p.prescription || {}).noPace)))
   || !!STATE.profile.runGoal || !!G.latestTimeTrial(STATE.logs);
 
 function renderRunning(){

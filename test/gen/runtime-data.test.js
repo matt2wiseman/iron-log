@@ -48,7 +48,7 @@ test("ported rules agree with the validator on every program x tier x day count"
   const lib = spec.library;
   lib.byId = Object.fromEntries(lib.exercises.map((e) => [e.id, e]));
   let n = 0;
-  for (const k of V.PROGRAM_KEYS) for (const tier of V.TIERS) {
+  for (const k of V.PROGRAM_KEYS) for (const tier of V.tiersOf(spec.programs[k])) {
     const sets = [undefined, ...Object.keys(spec.programs[k].templateSets || {}).filter((s) => s !== "standard")];
     for (const set of sets) {
       const tpls = set ? spec.programs[k].templateSets[set].templates : spec.programs[k].tiers[tier].templates;

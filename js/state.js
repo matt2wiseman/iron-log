@@ -274,13 +274,14 @@ export function changePlan(change, { start = null, resetLayout = false } = {}){
 // or is set up the first time (first block this week, every max carried
 // over, on the same training days). Either way its swaps fit the person's gym
 // as it is now. dry: work it out without saving.
-export function changeProgram(key, { dry = false } = {}){
+// templateSet: the version of a course (Intro to Lifting) to follow.
+export function changeProgram(key, { dry = false, templateSet } = {}){
   const from = activeKey();
   if(key === from) return null;
   const o = { now: now(), logs: STATE.logs };
   let programStates = { ...STATE.programStates };
   if(programStates[from]) programStates[from] = G.pauseProgram(programStates[from], { ...o, settings: settingsFor(from) });
-  const r = ensureProgram({ profile: STATE.profile, programStates }, key, { now: o.now });
+  const r = ensureProgram({ profile: STATE.profile, programStates }, key, { now: o.now, templateSet });
   programStates = r.programStates;
   let res = { kind: null, paused: null, weeksAway: 0 };
   if(!r.created){

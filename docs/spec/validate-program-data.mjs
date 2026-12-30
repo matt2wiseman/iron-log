@@ -10,9 +10,11 @@ import { fileURLToPath } from "node:url";
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const DATA = path.join(HERE, "program-data");
 const LIB_PATH = path.join(HERE, "..", "research", "exercise-library.json");
-export const PROGRAM_KEYS = ["crossfit", "crossfitClass", "hyrox", "powerlifting", "strength", "hybrid"];
+export const PROGRAM_KEYS = ["crossfit", "crossfitClass", "hyrox", "powerlifting", "strength", "hybrid", "intro"];
 export const TIERS = ["beginner", "intermediate", "advanced", "elite"];
 export const tierIndex = (t) => TIERS.indexOf(t);
+// The levels a program has: all four, except a course (intro), which has its own.
+export const tiersOf = (p) => (p.course ? TIERS.filter((t) => p.tiers[t]) : TIERS);
 export const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export function loadAll(dir = DATA) {
@@ -117,7 +119,7 @@ export function liftBlockKey(program, tier, lift, role, { templateSet } = {}) {
   if (!l) return null;
   return l.block ?? l.rotation?.[0] ?? null;
 }
-const RUN_TAGS = { intervals: ["hardRun"], threshold: ["thresholdRun"], tempoLite: ["thresholdRun"], subThreshold: ["subThreshold"], longRun: ["longRun"], easy: ["aerobicEasy"], easyStrides: ["aerobicEasy"], crossTrain: ["aerobicEasy"], timeTrial: ["timeTrial"], sharpener: ["hardRun"] };
+const RUN_TAGS = { intervals: ["hardRun"], threshold: ["thresholdRun"], tempoLite: ["thresholdRun"], subThreshold: ["subThreshold"], longRun: ["longRun"], easy: ["aerobicEasy"], easyStrides: ["aerobicEasy"], crossTrain: ["aerobicEasy"], timeTrial: ["timeTrial"], sharpener: ["hardRun"], runWalk: ["aerobicEasy"] };
 export function closeTags(tags, rules) {
   let changed = true;
   while (changed) {
@@ -303,7 +305,7 @@ export function testCandidates(program, tier, template, days) {
   if (mode === "heavyBecomesTest") {
     days.forEach((d, di) => d.forEach((x) => {
       for (const p of partsForTier(program.sessions[x.session], tier)) {
-        if (p.kind === "lift" && (p.role === "heavy" || p.role === "test")) cands.push({ kind: "lift", lift: p.lift, key: x.key, part: p.id, day: di });
+        if (p.kind === "lift" && !p.noTest && (p.role === "heavy" || p.role === "test")) cands.push({ kind: "lift", lift: p.lift, key: x.key, part: p.id, day: di });
         if (p.kind === "conditioning" && program.testWeek.conditioningTests && program.conditioning[p.template]?.test)
           cands.push({ kind: program.conditioning[p.template].type === "run" ? "run" : "cond", key: x.key, part: p.id, day: di });
       }
@@ -457,7 +459,7 @@ export function validate({ programs, rules, loads, library }, { verbose = false,
     for (const [sk, s] of Object.entries(p.sessions)) for (const part of s.parts) {
       if (part.kind === "lift") {
         if (!p.lifts[part.lift]) errors.push(`${pk}.${sk}: lift ${part.lift} not in lifts`);
-        for (const t of TIERS) {
+        for (const t of tiersOf(p)) {
           if (!inTier(part, t) || (s.tiers && !s.tiers.includes(t))) continue;
           const set = s.templateSet;
           const bk = liftBlockKey(p, t, part.lift, part.role, { templateSet: set });
@@ -473,7 +475,7 @@ export function validate({ programs, rules, loads, library }, { verbose = false,
       } else if (part.kind === "accessory") { if (!part.exercise) errors.push(`${pk}.${sk}.${part.id}: accessory without exercise`); }
       else if (part.kind === "conditioning") { if (!p.conditioning?.[part.template]) errors.push(`${pk}.${sk}: conditioning ${part.template} missing`); }
       else if (part.kind === "skill") {
-        for (const t of TIERS) {
+        for (const t of tiersOf(p)) {
           if (!inTier(part, t) || (s.tiers && !s.tiers.includes(t))) continue;
           const sb = p.tiers[t].skills?.[part.skill];
           if (sb && !p.skillBlocks[sb]) errors.push(`${pk}: skill block ${sb} missing (${t})`);
@@ -486,7 +488,7 @@ export function validate({ programs, rules, loads, library }, { verbose = false,
   // 2. templates for every tier x day count
   let tplCount = 0;
   for (const [pk, p] of Object.entries(programs)) {
-    for (const t of TIERS) {
+    for (const t of tiersOf(p)) {
       const d = p.tiers[t]?.days;
       if (!d) { errors.push(`${pk}: tier ${t} missing`); continue; }
       if (d.min < 2 || d.max > 7 || d.min > d.max || d.recommended < d.min || d.recommended > d.max) errors.push(`${pk}.${t}: bad day limits ${JSON.stringify(d)}`);
@@ -511,11 +513,40 @@ export function validate({ programs, rules, loads, library }, { verbose = false,
     for (const [setKey, set] of Object.entries(p.templateSets || {})) for (const [n, id] of Object.entries(set.templates)) if (!p.templates[id]) errors.push(`${pk}: templateSet ${setKey} ${n} -> ${id} missing`);
   }
   info.push(`tier x day-count templates checked: ${tplCount}`);
+  // 2b. courses: every week has work in every session, the phases cover it, and
+  // each week's parts say what they need (js/gen/course.js).
+  for (const [pk, p] of Object.entries(programs)) {
+    const c = p.course;
+    if (!c) continue;
+    const weeks = Array.from({ length: c.weeks }, (_, i) => i + 1);
+    for (const w of weeks) if (!c.phases.some((x) => w >= x.from && w <= x.to)) errors.push(`${pk}: no phase covers week ${w}`);
+    if (!(c.repeatFrom >= 1 && c.repeatFrom < c.weeks)) errors.push(`${pk}: bad repeatFrom ${c.repeatFrom}`);
+    for (const v of c.versions) if (v.id !== "standard" && !p.templateSets?.[v.id]) errors.push(`${pk}: version ${v.id} has no template set`);
+    for (const k of Object.keys(p.templateSets || {})) {
+      const s = p.templateSets[k];
+      if (!c.versions.some((v) => v.id === k)) errors.push(`${pk}: template set ${k} has no version`);
+      for (let n = s.days.min; n <= s.days.max; n++) {
+        const tpl = p.templates[s.templates[n]];
+        if (!tpl) { errors.push(`${pk} ${k}: no template for ${n} days`); continue; }
+        if (tpl.days !== n || new Set(tpl.entries.map((e) => e.day)).size !== n) errors.push(`${pk} ${k} ${n}: template has the wrong number of days`);
+        if (new Set(tpl.entries.map((e) => e.key)).size !== tpl.entries.length) errors.push(`${pk} ${k} ${n}: duplicate entry key`);
+        for (const e of tpl.entries) if (!p.sessions[e.session]) errors.push(`${pk}: session ${e.session} missing`);
+      }
+    }
+    for (const [v, ks] of Object.entries(c.next)) for (const k of ks) if (!c.versions.some((x) => x.id === v) || !PROGRAM_KEYS.includes(k)) errors.push(`${pk}: next ${v} -> ${k}`);
+    for (const [sk, s] of Object.entries(p.sessions)) for (const w of weeks) {
+      const on = s.parts.filter((x) => !x.weeks || x.weeks.includes(w));
+      if (!on.some((x) => x.kind !== "note")) errors.push(`${pk}.${sk}: nothing to do in week ${w}`);
+      const ex = on.map((x) => (x.kind === "lift" ? p.lifts[x.lift].exercise : x.exercise)).filter(Boolean);
+      if (new Set(ex).size !== ex.length) errors.push(`${pk}.${sk}: an exercise twice in week ${w}`);
+    }
+    if (p.runProgressions?.runWalk && p.runProgressions.runWalk.weeks.length !== c.weeks) errors.push(`${pk}: run/walk plan is not ${c.weeks} weeks`);
+  }
   // 3. default layouts pass hard rules
   let layoutCount = 0;
   const lay = [];
   for (const [pk, p] of Object.entries(programs)) {
-    for (const t of TIERS) {
+    for (const t of tiersOf(p)) {
       const d = p.tiers[t].days;
       for (let n = d.min; n <= d.max; n++) {
         const tpl = templateFor(p, t, n);
@@ -528,12 +559,13 @@ export function validate({ programs, rules, loads, library }, { verbose = false,
       }
     }
     for (const [setKey, set] of Object.entries(p.templateSets || {})) {
-      for (const [n, id] of Object.entries(set.templates)) for (const t of TIERS) {
+      for (const [n, id] of Object.entries(set.templates)) for (const t of tiersOf(p)) {
         const tpl = p.templates[id];
         const r = evaluateLayout(p, rules, library, t, tpl, templateLayout(tpl), { templateSet: setKey });
         layoutCount++;
-        for (const b of r.blocks) errors.push(`${pk} ${setKey} ${t}: BLOCK ${b.ruleId}`);
-        if (t === "intermediate") for (const w of r.warns) warnings.push(`${pk} templateSet "${setKey}" (${t}, ${n}-day, rules warn-only): ${w.ruleId}${w.downgraded ? " (block downgraded)" : ""} ${w.a ?? ""}${w.b ? " -> " + w.b : ""} [${w.days.map((x) => WEEKDAYS[x]).join(",")}]: ${w.message}`);
+        for (const b of r.blocks) errors.push(`${pk} ${setKey} ${t} ${n}-day: BLOCK ${b.ruleId} ${b.a ?? ""}${b.b ? " -> " + b.b : ""}`);
+        if (r.skippedTests.length && p.course) errors.push(`${pk} ${setKey} ${t} ${n}-day: a test is skipped (${r.skippedTests.map((c) => c.lift).join(", ")})`);
+        if (t === "intermediate" || p.course) for (const w of r.warns) warnings.push(`${pk} templateSet "${setKey}" (${t}, ${n}-day, rules warn-only): ${w.ruleId}${w.downgraded ? " (block downgraded)" : ""} ${w.a ?? ""}${w.b ? " -> " + w.b : ""} [${w.days.map((x) => WEEKDAYS[x]).join(",")}]: ${w.message}`);
       }
     }
   }
@@ -544,15 +576,18 @@ export function validate({ programs, rules, loads, library }, { verbose = false,
   if (scanWeekdays) {
     let subsets = 0, unsolvable = 0;
     const examples = [];
-    for (const [pk, p] of Object.entries(programs)) for (const t of TIERS) {
-      const d = p.tiers[t].days;
-      for (let n = d.min; n <= d.max; n++) {
-        for (let mask = 0; mask < 128; mask++) {
-          const days = [0, 1, 2, 3, 4, 5, 6].filter((i) => mask & (1 << i));
-          if (days.length !== n) continue;
-          subsets++;
-          const r = defaultLayout(p, rules, library, t, n, days, { maxPermute: 5 });
-          if (r.blocked.length) { unsolvable++; if (examples.length < 6) examples.push(`${pk} ${t} ${days.map((x) => WEEKDAYS[x]).join("")}`); }
+    for (const [pk, p] of Object.entries(programs)) for (const t of tiersOf(p)) {
+      // A course's versions keep the person's weekdays too, so they are scanned as well.
+      for (const set of [null, ...(p.course ? Object.keys(p.templateSets || {}) : [])]) {
+        const d = set ? p.templateSets[set].days : p.tiers[t].days;
+        for (let n = d.min; n <= d.max; n++) {
+          for (let mask = 0; mask < 128; mask++) {
+            const days = [0, 1, 2, 3, 4, 5, 6].filter((i) => mask & (1 << i));
+            if (days.length !== n) continue;
+            subsets++;
+            const r = defaultLayout(p, rules, library, t, n, days, { maxPermute: 5, ...(set ? { templateSet: set } : {}) });
+            if (r.blocked.length) { unsolvable++; if (examples.length < 6) examples.push(`${pk} ${t} ${days.map((x) => WEEKDAYS[x]).join("")}`); }
+          }
         }
       }
     }
@@ -560,7 +595,7 @@ export function validate({ programs, rules, loads, library }, { verbose = false,
   }
   // 4. block plans 4..12
   let planCount = 0;
-  for (const [pk, p] of Object.entries(programs)) for (const t of TIERS) for (let L = 4; L <= 12; L++) {
+  for (const [pk, p] of Object.entries(programs)) for (const t of tiersOf(p)) for (let L = 4; L <= 12; L++) {
     for (const race of p.weekLayoutsRace ? [false, true] : [false]) {
       const s = weekLayout(p, t, L, { race });
       planCount++;
@@ -601,7 +636,7 @@ export function validate({ programs, rules, loads, library }, { verbose = false,
   if (Math.abs(0.9853 / (1 + 10 / 30) - 0.739) > 0.0005) errors.push("load table tail does not meet RTS at n=10");
   info.push("load table: strictly decreasing in reps+RIR up to 20 (flat beyond), continuous at n = 10, grid matches formula");
   // 6. weekly caps (informational)
-  for (const [pk, p] of Object.entries(programs)) for (const [tag, caps] of Object.entries(p.weeklyCaps || {})) for (const t of TIERS) {
+  for (const [pk, p] of Object.entries(programs)) for (const [tag, caps] of Object.entries(p.weeklyCaps || {})) for (const t of tiersOf(p)) {
     const d = p.tiers[t].days;
     for (let n = d.min; n <= d.max; n++) {
       const tpl = templateFor(p, t, n);

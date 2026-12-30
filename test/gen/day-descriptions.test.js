@@ -6,18 +6,21 @@ import assert from "node:assert/strict";
 const G = await import("../../js/gen/index.js");
 const D = G.defaultData();
 const TIERS = ["beginner", "intermediate", "advanced", "elite"];
+// Every program at every level it has, and every version of a course.
+const PLANS = Object.keys(D.programs).flatMap((key) => TIERS.filter((t) => D.programs[key].tiers[t]).flatMap((t) =>
+  [undefined, ...(D.programs[key].course ? Object.keys(D.programs[key].templateSets) : [])].map((set) => [key, t, set])));
 
 test("every offered day count has its own line, built from the template", () => {
   let n = 0;
-  for (const key of Object.keys(D.programs)) for (const tier of TIERS) {
-    const dc = G.validDayCounts(key, tier);
+  for (const [key, tier, templateSet] of PLANS) {
+    const dc = G.validDayCounts(key, tier, { templateSet });
     for (const o of dc.options) {
-      const line = G.describeDays(key, tier, o.n);
+      const line = G.describeDays(key, tier, o.n, { templateSet });
       assert.equal(o.description, line, `${key} ${tier} ${o.n}`);
       assert.match(line, new RegExp(`^${o.n} days: \\d+ [a-zA-Z ]+(, \\d+ [a-zA-Z ]+)*$`), line);
       assert.doesNotMatch(line, /undefined|NaN|null/);
       // The counts add up to the sessions in the template (a session can add two items).
-      const tpl = D.programs[key].templates[D.programs[key].tiers[tier].templates[o.n]];
+      const tpl = D.programs[key].templates[(templateSet ? D.programs[key].templateSets[templateSet] : D.programs[key].tiers[tier]).templates[o.n]];
       const items = tpl.entries.reduce((a, e) => a + G.sessionItems(D.programs[key], e.session).length, 0);
       const sum = [...line.split(": ")[1].matchAll(/(\d+) [a-zA-Z]/g)].reduce((a, m) => a + Number(m[1]), 0);
       assert.equal(sum, items, line);
@@ -38,9 +41,9 @@ test("the lines say what the week holds", () => {
 });
 
 test("lines differ between day counts of the same plan", () => {
-  for (const key of Object.keys(D.programs)) for (const tier of TIERS) {
-    const lines = G.validDayCounts(key, tier).options.map((o) => o.description.replace(/^\d+ days: /, ""));
+  for (const [key, tier, templateSet] of PLANS) {
+    const lines = G.validDayCounts(key, tier, { templateSet }).options.map((o) => o.description.replace(/^\d+ days: /, ""));
     // Two counts may share a mix (e.g. a PM session added); the count itself still differs.
-    assert.equal(new Set(G.validDayCounts(key, tier).options.map((o) => o.description)).size, lines.length);
+    assert.equal(new Set(G.validDayCounts(key, tier, { templateSet }).options.map((o) => o.description)).size, lines.length);
   }
 });

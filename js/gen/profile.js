@@ -2,11 +2,12 @@
 // decisions 1 and 3, amendments A1-A3). Pure: every change returns new
 // objects and dated events; nothing reads the clock.
 import { dataOf } from "./context.js";
-import { weekIdAt, addWeeks, dateKeyOf, isDateKey, weeksBetween } from "./dates.js";
-import { defaultLayout, layoutKey, layoutDays, weekLayoutKey } from "./scheduler.js";
+import { weekIdAt, addWeeks, dateKeyOf, isDateKey, weeksBetween, weekdayOf, planDateKey } from "./dates.js";
+import { defaultLayout, suggestWeekdays, layoutKey, layoutDays, weekLayoutKey } from "./scheduler.js";
 import { settingsAt, dayLayoutFor, positionAt } from "./position.js";
 import { prescribeKg } from "./loadtable.js";
 import { TIERS, tierIndex, minTier, median, clamp, clone, WEEKDAY_NAMES } from "./util.js";
+import { courseVersion } from "./course.js";
 
 export const DEFAULT_PROGRAM = "crossfit";
 export const OFFER_STANDARD_TEMPLATES = "standardTemplates";
@@ -15,22 +16,34 @@ export function defaultProfile() {
   return { schema: 2, bodyweightKg: null, sex: null, equipment: null, runGoal: null, activeProgram: DEFAULT_PROGRAM, programs: {} };
 }
 
-export function defaultProgramSettings(programKey, tier = "beginner", { sex = null, runTier = null, data } = {}) {
+// The day counts and templates settings use: the level's, or its version's.
+const planFor = (p, tier, templateSet) => (templateSet && templateSet !== "standard" && p.templateSets?.[templateSet]) || p.tiers[tier];
+
+// `templateSet`: a course version (Intro to Lifting: "cardio", "running").
+export function defaultProgramSettings(programKey, tier = "beginner", { sex = null, runTier = null, templateSet = "standard", data } = {}) {
   const p = dataOf(data).programs[programKey];
-  const t = p.tiers[tier];
-  const days = t.days?.recommended ?? 3;
-  const tpl = p.templates[t.templates?.[days]];
+  if (p.course && !p.tiers[tier]) tier = Object.keys(p.tiers)[0];
+  const set = p.course && p.templateSets?.[templateSet] ? templateSet : "standard";
+  const plan = planFor(p, tier, set), t = p.tiers[tier];
+  const days = plan.days?.recommended ?? 3;
+  const tpl = p.templates[plan.templates?.[days]];
   const s = { tier, daysPerWeek: days, preferredWeekdays: tpl ? [...new Set(tpl.entries.map((e) => e.day))].sort((a, b) => a - b) : [],
-    blockWeeks: clamp(t.defaultBlockWeeks ?? 6, 4, 12), templateSet: "standard", loadSet: sex === "female" ? "women" : "men" };
+    blockWeeks: clamp(p.course?.weeks ?? t.defaultBlockWeeks ?? 6, 4, 12), templateSet: set, loadSet: sex === "female" ? "women" : "men", ...(p.course ? { course: true } : {}) };
   if (programKey === "hybrid") Object.assign(s, { strengthTier: tier, runTier: runTier || tier, tier: minTier(tier, runTier || tier) });
   if (programKey === "hyrox") s.hyrox = { division: sex === "female" ? "womenOpen" : "menOpen", raceDate: null, goalSec: null };
   return s;
 }
 
 // A new program's state: its first block starts in the training week of `now`.
-export function newProgramState(programKey, { now, tms = {} } = {}) {
-  const at = new Date(now).toISOString();
-  return { program: programKey, events: [{ type: "start", at, weekId: weekIdAt(now) },
+// A course teaches something different every week, so one started mid-week
+// (`weekdays`: the training days, some already gone) runs its first week again
+// in full from Monday.
+export function newProgramState(programKey, { now, tms = {}, weekdays = null, data } = {}) {
+  const at = new Date(now).toISOString(), weekId = weekIdAt(now);
+  const today = weekdayOf(planDateKey(now));
+  const midWeek = dataOf(data).programs[programKey]?.course && (weekdays || []).some((d) => d < today);
+  return { program: programKey, events: [{ type: "start", at, weekId },
+    ...(midWeek ? [{ type: "setWeek", at, weekId: addWeeks(weekId, 1), weekIndex: 0, source: "start" }] : []),
     ...Object.entries(tms).map(([exercise, v]) => ({ type: "tmSet", at, exercise, kg: typeof v === "number" ? v : v.kg, source: "onboarding", ...(v.estimated ? { estimate: true } : {}) }))],
   swaps: [], layoutOverrides: {} };
 }
@@ -119,7 +132,7 @@ export function effectiveWeekFor(change, { now, logs = [], program } = {}) {
   const thisWeek = weekIdAt(now);
   if (isDateKey(change.weekId)) { const w = weekIdAt(change.weekId); return w > thisWeek ? w : thisWeek; }
   const loggedThisWeek = logs.some((l) => (!program || l.programKey === program) && weekIdAt(dateKeyOf(l.date)) === thisWeek);
-  if (change.type === "days" && !loggedThisWeek) return thisWeek;
+  if ((change.type === "days" || (change.type === "templateSet" && dataOf().programs[program]?.course)) && !loggedThisWeek) return thisWeek;
   return addWeeks(thisWeek, 1);
 }
 
@@ -155,7 +168,8 @@ export function previewPlanChange(state, profile, change, { now, logs = [], data
     lines.push("Paces update now; run doses change from next Monday.");
   } else if (change.type === "templateSet") {
     resetsLayout = true;
-    lines.push("Your week switches to the standard layout. Swaps and maxes stay.");
+    lines.push(p.course ? `Your week changes to "${courseVersion(p, { templateSet: change.templateSet })?.name}" ${from}. Your place in the block and your weights stay.`
+      : "Your week switches to the standard layout. Swaps and maxes stay.");
   }
   lines.push("Nothing you've already logged changes.");
   return { lines, effectiveOptions, effectiveWeekId: weekId, resetsLayout };
@@ -174,7 +188,7 @@ export function applyPlanChange(state, profile, change, { now, logs = [], data }
     for (const f of ["tier", "strengthTier", "runTier"]) if (change[f]) { ev[f] = change[f]; ps[f] = change[f]; }
     if (ps.strengthTier && ps.runTier) ps.tier = minTier(ps.strengthTier, ps.runTier);
   } else if (change.type === "days") {
-    ev.days = change.days; ev.preferredWeekdays = weekdaysFor(key, ps.tier, change.days, change.preferredWeekdays ?? ps.preferredWeekdays, { data });
+    ev.days = change.days; ev.preferredWeekdays = weekdaysFor(key, ps.tier, change.days, change.preferredWeekdays ?? ps.preferredWeekdays, { templateSet: ps.templateSet, data });
     ev.prev = { daysPerWeek: ps.daysPerWeek, preferredWeekdays: ps.preferredWeekdays };
     ps.daysPerWeek = ev.days; ps.preferredWeekdays = ev.preferredWeekdays;
   } else if (change.type === "raceDate") {
@@ -184,8 +198,16 @@ export function applyPlanChange(state, profile, change, { now, logs = [], data }
     ev.templateSet = change.templateSet; ev.prev = { templateSet: ps.templateSet, daysPerWeek: ps.daysPerWeek, preferredWeekdays: ps.preferredWeekdays };
     ps.templateSet = change.templateSet;
     const p = dataOf(data).programs[key];
-    if (change.templateSet === "standard" && !p.tiers[ps.tier]?.templates?.[ps.daysPerWeek]) {
-      const d = defaultProgramSettings(key, ps.tier, { data });
+    const plan = planFor(p, ps.tier, change.templateSet);
+    if ((change.templateSet === "standard" || p.course) && !plan?.templates?.[ps.daysPerWeek]) {
+      const d = defaultProgramSettings(key, ps.tier, { templateSet: change.templateSet, data });
+      // Another version of a course: the nearest day count it has, on as many
+      // of the same weekdays as fit.
+      if (p.course) {
+        const n = ps.daysPerWeek < plan.days.min ? plan.days.min : plan.days.max;
+        const own = suggestWeekdays(key, ps.tier, n, ps.preferredWeekdays || [], { templateSet: change.templateSet, limit: 1, data })[0];
+        if (own) { d.daysPerWeek = n; d.preferredWeekdays = own; }
+      }
       ps.daysPerWeek = d.daysPerWeek; ps.preferredWeekdays = d.preferredWeekdays;
       ev.days = d.daysPerWeek; ev.preferredWeekdays = d.preferredWeekdays;
       state = { ...state, events: [...state.events, { type: "days", at, weekId, days: d.daysPerWeek, preferredWeekdays: d.preferredWeekdays, prev: ev.prev }] };
@@ -199,11 +221,11 @@ export function applyPlanChange(state, profile, change, { now, logs = [], data }
 
 // Weekdays for `days` sessions: the given ones when they fit, else the
 // template's own days for that count.
-function weekdaysFor(programKey, tier, days, given, { data } = {}) {
+function weekdaysFor(programKey, tier, days, given, { templateSet, data } = {}) {
   const ok = Array.isArray(given) && given.length === days && new Set(given).size === days && given.every((d) => Number.isInteger(d) && d >= 0 && d <= 6);
   if (ok) return [...given].sort((a, b) => a - b);
   const p = dataOf(data).programs[programKey];
-  const tpl = p.templates[p.tiers[tier]?.templates?.[days]];
+  const tpl = p.templates[planFor(p, tier, templateSet)?.templates?.[days]];
   return tpl ? [...new Set(tpl.entries.map((e) => e.day))].sort((a, b) => a - b) : Array.from({ length: days }, (_, i) => i);
 }
 

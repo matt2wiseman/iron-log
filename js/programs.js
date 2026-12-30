@@ -5,7 +5,7 @@
 
 import { defaultData, defaultProgramSettings, newProgramState, templateForProgram, validDayCounts, defaultLayout, suggestWeekdays } from "./gen/index.js";
 import { PROGRAM_KEYS, TIERS } from "./gen/util.js";
-import { syncGymSwaps } from "./gym.js";
+import { syncGymSwaps, courseSwaps } from "./gym.js";
 
 export { PROGRAM_KEYS, TIERS };
 export const DEFAULT_PROGRAM = "crossfit";
@@ -52,13 +52,14 @@ export function addEventToAll(programStates, ev){
 export function carryDays(key, settings, from){
   const own = [...new Set((from && from.preferredWeekdays) || [])].filter(d => Number.isInteger(d) && d >= 0 && d <= 6).sort((a, b) => a - b);
   if(own.length < 2) return settings;
-  const counts = validDayCounts(key, settings.tier).options.map(o => o.n);
+  const set = { templateSet: settings.templateSet };
+  const counts = validDayCounts(key, settings.tier, set).options.map(o => o.n);
   if(!counts.length) return settings;
   const n = counts.reduce((best, c) => Math.abs(c - own.length) < Math.abs(best - own.length) ? c : best, counts[0]);
   let days = null;
   try{
-    if(n === own.length && !defaultLayout(key, settings.tier, n, own).blocked.length) days = own;
-    else days = suggestWeekdays(key, settings.tier, n, own, { limit: 1 })[0] || null;
+    if(n === own.length && !defaultLayout(key, settings.tier, n, own, set).blocked.length) days = own;
+    else days = suggestWeekdays(key, settings.tier, n, own, { ...set, limit: 1 })[0] || null;
   }catch{ days = null; }
   return days ? { ...settings, daysPerWeek: n, preferredWeekdays: days } : settings;
 }
@@ -67,23 +68,28 @@ export function carryDays(key, settings, from){
 // block in the training week of `now`, at `tier` (default: the active
 // program's tier, else beginner), with every max already known, on the
 // training days the person keeps now and with swaps for gear they don't have.
-export function ensureProgram({ profile, programStates }, key, { now, tier } = {}){
+// `templateSet`: the version of a course to follow (Intro to Lifting).
+export function ensureProgram({ profile, programStates }, key, { now, tier, templateSet } = {}){
   const p = programDef(key);
   if(!p) throw new Error(`unknown program ${key}`);
   let settings = profile.programs && profile.programs[key];
   let state = programStates && programStates[key];
+  if(p.course && templateSet && settings && (settings.templateSet || "standard") !== templateSet) settings = null;
   if(settings && state && templateFor(key, settings)) return { profile, programStates, created: false };
   const cur = profile.programs && profile.programs[profile.activeProgram];
   const t = TIERS.includes(tier) ? tier : (cur && TIERS.includes(cur.tier) ? cur.tier : "beginner");
   if(!settings || !templateFor(key, settings)){
-    settings = { ...defaultProgramSettings(key, p.tiers[t] ? t : "beginner", { sex: profile.sex || null }), ...(settings && settings.hyrox ? { hyrox: settings.hyrox } : {}) };
+    settings = { ...defaultProgramSettings(key, p.tiers[t] ? t : "beginner", { sex: profile.sex || null, templateSet }), ...(settings && settings.hyrox ? { hyrox: settings.hyrox } : {}) };
     if(cur && profile.activeProgram !== key) settings = carryDays(key, settings, cur);
   }
   if(!state){
-    state = newProgramState(key, { now });
+    state = newProgramState(key, { now, weekdays: settings.preferredWeekdays });
     state.events.push(...tmSeeds(programStates).map(e => ({ ...e })));
   }
   const nextProfile = { ...profile, programs: { ...(profile.programs || {}), [key]: settings } };
-  state = syncGymSwaps(state, nextProfile, { at: new Date(now).toISOString() }).state;
-  return { profile: nextProfile, programStates: { ...(programStates || {}), [key]: state }, created: true };
+  const at = new Date(now).toISOString();
+  const course = profile.activeProgram !== key && programDef(profile.activeProgram)?.course;
+  if(course && !(programStates && programStates[key])) state = courseSwaps(state, nextProfile, course.handover || {}, at);
+  state = syncGymSwaps(state, nextProfile, { at }).state;
+  return { profile: nextProfile, programStates: { ...(programStates || {}), [key]: state }, created: !(programStates && programStates[key]) };
 }

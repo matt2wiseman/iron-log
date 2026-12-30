@@ -28,6 +28,7 @@ export function cardRole(part){
   const rx = part.prescription || {};
   if(part.isTest) return "test";
   if(rx.deload) return "deload";
+  if(rx.plain) return null;     // a course: "Heavy" would be wrong for a first bar
   return part.role === "accessory" ? null : part.role;
 }
 
@@ -58,6 +59,8 @@ export function lpCue(rx, { lastKg = null, logged = null, next = null } = {}){
   if(logged){
     if(!next || next.weight == null) return null;
     if(next.retest) return { text: t("beg.retestNext", { kg: kgText(next.weight) }), tone: "warn" };
+    if(next.test) return { text: t("beg.nextTest", { kg: kgText(next.weight) }), tone: "good" };
+    if(next.outcome === "up" && next.reps && next.reps !== rx.reps) return { text: t("beg.allDone.reps", { sets: next.sets, reps: next.reps, kg: kgText(next.weight) }), tone: "good" };
     if(next.outcome === "up") return { text: t("beg.allDone", { kg: kgText(next.weight), inc: kgText(next.delta ?? 0) }), tone: "good" };
     if(next.outcome === "down") return { text: t("beg.missedTwice", { kg: kgText(lastKg ?? next.weight), lower: kgText(next.weight) }), tone: "warn" };
     return { text: t("beg.missed", { kg: kgText(next.weight) }), tone: "muted" };

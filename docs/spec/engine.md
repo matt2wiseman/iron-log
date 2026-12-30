@@ -9,6 +9,7 @@ The app now stores these shapes (see `js/store.js`, which validates and repairs 
 - **A1. Day notes** live in their own store key, `ironlog:dayNotes`, keyed by weekday name (`"Monday"` ... `"Sunday"`, max 1000 characters each). They are not `profile.dayNotes` indexed 0-6. Migration (§i row 16) leaves `dayNotes` as stored, `{}` for old data. The plain-text plan export reads the note by weekday name.
 - **A2. Run goal** is `profile.runGoal = { distanceM: 5000 | 10000 | 21097.5, timeSec }`, one per person, or `null` for the program's default goal. It is not `programs[*].run.goal`. Migration (§i row 4) writes `settings.run10k` there as `{ distanceM: 10000, timeSec }`. The `runGoal` timeline event still dates dose changes.
 - **A3. Equipment**: a missing or `null` `profile.equipment` means a full gym, and `[]` means no equipment (bodyweight only). §a.1 said `[]` meant everything. Migration writes `null`.
+- **A4. Courses** (2026-12-30). A program can be a one-off course with its own weeks: Intro to Lifting. See §c.7.
 
 `engine-vectors.json -> migration` predates A1-A3. Its tests apply these three changes to the expected output.
 
@@ -381,6 +382,19 @@ Block fields used by the engine: `model` (`lp`, `rirLoad`, `percent`, `double`, 
 | hybrid | all | `tierVariants.overrideDays` expanded into tier templates (`hy5b`, `hy5a`, `hy5e`...); beginner 3-day `replaceTypes` applied | data format has no override layer |
 | crossfitClass | `classic6` | new: the old CrossFit/Hyrox week (D24) | like-for-like migration |
 
+### c.7 Courses (Intro to Lifting, 2026-12-30)
+
+`course` on a program makes it a fixed run of weeks that ends in tests, instead of a block that repeats:
+
+`{ weeks: 8, repeatFrom: 5, versions[{ id, name, blurb }], phases[{ from, to, label, text }], next{ versionId: [programKey] }, handover{ exercise: [stand-ins] } }`
+
+- **Settings:** `course: true`, `blockWeeks` = `weeks`, one tier (`beginner`), and `templateSet` = the version id (`standard` gym only, `cardio`, `running`). `store.js` repairs all four. Each version has its own `days` and `templates` in `templateSets`, and unlike `classic` its weeks obey the scheduling rules.
+- **Weeks on a part:** `weeks: [1, 2]` limits a part to those course weeks, `byWeek: { "3": {...} }` changes its fields from that week on, `noTest` keeps a lift part out of the test planner, `rir` asks for easier accessory sets, `needs: "barbell"` shows a note only when the gym has one. `detailFind`, `detail` and `how` are the words on a barbell lift: finding a first weight, the warm-up, and how to do it.
+- **Progression** (`lp.byWeek`, `courseProgression`): a fold over this program's own logs. The week gives sets and reps; the weight goes up after a session with every rep done, stays after a miss and drops 10% after two misses in a row. Fewer reps next phase convert through the load table and are never lighter than a normal step. Old maxes are ignored. A test resets the weight to the tested max at the phase's reps and `startRir`.
+- **Position:** a mid-week start adds a `setWeek` (week 1, `source: "start"`) for the next Monday. After the tests, or a hand-skipped test week, the course restarts at `repeatFrom`; `courseWeek` is the week of the course and `courseDone` says the tests are behind them.
+- **Moving on:** `ensureProgram` swaps exercises listed in `handover` for ones the course taught (`origin: "course"`, an ordinary program swap) the first time the next program is made. Weekdays, gym, logs and tested maxes carry over as for any program change.
+- **Runs:** run kind `runWalk` has `noPace: true`; no pace or goal is shown.
+
 ---
 
 ## d. Prescription models
@@ -469,6 +483,7 @@ Rep range `[lo, hi]` from the part (default SH `[8, 12]`), RIR target `[1, 2]`, 
 - Weighted calisthenics (weighted pull-up, dips): TM is stored as **system mass** `bodyweight + added` (LIB `system` ratio). Prescribed `addedKg = roundDown(TM_sys x pct(reps + rir) - bodyweight, inc)`. Below 0 → bodyweight reps, and if the user cannot do the reps, the slot falls back to its skill block (`pullupStrict`). Without bodyweight: RIR-only (bodyweight reps; add 2.5 kg when every set hits reps at RIR ≥ 2) and the max is flagged "needs bodyweight". TM changes on tests only (old `prFromTestOnly`).
 - Skill blocks: `stages[]` are text prescriptions. Stage for build week `j` = `stages[round(j x (S - 1) / (nW - 1))]` (S stages; evenly sampled, first and last always used). D weeks repeat the previous stage at half the sets; X weeks use `test`. Graduation: when a logged test meets `graduate.target` on `graduate.metric`, the next block uses `graduate.next`.
 - Pure bodyweight accessories (`bodyweight: true`): reps progression only; load column hidden.
+- A main lift swapped for a pure bodyweight move (push-ups in a gym with no bar): `model` and `loadMode` `"bodyweight"`, the week's sets of as many good reps as possible short of failure, and a test is one all-out set. No weight, no max (2026-12-30).
 
 ### d.7 Running: VDOT paces (D15)
 

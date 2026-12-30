@@ -7,9 +7,10 @@ import hyrox from "./hyrox.js";
 import powerlifting from "./powerlifting.js";
 import strength from "./strength.js";
 import hybrid from "./hybrid.js";
+import intro from "./intro.js";
 import rules from "./rules.js";
 import loads from "./loads.js";
 import libraryRaw from "./library.js";
 
-export const programs = { crossfit, crossfitClass, hyrox, powerlifting, strength, hybrid };
+export const programs = { crossfit, crossfitClass, hyrox, powerlifting, strength, hybrid, intro };
 export { rules, loads, libraryRaw };

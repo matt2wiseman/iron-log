@@ -11794,6 +11794,36 @@
      "elite"
     ],
     "estimate": "rir-discovery"
+   },
+   {
+    "id": "db-romanian-deadlift",
+    "reason": "Same hinge with dumbbells, from standing instead of the floor. For a gym with no barbell.",
+    "focus": [
+     "hypertrophy",
+     "home-gym"
+    ],
+    "tierFit": [
+     "beginner",
+     "intermediate",
+     "advanced",
+     "elite"
+    ],
+    "estimate": "rir-discovery"
+   },
+   {
+    "id": "cable-pull-through",
+    "reason": "Hip hinge with a cable or band, when there's nothing heavy to lift from the floor. Not a deadlift substitute for testing.",
+    "focus": [
+     "hypertrophy",
+     "joint-friendly",
+     "home-gym"
+    ],
+    "tierFit": [
+     "beginner",
+     "intermediate",
+     "advanced"
+    ],
+    "estimate": "rir-discovery"
    }
   ],
   "sumo-deadlift": [

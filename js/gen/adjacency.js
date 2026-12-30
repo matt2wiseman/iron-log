@@ -35,7 +35,7 @@ export function liftBlockKey(program, tier, lift, role, { templateSet } = {}) {
   if (!l) return null;
   return l.block ?? l.rotation?.[0] ?? null;
 }
-export const RUN_TAGS = { intervals: ["hardRun"], threshold: ["thresholdRun"], tempoLite: ["thresholdRun"], subThreshold: ["subThreshold"], longRun: ["longRun"], easy: ["aerobicEasy"], easyStrides: ["aerobicEasy"], crossTrain: ["aerobicEasy"], timeTrial: ["timeTrial"], sharpener: ["hardRun"] };
+export const RUN_TAGS = { intervals: ["hardRun"], threshold: ["thresholdRun"], tempoLite: ["thresholdRun"], subThreshold: ["subThreshold"], longRun: ["longRun"], easy: ["aerobicEasy"], easyStrides: ["aerobicEasy"], crossTrain: ["aerobicEasy"], timeTrial: ["timeTrial"], sharpener: ["hardRun"], runWalk: ["aerobicEasy"] };
 export function closeTags(tags, rules) {
   let changed = true;
   while (changed) {
@@ -221,7 +221,7 @@ export function testCandidates(program, tier, template, days) {
   if (mode === "heavyBecomesTest") {
     days.forEach((d, di) => d.forEach((x) => {
       for (const p of partsForTier(program.sessions[x.session], tier)) {
-        if (p.kind === "lift" && (p.role === "heavy" || p.role === "test")) cands.push({ kind: "lift", lift: p.lift, key: x.key, part: p.id, day: di });
+        if (p.kind === "lift" && !p.noTest && (p.role === "heavy" || p.role === "test")) cands.push({ kind: "lift", lift: p.lift, key: x.key, part: p.id, day: di });
         if (p.kind === "conditioning" && program.testWeek.conditioningTests && program.conditioning[p.template]?.test)
           cands.push({ kind: program.conditioning[p.template].type === "run" ? "run" : "cond", key: x.key, part: p.id, day: di });
       }

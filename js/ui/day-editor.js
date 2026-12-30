@@ -117,7 +117,9 @@ export function weekCtx(){
 
 function dayInfo(d, i, program){
   const tags = d.sessions.flatMap(x => [...(x.tags || [])]);
-  const chips = M.chipLabels(G.dayFatigueChips(tags), G.defaultData().rules);
+  // A course's first weeks are light dumbbells: the session's "Heavy legs" chip isn't true yet.
+  const learning = program.course && !d.sessions.some(x => x.parts.some(p => p.kind === "lift"));
+  const chips = learning ? [] : M.chipLabels(G.dayFatigueChips(tags), G.defaultData().rules);
   let parts = 0, logged = 0, loggedTest = false;
   for(const x of d.sessions) for(const p of x.parts){
     if(p.kind === "note") continue;
@@ -131,6 +133,14 @@ function dayInfo(d, i, program){
 const chipHtml = chips => chips.length ? `<span class="tags">${chips.map(c => `<span class="tag">${esc(c)}</span>`).join("")}</span>` : "";
 const warnDays = ctx => new Set(ctx.accepted.flatMap(i => i.days || []));
 
+// A plan change waiting for Monday: the rows below are still this week's, so
+// say when the new week starts.
+const weekShape = s => JSON.stringify([s.tier, s.daysPerWeek, s.preferredWeekdays, s.templateSet]);
+function pendingLine(){
+  const next = G.addWeeks(thisWeekId(), 1);
+  return weekShape(weekSettings()) === weekShape(weekSettings(next)) ? "" : `<p class="small lh prog-pending">${esc(tp("prog.pending", { date: M.fmtDateKey(next) }))}</p>`;
+}
+
 export function renderWeek(ctx){
   const m = ed.moving;
   const wd = warnDays(ctx);
@@ -138,7 +148,7 @@ export function renderWeek(ctx){
     <div class="prog-sec-h"><h2 class="lbl" id="prog-week-t">${esc(tp("prog.week.title"))}</h2>
       ${ctx.custom ? `<span class="chip">${esc(tp("prog.week.custom"))}</span>` : ""}
       ${ctx.weekOnly ? `<span class="chip info">${esc(tp("prog.day.testWeekOnly"))}</span>` : ""}</div>
-    <div class="week">`;
+    ${pendingLine()}<div class="week">`;
   ctx.days.forEach(d => { h += m ? moveRow(ctx, d, m) : dayRow(ctx, d, wd.has(d.i)); });
   h += `</div>`;
   const resetOn = ctx.weekOnly || ctx.custom;

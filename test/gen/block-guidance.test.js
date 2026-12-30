@@ -30,6 +30,7 @@ test("the guidance line reads as advice", () => {
 });
 
 test("beginners have no block length in any program's default settings view", () => {
-  for (const key of Object.keys(D.programs)) assert.equal(G.isLinear(G.defaultProgramSettings(key, "beginner")), true, key);
+  // A course (Intro to Lifting) is the exception: it counts its weeks and ends in a test.
+  for (const key of Object.keys(D.programs)) assert.equal(G.isLinear(G.defaultProgramSettings(key, "beginner")), !D.programs[key].course, key);
   for (const key of Object.keys(D.programs)) assert.equal(G.isLinear(G.defaultProgramSettings(key, "intermediate")), false, key);
 });

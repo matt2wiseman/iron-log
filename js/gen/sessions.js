@@ -6,12 +6,14 @@ import * as A from "./adjacency.js";
 import { positionAt, settingsAt, dayLayoutFor } from "./position.js";
 import { trainingMaxes } from "./tm.js";
 import { paces as pacesFor, latestTimeTrial } from "./paces.js";
-import { activeSwaps, findSwap, swapKey, upgradeSwapKeys, resolveSwapEstimate } from "./swaps.js";
+import { activeSwaps, findSwap, swapKey, upgradeSwapKeys, resolveSwapEstimate, hasEquipment } from "./swaps.js";
+import { expandEquipment } from "./equipment.js";
 import { swapMovements, condSwapKey } from "./cond-swap.js";
 import { prescribeLift, prescribeAccessory, prescribeSkill, prescribeConditioning, prescribeRun, liftBlockFor } from "./prescribe.js";
 import { planDateKey, weekIdAt, weekdayOf, dateKeyOf, daysBetween, isDateKey, addDays } from "./dates.js";
 import { WEEKDAY_NAMES, memo } from "./util.js";
 import { isLinear } from "./progress.js";
+import { partsForWeek } from "./course.js";
 
 export const WEEK_LABEL = { W: "Build", D: "Deload", T: "Taper", X: "Test week", R: "Race week" };
 const planCache = new Map();
@@ -171,6 +173,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   if (pos?.overdue) out.overdueWeeks = pos.overdueWeeks;
   if (pos?.testOpen) out.testOpen = true;
   if (pos?.testSkipped) out.testSkipped = true;
+  if (pos?.courseWeek != null) out.courseWeek = pos.courseWeek;
   if (pos?.staggered) {
     const open = Object.values(pos.perLift).filter((p) => p.testOpen).map((p) => p.lift);
     const late = Object.values(pos.perLift).filter((p) => p.overdue && !p.testOpen && !p.testSkipped).map((p) => p.lift);
@@ -213,6 +216,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
   const loadSet = s.loadSet || (profile.sex === "female" ? "women" : "men");
   const hyroxDivision = s.hyrox?.division ?? null;
   const runTier = s.runTier || tier;
+  const gear = expandEquipment(profile.equipment);
 
   const race = raceDayFor(program, s, pos, dateKey);
   if (race) {
@@ -243,7 +247,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
     if (!session) return;
     const testSession = !!x.testSession;
     const parts = [];
-    for (const part of A.partsForTier(session, tier)) {
+    for (const part of partsForWeek(A.partsForTier(session, tier), pos.courseWeek)) {
       const slotId = `${programKey}:${x.session}:${part.id}`;
       const lift = part.lift;
       const wt = pos.staggered ? (lift ? testWeekType(lift) ?? "W" : "W") : pos.weekType;
@@ -253,7 +257,7 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
       const postponed = part.kind === "lift" && wt === "X" && !!postponeSwaps.length && !!findSwap(postponeSwaps, { key: swapKey(part, "program"), sessionKey: x.session, date: dateKey });
       const tested = !postponed && (wt === "X") && (x.testParts?.has(part.id) || (testSession && (part.role === "test" || part.test)));
       const ctxBase = { program, tier, pos: liftPos, weekType: wt, tested, logs, paces, library: D.library, loads: D.loads, loadSet, runTier, runGoal,
-        bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, beforeLowerTest, emphasis: s.emphasis, weekRuns, tmOf: (id) => tms[id]?.kg ?? null,
+        courseWeek: pos.courseWeek ?? null, bodyweightKg: profile.bodyweightKg ?? null, templateSet, hyroxDivision, beforeLowerTest, emphasis: s.emphasis, weekRuns, tmOf: (id) => tms[id]?.kg ?? null,
         swapFor: (k) => findSwap(allSwaps, { key: k, sessionKey: x.session, date: dateKey })?.exercise ?? null };
       let rx = null, exercise = part.exercise ?? null, swapped = null;
       if (part.kind === "lift") {
@@ -264,7 +268,8 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
         if (sw) swapped = { from: def, swapId: sw.id, scope: sw.scope };
         if (!bi.block && bi.skillKey) rx = prescribeSkill({ skill: bi.skillKey }, { ...ctxBase });
         else if (bi.block) {
-          const tmx = tms[exercise] ?? variationEstimate(program, part, exercise, tms, { data, bodyweightKg: profile.bodyweightKg ?? null });
+          // A course finds its own weights: a max from years ago is no guide.
+          const tmx = bi.block.lp?.byWeek ? null : tms[exercise] ?? variationEstimate(program, part, exercise, tms, { data, bodyweightKg: profile.bodyweightKg ?? null });
           rx = prescribeLift(part, { ...ctxBase, blockInfo: bi, ex: D.library.byId[exercise], tm: tmx?.kg ?? null, exerciseId: exercise });
           if (rx && tmx?.estimate) {
             rx.estimated = true;
@@ -285,9 +290,15 @@ export function sessionsForDate(state, profile, data, logs = [], date, { dayNote
         if (rx) ({ rx, exercise, swapped } = swapMovements(part, rx, { program, library: D.library,
           find: (id) => findSwap(allSwaps, { key: condSwapKey(id), altKeys: [condSwapKey(id, "session", x.session, part.id)], sessionKey: x.session, date: dateKey }) }));
       }
-      else if (part.kind === "note") rx = { kind: "note", text: part.text };
+      else if (part.kind === "note" && (!part.needs || hasEquipment({ equipment: [part.needs] }, gear))) rx = { kind: "note", text: part.text };
       if (!rx) continue;
       const ex = D.library.byId[exercise];
+      // Cues belong to the move they were written for. An accessory's always
+      // describe that exercise. A main lift's are mostly about the sets
+      // ("triples, full range") and carry over, but not from a pull-up ("dead
+      // hang to chin over bar") to the machine or dumbbell lift put in for it.
+      if (rx.style && swapped && (part.kind === "accessory" || (part.kind === "lift" && !!D.library.byId[swapped.from]?.bodyweight !== !!ex?.bodyweight))) rx = { ...rx, style: null };
+      if (pos.courseWeek != null && (part.kind === "lift" || part.kind === "accessory")) rx = { ...rx, courseWeek: pos.courseWeek };
       parts.push({ slotId: rx.isTest ? `${slotId}:test` : slotId, partId: part.id, kind: part.kind, lift: lift ?? null, role: rx.role ?? part.role ?? null, exercise,
         name: partName(program, part, rx, ex, exercise),
         ...(swapped ? { swapped } : {}), ...(postponed ? { postponed: true } : {}), ...(pos.staggered ? { weekType: wt } : {}), isTest: !!rx.isTest, prescription: rx });

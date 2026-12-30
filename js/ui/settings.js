@@ -21,7 +21,7 @@ import { divisionLabel, hyroxGoalSec } from "./onboarding.js";
 import { GEAR_GROUPS, GYM_PRESET_ITEMS, GYM_PRESET_ORDER, profileEquipment, itemChecked, checkedCount, toggleItem } from "./gear.js";
 import { renderDataGroup, attachDataGroup } from "./data-card.js";
 
-export const APP_VERSION = "2.0";
+export const APP_VERSION = "2.1";
 const STALE_BODYWEIGHT_DAYS = 56;   // 8 weeks
 
 const SEX_VALUES = ["female", "male", null];
@@ -74,7 +74,7 @@ function planGroup(){
   const s = settingsFor();
   return `<div class="grp-t">Your plan</div>
   <div class="list"><div class="li li-plan">
-    <div><div class="k">${esc(prog.name)}</div><div class="sub2">${esc(G.isLinear(s) ? `${s.daysPerWeek} days` : `${s.daysPerWeek} days · ${s.blockWeeks}-week blocks`)}</div></div>
+    <div><div class="k">${esc(prog.name)}</div><div class="sub2">${esc(prog.course ? `${(G.courseVersion(prog, s) || {}).name} · ${s.daysPerWeek} days` : G.isLinear(s) ? `${s.daysPerWeek} days` : `${s.daysPerWeek} days · ${s.blockWeeks}-week blocks`)}</div></div>
     <button class="linkbtn link-accent" id="plan-change">${esc(t("set.plan.change"))}${ICONS.chevron}</button>
   </div></div>`;
 }
@@ -108,6 +108,8 @@ function profileGroup(){
 
 function goalsGroup(){
   const g = runGoal();
+  // Intro to Lifting never uses a run pace, so don't ask for one.
+  if(activeProgram()?.course && g.isDefault) return "";
   const draft = goalDraft || { distanceM: g.distanceM, text: g.isDefault ? "" : fmtTime(g.timeSec) };
   const sec = parseTime(draft.text);
   const distLabels = opts("set.runGoal.dist").slice(0, GOAL_DISTANCES.length);

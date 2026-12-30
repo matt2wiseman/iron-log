@@ -20,7 +20,7 @@
 import { ARCHIVE_KEY, defaultProfile, defaultProgramSettings, localDateKey, personalRecords } from "./gen/index.js";
 import { isDateKey } from "./gen/dates.js";
 import { upgradeFromV1, freshData, withActiveProgram, SCHEMA_VERSION } from "./upgrade.js";
-import { PROGRAM_KEYS, TIERS, templateFor } from "./programs.js";
+import { PROGRAM_KEYS, TIERS, programDef, templateFor } from "./programs.js";
 
 export { SCHEMA_VERSION };
 export const PREFIX = "ironlog:";
@@ -353,15 +353,23 @@ const intIn = (v, lo, hi) => Number.isInteger(v) && v >= lo && v <= hi;
 // One program's settings (engine.md §a.2). Anything the engine can't build a
 // week from is reset to the program's defaults at the same level.
 function repairProgramSettings(key, s, where, note, sex){
-  const fresh = tier => defaultProgramSettings(key, TIERS.includes(tier) ? tier : "beginner", { sex });
+  const def = programDef(key), course = def.course;
+  const fresh = (tier, templateSet) => defaultProgramSettings(key, TIERS.includes(tier) && def.tiers[tier] ? tier : "beginner", { sex, templateSet: course ? templateSet : undefined });
   if(!isObj(s)){ note(`${where}: expected an object, got ${kind(s)} - reset to defaults`); return fresh("beginner"); }
   let n = s;
   const set = (k, val) => { if(n === s) n = { ...s }; if(val === undefined) delete n[k]; else n[k] = val; };
   if(!TIERS.includes(s.tier)){ set("tier", "beginner"); note(`${where}.tier: unknown ${JSON.stringify(s.tier)} - using beginner`); }
+  // A course has its own level and length, and a version it knows.
+  if(course){
+    if(!def.tiers[n.tier]) set("tier", Object.keys(def.tiers)[0]);
+    if(s.course !== true) set("course", true);
+    if(s.blockWeeks !== course.weeks) set("blockWeeks", course.weeks);
+    if(!course.versions.some(v => v.id === (s.templateSet || "standard"))){ set("templateSet", "standard"); note(`${where}.templateSet: unknown ${JSON.stringify(s.templateSet)} - using standard`); }
+  }
   ["strengthTier", "runTier"].forEach(k => { if(k in s && !TIERS.includes(s[k])){ set(k, n.tier); note(`${where}.${k}: unknown - using ${n.tier}`); } });
   const bw = toNumber(s.blockWeeks);
-  if(!Number.isInteger(bw)){ set("blockWeeks", 6); note(`${where}.blockWeeks: invalid ${JSON.stringify(s.blockWeeks)} - using 6`); }
-  else { const c = Math.min(12, Math.max(4, bw)); if(c !== s.blockWeeks){ set("blockWeeks", c); note(`${where}.blockWeeks: ${JSON.stringify(s.blockWeeks)} -> ${c}`); } }
+  if(!course && !Number.isInteger(bw)){ set("blockWeeks", 6); note(`${where}.blockWeeks: invalid ${JSON.stringify(s.blockWeeks)} - using 6`); }
+  else if(!course){ const c = Math.min(12, Math.max(4, bw)); if(c !== s.blockWeeks){ set("blockWeeks", c); note(`${where}.blockWeeks: ${JSON.stringify(s.blockWeeks)} -> ${c}`); } }
   if(typeof s.templateSet !== "string" || !s.templateSet){ set("templateSet", "standard"); note(`${where}.templateSet: missing - using standard`); }
   if(!LOAD_SETS.includes(s.loadSet)){ set("loadSet", sex === "female" ? "women" : "men"); note(`${where}.loadSet: fixed`); }
   if("hyrox" in s && s.hyrox != null){
@@ -378,13 +386,13 @@ function repairProgramSettings(key, s, where, note, sex){
   const days = toNumber(s.daysPerWeek);
   const wd = Array.isArray(s.preferredWeekdays) ? [...new Set(s.preferredWeekdays.filter(d => intIn(d, 0, 6)))] : null;
   if(!intIn(days, 1, 7) || !templateFor(key, { ...n, daysPerWeek: days })){
-    const d = fresh(n.tier);
+    const d = fresh(n.tier, n.templateSet);
     note(`${where}: no ${key} week for ${JSON.stringify(s.daysPerWeek)} days at ${n.tier} - reset to ${d.daysPerWeek} days`);
     return { ...d, ...(n.hyrox ? { hyrox: n.hyrox } : {}) };
   }
   if(days !== s.daysPerWeek) set("daysPerWeek", days);
   if(!wd || wd.length !== days){
-    const d = defaultProgramSettings(key, n.tier, { sex });
+    const d = fresh(n.tier, n.templateSet);
     set("preferredWeekdays", d.daysPerWeek === days ? d.preferredWeekdays : DAY_ORDER.slice(0, days).map((_, i) => i));
     note(`${where}.preferredWeekdays: didn't match ${days} days - reset`);
   } else if(wd.length !== s.preferredWeekdays.length) set("preferredWeekdays", wd);

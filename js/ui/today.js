@@ -19,6 +19,8 @@ import { t } from "./strings.js";
 import { openSheet } from "./sheet.js";
 import { openSwapSheet } from "./swap-sheet.js";
 import { startCheck } from "./onboarding.js";
+import { phaseOf, finishedCard, attachFinishedCard } from "./course.js";
+import { openProgramSheet } from "./program-plan.js";
 import { ts } from "./strings-setup.js";
 
 const isOpen = key => STATE.open[key] !== false;
@@ -94,12 +96,14 @@ function planBanner(day){
     if(day.testSkipped) return box("info", "refresh", "#7FA7D9", lead(t("today.test.skipped"), "#7FA7D9"));
     if(day.overdue) return box("warn", "refresh", ACCENT, lead(t("today.test.overdue"), ACCENT) + skip(null) + notTested);
     const plan = testPlan(weekPlan(day.weekId)) || "Tests through the week";
-    return box("test", "trend", GOOD, lead(t("today.test", { plan }), GOOD) + notTested);
+    return box("test", "trend", GOOD, lead(t(day.courseWeek ? "today.test.course" : "today.test", { plan }), GOOD) + notTested);
   }
   if(day.weekType === "D") return box("info", "trend", "#7FA7D9", lead(t("today.deload"), "#7FA7D9"));
   if(day.weekType === "T") return box("info", "trend", "#7FA7D9", lead(t("today.taper"), "#7FA7D9"));
   // Race week until race day; after it (or with the date cleared) the post-race card speaks.
   if(day.weekType === "R") return day.daysToRace >= 0 ? box("test", "flame", GOOD, lead(t("today.race"), GOOD)) : "";
+  const phase = day.courseWeek && !day.rest && phaseOf(day.courseWeek);
+  if(phase) return box("info", "trend", "#7FA7D9", lead(`${phase.label}. ${phase.text}`, "#7FA7D9"));
   return "";
 }
 function liftName(lift){
@@ -157,7 +161,9 @@ export function renderToday(){
     <div class="disp" style="font-size:24px;text-transform:uppercase;font-weight:600">${esc(dayName)}</div>
     <div class="small accent day-context">${esc(sub)}${day.rest ? '' : ` <button class="linkbtn" id="change-week-link" style="padding:0 0 0 4px;font-size:11px">${esc(t("today.changeWeek"))}</button>`}</div></div>`;
 
-  html += raceAfterCard() + (planBanner(day) || setupCard());
+  // The tests are done: the results card takes the test-week banner's place.
+  const finished = finishedCard({ dismissable: true });
+  html += raceAfterCard() + finished + (finished && day.weekType === "X" ? "" : planBanner(day) || setupCard());
 
   // Warm-up and rehab notes for this weekday, above the work.
   html += renderDayNotes(dayName, "today", !day.rest);
@@ -297,6 +303,9 @@ export function attachTodayHandlers(){
     });
   });
   const cw = document.getElementById('change-week-link');
+  // The day bar is wider than a phone: keep the open day in sight.
+  const bar = document.querySelector('.day-pills'), on = bar && bar.querySelector('.pill.active');
+  if(on) bar.scrollLeft = on.offsetLeft - bar.offsetLeft - (bar.clientWidth - on.offsetWidth) / 2;
   if(cw) cw.onclick = () => { STATE.tab = "program"; render(); document.getElementById('week-control')?.scrollIntoView({ block: "start" }); };
   // Swap and the swap badge's Change link (ux §4.1).
   document.querySelectorAll('[data-swap-card]').forEach(b => {
@@ -310,6 +319,7 @@ export function attachTodayHandlers(){
   });
   const setup = document.getElementById('setup-continue');
   if(setup) setup.onclick = () => startCheck();
+  attachFinishedCard(openProgramSheet, renderMain);
   const raceOk = document.getElementById('race-after-ok');
   if(raceOk) raceOk.onclick = () => { changePlan({ type: "raceDate", date: null }); renderMain(); };
   const dismiss = document.getElementById('setup-dismiss');

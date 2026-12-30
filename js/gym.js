@@ -61,6 +61,23 @@ export function gymSwapRecords(list, at){
     exercise: s.to, from: s.original || s.from, origin: "gym", at }));
 }
 
+// Moving on from a course (Intro to Lifting): moves it never got to, like
+// pull-ups, start as one it did teach. Ordinary program swaps, so they show on
+// the card and can be changed back. `handover`: { exercise: [stand-ins] }.
+export function courseSwaps(state, profile, handover, at){
+  const LIB = G.defaultData().library, equipment = G.expandEquipment(profile.equipment);
+  const out = [], seen = new Set((state.swaps || []).map(sw => sw.key));
+  for(const { part, exercise } of plannedExercises(state.program, (profile.programs || {})[state.program] || {})){
+    const key = G.swapKey(part, "program");
+    if(!handover[exercise] || seen.has(key)) continue;
+    const to = handover[exercise].find(id => LIB.byId[id] && G.hasEquipment(LIB.byId[id], equipment));
+    if(!to) continue;
+    seen.add(key);
+    out.push({ id: `course-${Date.parse(at).toString(36)}-${out.length}`, scope: "program", key, exercise: to, from: exercise, origin: "course", at });
+  }
+  return out.length ? { ...state, swaps: [...(state.swaps || []), ...out] } : state;
+}
+
 // Bring a program's gym swaps in line with the person's equipment: swaps made
 // for the old gym go once the original exercise is possible again, and
 // anything the gym still rules out gets one. Swaps the person made are only

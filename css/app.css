@@ -299,3 +299,16 @@ body.sheet-open { overflow: hidden; }
 .ex-row .ex-plan { margin-top: 2px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .ex-row .ex-last { margin-top: 6px; color: var(--text2); overflow-wrap: anywhere; }
 .ex-row .ex-best { margin-top: 2px; }
+
+/* Intro to Lifting: the "finished" card and its next programs (js/ui/course.js) */
+.course-done { border: 1.5px solid var(--good); }
+.course-res { margin-top: 8px; }
+.course-res-row { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; border-bottom: 1px solid var(--sub); }
+.course-res-row:last-child { border-bottom: 0; }
+.opt.course-next { display: block; margin-top: 8px; }
+.course-next-b { display: flex; flex-direction: column; gap: 3px; }
+.course-next .nm { font: 600 15px 'Oswald', sans-serif; text-transform: uppercase; letter-spacing: 0.02em; }
+.course-next .nm .chip { font-family: 'Inter', sans-serif; text-transform: none; letter-spacing: 0; }
+.course-next .how { font-size: 13px; color: var(--text2); line-height: 1.4; }
+.prog-versions { margin: 6px 0 10px 14px; padding-left: 10px; border-left: 2px solid var(--sub); display: flex; flex-direction: column; gap: 6px; }
+.how-to { margin: 8px 0 0; color: var(--text2); }

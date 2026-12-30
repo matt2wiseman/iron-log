@@ -4,7 +4,9 @@
 
 // Is this program's level the linear one (no block length, no tests)? Hybrid
 // sets strength and running levels apart; it is linear only when both are.
-export const isLinear = (settings) => !!settings && settings.tier === "beginner"
+// A course (Intro to Lifting) is for beginners but does count its weeks and
+// end in a test, so it isn't linear.
+export const isLinear = (settings) => !!settings && !settings.course && settings.tier === "beginner"
   && (settings.strengthTier ?? "beginner") === "beginner" && (settings.runTier ?? "beginner") === "beginner";
 
 // "{n} sessions in a row with every rep done" (ux §3.1): the main-lift logs

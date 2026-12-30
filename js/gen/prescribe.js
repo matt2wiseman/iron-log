@@ -8,6 +8,7 @@ import { loadPct, prescribeKg, roundDown, incrementFor, setRir, EMPTY_BAR_KG, te
 import { daysBetween, dateKeyOf } from "./dates.js";
 import { liftBlockKey } from "./adjacency.js";
 import { fillPaceTokens, mmss } from "./paces.js";
+import { testRir } from "./tm.js";
 import { r05, clamp } from "./util.js";
 
 export const FIND_RIR = 3;
@@ -57,10 +58,30 @@ function phaseRow(block, alloc, j, nW) {
 
 // One lift part. ctx = { program, tier, pos, role, tested, tm, bodyweightKg, ex, weekType, logs, templateSet, liftKey }.
 export function prescribeLift(part, ctx) {
+  const rx = loadedLift(part, ctx);
+  return ctx.ex?.bodyweight && !ctx.ex?.addedLoad ? bodyweightLift(rx, ctx.ex) : rx;
+}
+
+// A main lift done as a bodyweight move (push-ups for the bench press in a
+// gym without a bar) has no weight to find, and a fixed 3 x 5 is too easy for
+// one person and too hard for the next. So: the week's sets, each to a couple
+// of reps short of failure, and a test is one all-out set.
+function bodyweightLift(rx, ex) {
+  const { top, backoff, find, pct, style, ...rest } = rx;
+  const out = { ...rest, model: "bodyweight", loadMode: "bodyweight", kg: null, reps: null, amrap: true, perSide: !!ex.perSide,
+    sets: rx.isTest ? 1 : rx.sets, rir: rx.isTest ? null : clamp(rx.rir ?? 2, 1, 5), ...(rx.isTest ? { testProtocol: "amrap" } : {}) };
+  return { ...out, text: liftText(out) };
+}
+
+function loadedLift(part, ctx) {
   const { program, tier, pos, tm, ex } = ctx;
   const { block } = ctx.blockInfo;
   const weekType = ctx.weekType;
   const role = ctx.tested ? "test" : part.role === "test" ? "heavy" : part.role;
+  // A course's own words, for barbell lifts: how to find a first weight, else
+  // the warm-up, with how to do the lift while it's new.
+  const barbell = (ex?.equipment || []).includes("barbell");
+  const cueFor = (first) => (ctx.courseWeek == null || !barbell ? null : [first ? part.detailFind : part.detail, part.how].filter(Boolean).join(" ") || null);
   const style = (s) => s || null;
   const model = tier === "beginner" && block.beginnerModel ? block.beginnerModel : block.model;
   const lm = ex?.bodyweight && ex?.addedLoad ? "addedLoad" : ex?.loadMode === "rir" ? "rir" : "tm";
@@ -104,10 +125,11 @@ export function prescribeLift(part, ctx) {
       // LP training never moves the max). Floor: LP weight + one increment.
       const lpr = linearProgression({ ...part, role: "heavy" }, block, ctx);
       const from = lpr.lastKg ?? lpr.kg;
-      const lpTarget = from == null ? null : lpr.lpKg(from + lpr.incNow);
+      // A course's next weight already has the step up in it.
+      const lpTarget = block.lp?.byWeek ? lpr.kg : from == null ? null : lpr.lpKg(from + lpr.incNow);
       if (lpTarget != null) target = target == null ? lpTarget : Math.max(target, lpTarget);
     }
-    return finish({ isTest: true, testProtocol: proto, sets: 1, reps, kg: target, style: block.test?.style || null });
+    return finish({ isTest: true, testProtocol: proto, sets: 1, reps, kg: target, style: barbell ? block.test?.style || null : block.test?.styleOther || block.test?.style || null });
   }
 
   // Double progression lifts (beginner press) use the accessory rule.
@@ -115,7 +137,7 @@ export function prescribeLift(part, ctx) {
     const ph = block.phases?.[0] || {};
     return finish(doubleProgression({ sets: ph.sets ?? 3, reps: block.progression?.repRange ?? ph.reps ?? [6, 8] }, ex, ctx.logs, { tm, weekType, program, stepKg: block.progression?.stepKg, style: ph.style }));
   }
-  if (model === "lp") { const lpr = linearProgression(part, block, ctx); return lpWeek(finish(lpr), ctx, block, lpr.stageSets); }
+  if (model === "lp") { const lpr = linearProgression(part, block, ctx); const cue = cueFor(lpr.kg == null); const out = lpWeek(finish(cue ? { ...lpr, style: cue } : lpr), ctx, block, lpr.stageSets); return block.lp?.byWeek ? { ...out, plain: true } : out; }
 
   const phases = block.phases || [];
   if (!phases.length) return finish({ sets: 3, reps: 5, rir: 2, kg: kgFor(loadPct(5, 2)) });
@@ -291,6 +313,7 @@ function barFloor(ex, logs, exerciseId) {
   return floor;
 }
 export function linearProgression(part, block, ctx) {
+  if (block.lp?.byWeek) return courseProgression(part, block, ctx);
   const { tm, ex } = ctx;
   const lp = block.lp || {};
   const stages = lp.liftOverrides?.[part.lift]?.stages || lp.stages || (block.phases || []).map((p) => ({ sets: pick(p.sets, 0), reps: repsLo(p.reps) }));
@@ -356,6 +379,55 @@ export function linearProgression(part, block, ctx) {
 }
 const LIGHT_WEEKS = new Set(["D", "T", "X", "R"]);
 
+// Linear progression inside a course, where the week sets the sets and reps
+// (3 x 8, then 3 x 5) rather than the person's misses. The weight is a fold
+// over this course's own logs, each judged by the target it was logged
+// against: every rep done adds an increment, two misses in a row take 10% off.
+// When the reps change, the same effort at the new reps is worked out from the
+// load table, and fewer reps are never lighter than a normal step up. There is
+// no starting weight: the first session finds it. A 5-rep max test resets it:
+// training carries on a little under what was tested, not at the test weight.
+function courseProgression(part, block, ctx) {
+  const { ex } = ctx;
+  const lp = block.lp;
+  const table = lp.liftOverrides?.[part.lift]?.byWeek || lp.byWeek;
+  const week = ctx.courseWeek ?? Infinity;
+  const st = table.filter((x) => x.from <= week).pop() || table[0];
+  const startRir = lp.startRir ?? 3, resetFactor = lp.resetFactor ?? 0.9;
+  const inc = lp.increment?.[part.lift] || [incrementFor(ex), incrementFor(ex)];
+  const step = Math.min(incrementFor(ex), ...inc.filter((x) => x > 0));
+  const floor = barFloor(ex, ctx.logs, ctx.exerciseId);
+  const lpKg = (kg) => Math.max(floor, roundDown(kg, step));
+  const role = lpRole(part.role), programKey = ctx.programKey ?? ctx.program?.key ?? null;
+  const logs = (ctx.logs || []).filter((l) => l.exercise === ctx.exerciseId && (l.isTest ? l.lift === part.lift : lpRole(l.role) === role && !LIGHT_WEEKS.has(l.weekType))
+    && (!programKey || l.programKey === programKey) && Array.isArray(l.setDetails) && l.setDetails.some((s) => s.weight > 0))
+    .sort((a, b) => (a.date < b.date ? -1 : a.date > b.date ? 1 : 0));
+  let kg = null, misses = 0, missedEver = false, outcome = "start";
+  const top = (l) => Math.max(...l.setDetails.map((s) => s.weight || 0));
+  const target = (l) => (l.reps > 0 ? l.reps : Math.min(...l.setDetails.map((s) => s.reps || 0)));
+  for (const l of logs) {
+    if (l.isTest) {
+      const max = Math.max(...l.setDetails.filter((s) => s.weight > 0 && s.reps > 0).map((s) => s.weight / loadPct(s.reps, testRir(s, l))));
+      if (max > 0) { kg = lpKg(max * loadPct(st.reps, startRir)); misses = 0; outcome = "start"; }
+      continue;
+    }
+    const w = top(l);
+    const hit = typeof l.hitTarget === "boolean" ? l.hitTarget : l.setDetails.every((s) => (s.reps || 0) >= target(l));
+    if (hit) { kg = lpKg(w + (missedEver ? inc[1] : inc[0])); misses = 0; outcome = "up"; }
+    else if (++misses >= 2) { kg = lpKg(w * resetFactor); misses = 0; missedEver = true; outcome = "down"; }
+    else { kg = w; missedEver = true; outcome = "same"; }
+  }
+  const last = logs.filter((l) => !l.isTest).pop();
+  if (last && outcome !== "start" && target(last) !== st.reps) {
+    const same = lpKg(top(last) * loadPct(st.reps, startRir) / loadPct(target(last), startRir));
+    if (st.reps > target(last)) kg = Math.min(kg, same);
+    else if (outcome === "up") kg = Math.max(kg, same);
+  }
+  const lastOf = { lastKg: last ? top(last) : null, lastReps: last ? Math.min(...last.setDetails.map((s) => s.reps || 0)) : null };
+  return Object.defineProperties({ sets: st.sets, reps: st.reps, rir: null, kg, lpStage: table.indexOf(st) + 1, outcome, ...lastOf },
+    { incNow: { value: missedEver ? inc[1] : inc[0] }, lpKg: { value: lpKg }, startRir: { value: startRir }, stageSets: { value: st.sets } });
+}
+
 // LP in deload, taper, test and race weeks (audit P9, D38): the stage's reps
 // with fewer sets; D at startRir + 3 and X/R at startRir + 4 (by the load
 // table ratio from the LP weight), T at the same weight. No AMRAP or retest.
@@ -414,6 +486,10 @@ export function doubleProgression(part, ex, logs = [], { tm = null, weekType = "
 
 export const EASY_RIR = 6;
 export function liftText(rx) {
+  if (rx.model === "bodyweight") {
+    const side = rx.perSide ? " each side" : "";
+    return rx.isTest ? `1 set of as many good reps as possible${side}` : `${rx.sets} ${rx.sets === 1 ? "set" : "sets"} of as many good reps as you can${side}, stopping with ${rx.rir} left`;
+  }
   if (rx.isTest) {
     if (rx.testProtocol === "repMax") return `${rx.reps}RM test${rx.kg ? ` - aim for ${kgText(rx.kg)}` : ""}`;
     if (rx.loadMode === "addedLoad") return `Max added weight for 1 rep${rx.kg ? ` - aim for +${kgText(rx.kg)}` : ""}`;
@@ -438,7 +514,9 @@ export function liftText(rx) {
 // Accessory part (§d.5).
 export function prescribeAccessory(part, ctx) {
   const ex = ctx.ex;
-  const r = doubleProgression({ sets: part.sets, reps: part.reps }, ex, ctx.logs, { tm: ctx.tm, weekType: ctx.weekType, program: ctx.program });
+  const r = doubleProgression({ sets: part.sets, reps: part.reps }, ex, ctx.logs, { tm: ctx.courseWeek != null ? null : ctx.tm, weekType: ctx.weekType, program: ctx.program });
+  // A course can ask for easier sets than the usual 2 reps in reserve.
+  if (part.rir != null) r.rir = Math.max(r.rir, part.rir);
   const out = { kind: "accessory", role: part.role || "accessory", loadMode: part.bodyweight || ex?.bodyweight ? "bodyweight" : "rir", ...r,
     repUnit: part.unit || ex?.repUnit || "reps", perSide: !!(part.perSide ?? ex?.perSide), style: part.detail || null };
   if (out.loadMode === "bodyweight") { out.kg = null; out.find = false; }
@@ -572,6 +650,18 @@ function scaleVolume(params, f) {
   return done;
 }
 
+// A run/walk session (Intro to Lifting): run and walk minutes by course week,
+// by feel, with no paces. The last week is one run without stopping.
+function runWalk(cfg, week) {
+  const w = cfg.weeks[Math.max(0, Math.min(cfg.weeks.length, week) - 1)];
+  const wu = cfg.warmupWalkMin ?? 5, cd = cfg.cooldownWalkMin ?? 5;
+  const span = (m) => (m % 1 ? (m < 1 ? `${m * 60} sec` : `${Math.floor(m)} min ${Math.round((m % 1) * 60)} sec`) : `${m} min`);
+  const main = w.continuous ? `run ${w.continuous} min without stopping` : `${w.reps} x (run ${span(w.run)}, walk ${span(w.walk)})`;
+  // The last walk runs into the cool-down.
+  const minutes = w.continuous || w.reps * w.run + (w.reps - 1) * w.walk;
+  return { minutes, runMin: w.continuous || w.reps * w.run, text: `Walk ${wu} min, then ${main}, then walk ${cd} min. ${cfg.note || ""}`.trim() };
+}
+
 // Hybrid run part (§d.8).
 const floor5 = (x) => Math.floor(x / 5) * 5;
 export function prescribeRun(part, ctx) {
@@ -600,6 +690,7 @@ export function prescribeRun(part, ctx) {
   const ladder = (lad) => (lad || [[0, 3]]).filter(([t]) => t <= p + 1e-9).pop()?.[1] ?? 3;
   const base = { kind: "run", run: kind, exercise: "run", isTest: false };
   const trim = weekType === "W" ? qualityTrim(kind, ctx) : null;
+  if (kind === "runWalk") return { ...base, easy: true, noPace: true, ...runWalk(rp.runWalk, ctx.courseWeek ?? pos.weekIndex + 1) };
   if (weekType === "X" && kind !== "timeTrial" && !ctx.tested) {
     const m = Math.round((dose(rp.easy?.doseMin?.[tier]) ?? 30) * vf * (program.weekTypes?.X?.easyFactor ?? 0.7));
     return { ...base, easy: true, minutes: m, text: `${m} min easy @ ${P("E")}` };
