@@ -1,7 +1,7 @@
 // Prescription text and chips shown on exercise cards, from the engine's
 // prescriptions (js/gen sessionsForDate parts). Pure string builders.
 
-import { ACCENT, GOOD, esc } from "./html.js";
+import { esc } from "./html.js";
 import { t } from "./strings.js";
 
 const ROLE_LABEL = { heavy: "Heavy", medium: "Medium", light: "Light", volume: "Volume", test: "Test", deload: "Deload",
@@ -10,17 +10,7 @@ const ROLE_LABEL = { heavy: "Heavy", medium: "Medium", light: "Light", volume: "
 export function roleChip(role, { linear = false } = {}){
   const label = role === "test" && linear ? "Check-in" : ROLE_LABEL[role] ?? role;
   if(!role || !label) return '';
-  const bg = role === "heavy" ? ACCENT : role === "test" ? GOOD : role === "volume" ? "#3B5B7A" : role === "deload" ? "#2D5D8A" : "#26292E";
-  const fg = role === "heavy" || role === "test" ? "#121316" : role === "volume" || role === "deload" ? "#DCE8F4" : "#9CA0A7";
-  return `<span class="chip" style="background:${bg};color:${fg};margin-left:6px;vertical-align:2px">${esc(label)}</span>`;
-}
-
-// The grey chip for loads that come from an estimate rather than a logged or
-// tested max (or no max at all yet).
-export function estimateChip(rx){
-  if(rx.find) return `<span class="chip" style="margin-left:6px;vertical-align:2px">${esc(t("card.find"))}</span>`;
-  if(rx.estimated) return `<span class="chip" style="margin-left:6px;vertical-align:2px">${esc(t("card.estimatedMax"))}</span>`;
-  return '';
+  return `<span class="chip ${["heavy", "test", "volume", "deload"].includes(role) ? role : "plain"}">${esc(label)}</span>`;
 }
 
 // The role chip a card shows: tests, deloads and the prescription's role.
@@ -44,8 +34,7 @@ export function rirLine(rx){
   else if(r >= 5) words = `${r}+ reps left in the tank - should feel easy`;
   else words = `about ${r} reps left in the tank`;
   const near = (rx.role === "heavy" || rx.role === "volume") && r <= 1.5 && rx.kg;
-  const color = near ? ACCENT : '#9CA0A7';
-  return `<div class="xsmall" style="margin-top:4px;color:${color}">Target: ${esc(words)}${near ? `. If the first set moves slowly, drop 2.5-5kg for the rest.` : ''}</div>`;
+  return `<div class="tank ${near ? "near" : ""}">${esc(words.charAt(0).toUpperCase() + words.slice(1))}${near ? `. If the first set moves slowly, drop 2.5-5 kg for the rest.` : ''}</div>`;
 }
 
 const kgText = kg => `${Math.round(kg * 10) / 10}`;
@@ -79,6 +68,5 @@ export function lpCue(rx, { lastKg = null, logged = null, next = null } = {}){
 
 export function cueLine(cue){
   if(!cue) return '';
-  const color = cue.tone === "good" ? GOOD : cue.tone === "warn" ? ACCENT : '#9CA0A7';
-  return `<div class="xsmall lp-cue" style="margin-top:6px;color:${color}">${esc(cue.text)}</div>`;
+  return `<div class="lp-cue ${cue.tone === "good" ? "good" : cue.tone === "warn" ? "accent" : ""}">${esc(cue.text)}</div>`;
 }

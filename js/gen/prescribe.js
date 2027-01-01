@@ -160,7 +160,7 @@ function loadedLift(part, ctx) {
     rir = r05(v.rirStart + (v.rirEnd - v.rirStart) * t); pct = null;
     if (Array.isArray(v.sets)) sets = Math.round(v.sets[0] + (v.sets[v.sets.length - 1] - v.sets[0]) * t);
     sets = adj(sets);
-    return dropWeek(finish({ sets, reps, rir, kg: kgFor(loadPct(reps, rir) * (v.loadFactor ?? 1)), style: v.style || null }), ctx, { kgFor, lf: v.loadFactor ?? 1, block, part });
+    return dropWeek(finish({ sets, reps, rir, kg: kgFor(loadPct(reps, rir) * (v.loadFactor ?? 1)), style: v.style || null, ...lighter(v.loadFactor) }), ctx, { kgFor, lf: v.loadFactor ?? 1, block, part });
   }
   const aux = { kgFor, lf, block, part };
   if (row.ph.topSet && role === "heavy") {
@@ -179,7 +179,7 @@ function loadedLift(part, ctx) {
       backoff = { sets: bs(pick(row.ph.sets ?? 3, row.k)), reps: bReps, rir: bRir, kg: kgFor(loadPct(bReps, bRir) * lf) };
       if (backoff.kg != null && topKg != null) backoff.kg = Math.min(backoff.kg, topKg);
     }
-    return dropWeek(finish({ sets: 1 + backoff.sets, reps: row.ph.topSet.reps, rir, kg: topKg, top, backoff, style: style(row.ph.style) }), ctx, aux);
+    return dropWeek(finish({ sets: 1 + backoff.sets, reps: row.ph.topSet.reps, rir, kg: topKg, top, backoff, style: style(row.ph.style), ...lighter(lf) }), ctx, aux);
   }
   if (role === "medium") {
     // block.mediumSetsDelta: extra medium-day sets (audit M5, fitted to the
@@ -197,8 +197,12 @@ function loadedLift(part, ctx) {
     kg = kgFor(loadPct(repsLo(reps), rir ?? 2) * lf);
     if (role === "light" && tm && kg != null && lm !== "addedLoad") kg = Math.min(kg, prescribeKg(0.75 * tm, ex));
   }
-  return dropWeek(finish({ sets, reps, rir: percent ? null : rir, pct: percent ? Math.round((pct ?? 0) * 1000) / 1000 : null, kg, style: style(row.ph.style) }), ctx, aux);
+  return dropWeek(finish({ sets, reps, rir: percent ? null : rir, pct: percent ? Math.round((pct ?? 0) * 1000) / 1000 : null, kg, style: style(row.ph.style), ...lighter(lf) }), ctx, aux);
 }
+
+// Work made lighter on purpose (a paused or tempo phase) says by how much, so
+// an estimated max doesn't read it as lost strength (engine/trend.js).
+const lighter = (lf) => (lf > 0 && lf !== 1 ? { loadFactor: lf } : {});
 
 // D / T / X(light) / R adjustments (§d.3 week types). aux = { kgFor, lf,
 // block, part } from prescribeLift: kgFor(pct) rounds like the build week

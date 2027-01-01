@@ -212,7 +212,7 @@ export function finishCheck(d){
   endFlow();
   invalidate();
   STATE.tab = "today";
-  STATE.selectedDay = todayDay();
+  STATE.selectedDay = todayDay(); STATE.weekOffset = 0;
   render();
   window.scrollTo(0, 0);
   snackbar(ts("set.plan.updated"));

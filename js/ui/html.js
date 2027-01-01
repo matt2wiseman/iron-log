@@ -1,7 +1,6 @@
-// Shared HTML helpers: escaping, icons, colours and small fragments.
+// Shared HTML helpers: escaping, icons and small fragments. Colours live in
+// css/app.css as tokens; markup uses classes, not hex values.
 // Pure string builders - safe to import in Node.
-
-export const ACCENT = "#E4572E", GOOD = "#7FB069";
 
 // Escape text for HTML content and quoted attribute values alike.
 export function esc(s){
@@ -56,7 +55,10 @@ export function fmtDay(date, now = new Date()){
 export const ICONS = {
   calendar: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>`,
   chevron: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18l6-6-6-6"/></svg>`,
-  dumbbell: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6.5 6.5 17.5 17.5M2 8l4-4M22 16l-4 4M6 4l2 2M18 18l2 2M4 12h2M18 12h2M7 9l1.5 1.5M15.5 13.5 17 15"/></svg>`,
+  chart:`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v14a2 2 0 0 0 2 2h14"/><path d="m8 14 3.5-4 3 2.5L20 7"/></svg>`,
+  plan: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 6h10M4 12h16M4 18h7"/><path d="m17 16 2 2 3-4"/></svg>`,
+  more: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>`,
+  dumbbell: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6.5 7v10M17.5 7v10M3 9.5v5M21 9.5v5M6.5 12h11"/></svg>`,
   notebook: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 6a2 2 0 0 1 2-2h13a1 1 0 0 1 1 1v15a1 1 0 0 1-1 1H4a2 2 0 0 1-2-2V6z"/><path d="M6 4v18"/></svg>`,
   flame: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 14.5A2.5 2.5 0 0 0 11 17a2.5 2.5 0 0 0 2.5-2.5c0-1.38-.5-2-1-3-1.072-2.143-.224-4.054 2-6 .5 2.5 2 4.9 4 6.5 2 1.6 3 3.5 3 5.5a7.5 7.5 0 1 1-15 0c0-1.153.433-2.294 1-3a2.5 2.5 0 0 0 2.5 2.5z"/></svg>`,
   plus: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></svg>`,
@@ -75,8 +77,31 @@ export const ICONS = {
   trash: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6"/></svg>`,
 };
 
-export function iconSpan(name,size,color){
+export function iconSpan(name, size, color = "currentColor"){
   return `<span style="width:${size}px;height:${size}px;color:${color};display:inline-flex">${ICONS[name]}</span>`;
+}
+
+// The small chevron that turns when its row opens.
+export const chev = (open = false) => `<span class="chev-s ${open ? "open" : ""}" aria-hidden="true">${ICONS.chevron}</span>`;
+
+// The title at the top of a tab, with an optional line under it and a control
+// on the right.
+export function pageHead(title, sub = "", right = ""){
+  return `<header class="page-h"><div><h1>${esc(title)}</h1>${sub ? `<p>${esc(sub)}</p>` : ""}</div>${right}</header>`;
+}
+
+// The engine's prescription and log text in the app's typography: "5 x 4 @
+// 72.5kg (RIR 2.5)" reads "5 \u00d7 4 @ 72.5 kg". Effort has its own line on the
+// card, in plain words. Copied text keeps the engine's plain characters.
+export function pretty(text){
+  return String(text ?? "")
+    .replace(/\s*\(RIR [^)]*\)/g, "")
+    .replace(/(\d) ?x (?=\d)/g, "$1 \u00d7 ")
+    .replace(/(\d) ?@ ?(?=\+?\d)/g, "$1 @ ")
+    .replace(/(\d)kg\b/g, "$1 kg")
+    .replace(/ kg x (?=\d)/g, " kg \u00d7 ")
+    .replace(/reps in reserve/g, "reps left in the tank")
+    .replace(/ - (?=find your|aim for)/g, " \u00b7 ");
 }
 
 // Numeric input tuned for phones: decimal keypad, no spinner, no leading zero.
@@ -88,10 +113,10 @@ export function numInput(cls, value, placeholder, extra){
 // Collapsible section.
 export function section(key, title, subtitle, bodyHtml, open){
   return `<div class="section">
-    <div class="section-head" data-section="${esc(key)}">
-      <div class="titles"><div class="t">${title}</div><div class="s">${subtitle}</div></div>
-      <span class="chev ${open?'open':''}">${ICONS.chevron}</span>
-    </div>
+    <button type="button" class="section-head" data-section="${esc(key)}" aria-expanded="${!!open}">
+      <span class="titles"><span class="t">${title}</span><span class="s">${subtitle}</span></span>
+      <span class="chev ${open?'open':''}" aria-hidden="true">${ICONS.chevron}</span>
+    </button>
     ${open ? `<div class="section-body">${bodyHtml}</div>` : ''}
   </div>`;
 }

@@ -16,7 +16,8 @@ import { syncGymSwaps } from "./gym.js";
 
 export const STATE = {
   tab: "today",
-  selectedDay: DAY_ORDER[G.weekdayOf(G.planDateKey(new Date()))],   // a weekday of the current training week; its date is dateFor(day)
+  selectedDay: DAY_ORDER[G.weekdayOf(G.planDateKey(new Date()))],   // a weekday of the week being viewed; its date is selectedDate()
+  weekOffset: 0,         // the week Today shows: 0 is this week, -1 last week, 1 next week
   // ---- stored (schema 2, see store.js) ----
   profile: {},           // the person and their programs' settings; profile.activeProgram is the plan
   programStates: {},     // { programKey: { events, swaps, layoutOverrides } }
@@ -30,6 +31,7 @@ export const STATE = {
   // ---- screen state ----
   loaded: false,
   open: {},              // collapsible section state, by section key (default open)
+  openCards: {},         // { cardKey: bool } - exercises opened or closed by hand on Today
   editingLift: null,
   editingJournal: null,  // id of the journal note being edited on the Log tab
   logSearch: "",
@@ -53,6 +55,9 @@ export const todayKey = () => G.planDateKey(now());
 export const thisWeekId = () => G.weekIdAt(now());
 // The date of a weekday in the current training week.
 export const dateFor = (day, weekId = thisWeekId()) => G.addDays(weekId, Math.max(0, DAY_ORDER.indexOf(day)));
+// The week and date Today is showing (the arrows move a week at a time).
+export const viewWeekId = () => G.addWeeks(thisWeekId(), STATE.weekOffset || 0);
+export const selectedDate = () => dateFor(STATE.selectedDay, viewWeekId());
 export const dayOfDate = key => DAY_ORDER[G.weekdayOf(key)];
 export const todayDay = () => dayOfDate(todayKey());
 
@@ -128,7 +133,7 @@ export function planPositionOf(data, at = now()){
 
 // The data a logbook operation works on, and its context.
 export function book(){ return { logs: STATE.logs, journal: STATE.journal }; }
-export function ctx(){ return { now: now(), day: STATE.selectedDay, date: dateFor(STATE.selectedDay) }; }
+export function ctx(){ return { now: now(), day: STATE.selectedDay, date: selectedDate() }; }
 
 // ---------- Persistence ----------
 function save(key, value){ invalidate(); return store.set(key, value); }
@@ -462,7 +467,8 @@ export function rollover(){
   if(day === seen.day && week === seen.week) return false;
   invalidate();
   if(STATE.selectedDay === seen.today) STATE.selectedDay = todayDay();
-  if(week !== seen.week) refreshWeekScoped();
+  if(week !== seen.week){ STATE.weekOffset = 0; refreshWeekScoped(); }
+  STATE.openCards = {};
   STATE.drafts = {};      // typed values belong to the day they were typed on
   dayChangeListeners.forEach(fn => fn());
   markSeen();

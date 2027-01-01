@@ -20,6 +20,22 @@ Phase 3 of `docs/PLAN.md`. Companion mock: [`ux-mock.html`](./ux-mock.html) (ope
 
 ---
 
+## 0. What changed in 2.2 (2027-01-01)
+
+Where this section and a later one disagree, this one wins. The mock and the later sections still describe the 2.1 look.
+
+- **Taps.** Four taps or fewer is the aim for anything done often, not a rule. Setup keeps every step, and changes to the plan keep their preview and confirm.
+- **Look.** One typeface (Inter, served from `fonts/`), sentence case, nothing under 12 px, flat rows in one card per group. Colours are the tokens at the top of `css/app.css`; no hex values in the JS. Orange means "do this" or "you are here", green means done.
+- **Today.** One row per exercise. The circle logs it as planned, tapping the row opens it, and the next one opens after a log. The arrows show last week (which can be logged, and is dated on its planned day) and the weeks ahead (preview only).
+- **Undo, not pop-ups.** Deleting or changing an entry happens at once and offers Undo.
+- **Log.** A list per day. Any entry opens to correct or delete.
+- **Exercise history** (`js/ui/history-sheet.js`). Opens from "Last time" on a card, a row in Lifts, or an entry in Log. It shows the max, an estimated max from the last 28 days (a dash when nothing was logged in them), the best set, a chart and every session.
+  - The estimate (`js/engine/trend.js`) is the best set of each session, counting the reps the plan asked to leave in the tank. That target is worked out again from the plan for that day. Work the plan made lighter on purpose (`loadFactor`) is scaled back up. With no plan to go by it assumes 2 reps left. Sets over 12 reps are left out.
+  - It is information only. It never changes a max or a planned weight.
+- **WOD.** A WOD with a result goes into the history when it is saved.
+
+---
+
 ## 1. Information architecture
 
 ### Recommendation: five tabs, with plan settings in Program and personal settings in a new Settings tab

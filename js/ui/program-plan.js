@@ -29,10 +29,8 @@ export function renderSummary(ctx){
   const line = p.course ? courseSummary(p, { ...s, daysPerWeek: ctx.n }) : G.isLinear(s)
     ? tp("prog.summary.beginner", { n: ctx.n })
     : tp("prog.summary", { level: tierName(ctx.s.tier), n: ctx.n, weeks: ctx.s.blockWeeks });
-  return `<div class="prog-sum">
-    <div class="prog-sum-t"><h2 class="disp prog-name">${esc(p.name)}</h2><p class="small muted2">${esc(line)}</p></div>
-    <button class="btn btn-ghost auto prog-changeplan">${esc(tp("prog.changePlan"))}</button>
-  </div>`;
+  return `<header class="page-h prog-sum"><div><h1 class="prog-name">${esc(p.name)}</h1><p>${esc(line)}</p></div>
+    <button type="button" class="btn btn-ghost auto prog-changeplan" aria-label="${esc(tp("prog.changePlan"))}">${esc(tp("common.change"))}</button></header>`;
 }
 
 // One dimmed line in place of the summary and block card while moving.
@@ -113,7 +111,7 @@ export function renderBlock(ctx){
 }
 
 // The week picker (was confirm()): tap a week, then confirm.
-function openChangeWeek(ctx){
+export function openChangeWeek(ctx = weekCtx()){
   const pos = ctx.pos;
   const rows = pos.staggered ? Object.entries(pos.perLift || {}).map(([lift, lp]) => ({ lift, lp })) : [{ lift: null, lp: pos }];
   const st = { pick: null };
@@ -184,7 +182,7 @@ const row = (id, label, value) => `<button class="prog-row" data-plan="${id}"><s
 export function renderPlanSettings(ctx){
   const key = ctx.key, s = settingsFor();
   const hybrid = key === "hybrid" && s.strengthTier && s.runTier;
-  let h = `<section class="prog-plan" id="prog-plan" aria-labelledby="prog-plan-t"><h2 class="lbl" id="prog-plan-t">${esc(tp("plan.title"))}</h2><div class="prog-rows">`;
+  let h = `<section class="prog-plan" id="prog-plan" aria-labelledby="prog-plan-t"><h2 id="prog-plan-t">${esc(tp("plan.title"))}</h2><div class="prog-rows">`;
   h += row("program", tp("settings.row.program"), ctx.program.name);
   // A course has one level and one length; what can change is what it includes.
   if(ctx.program.course) h += row("version", tp("plan.row.version"), (G.courseVersion(ctx.program, s) || {}).name || "");
@@ -491,7 +489,7 @@ function classicFirst(){
 export function attachPlan(ctx){
   const q = s => document.querySelector(s);
   const go = q(".prog-changeplan");
-  if(go) go.onclick = () => { const el = q("#prog-plan"); if(el) el.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); const f = q("#prog-plan .prog-row"); if(f) f.focus({ preventScroll: true }); };
+  if(go) go.onclick = () => programSheet(ctx);
   const re = q(".prog-race-edit");
   if(re) re.onclick = () => openSettingsRow("raceDate");
   const cw = q(".prog-changeweek");

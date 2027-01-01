@@ -81,6 +81,13 @@ function setFields(card, valid){
   };
 }
 
+// The list is kept newest first. An entry for an earlier week (Today can look
+// back) goes in at its own date, not on top.
+function withLog(logs, entry){
+  const at = logs.findIndex(l => !(l.date > entry.date));
+  return at < 0 ? [...logs, entry] : [...logs.slice(0, at), entry, ...logs.slice(at)];
+}
+
 // Log a lift or an accessory from per-set rows ({ reps, weight }).
 export function logSets(book, card, setDetails, ctx){
   const valid = (setDetails || []).filter(s => s.reps > 0);
@@ -89,7 +96,7 @@ export function logSets(book, card, setDetails, ctx){
   const entry = { ...baseEntry(card, ctx, type), ...setFields(card, valid) };
   if(type === "accessory"){ entry.result = setsSummary(valid); if(!entry.weight) entry.weight = null; }
   if(card.repUnit && card.repUnit !== "reps") entry.repUnit = card.repUnit;
-  return { logs: [entry, ...book.logs] };
+  return { logs: withLog(book.logs, entry) };
 }
 
 // Overwrite an existing set-based log in place, keeping its position in history.
@@ -127,12 +134,32 @@ export function deleteLog(book, logId){
   return { logs: book.logs.filter(l => l.id !== logId) };
 }
 
+// Undo for a delete or an edit: put an entry back as it was, in its old
+// place. An entry that still exists is replaced, not duplicated.
+export function restoreLog(book, log, index = 0){
+  if(!log || !log.id) return null;
+  if(book.logs.some(l => l.id === log.id)) return { logs: book.logs.map(l => l.id === log.id ? log : l) };
+  const at = Math.max(0, Math.min(index, book.logs.length));
+  return { logs: [...book.logs.slice(0, at), log, ...book.logs.slice(at)] };
+}
+
+// Edit an entry from the history, where the plan it was logged against may
+// be gone. `planned` is the number of sets the plan asked for when that's
+// still known; without it, the entry's own hitTarget says what was missed.
+export function editSetLog(book, logId, setDetails, ctx, planned = null){
+  const l = book.logs.find(x => x.id === logId);
+  if(!l) return null;
+  const all = (l.setDetails || []).every(s => (s.reps || 0) >= (repsTarget(l.reps) || 0));
+  const sets = planned ?? (l.hitTarget === false && all ? (l.sets || 0) + 1 : l.sets || 0);
+  return updateSetLog(book, logId, { sets, reps: l.reps }, setDetails, ctx);
+}
+
 // A run. A time trial (card.isTest) sets paces through latestTimeTrial().
 export function logRun(book, card, km, sec, notes, ctx){
   if(!(km > 0) || !(sec > 0)) return null;
   const entry = { ...baseEntry(card, ctx, "run"), exercise: "run", km, sec, notes: notes || "", result: runResult(km, sec, notes) };
   if(card.isTest){ entry.testProtocol = "timeTrial"; entry.tenK = Math.round(tenKEquivalent(km, sec)); }
-  return { logs: [entry, ...book.logs] };
+  return { logs: withLog(book.logs, entry) };
 }
 
 export function updateRunLog(book, logId, km, sec, notes, ctx){
@@ -150,7 +177,7 @@ export function updateRunLog(book, logId, km, sec, notes, ctx){
 export function logResult(book, card, result, ctx){
   if(!String(result || "").trim()) return null;
   const type = card.kind === "skill" ? "skill" : "conditioning";
-  return { logs: [{ ...baseEntry(card, ctx, type), result: String(result).trim() }, ...book.logs] };
+  return { logs: withLog(book.logs, { ...baseEntry(card, ctx, type), result: String(result).trim() }) };
 }
 
 export function addJournal(book, text, ctx){
@@ -163,6 +190,12 @@ export function updateJournal(book, id, text, ctx){
   if(!String(text).trim() || !book.journal.some(j => j.id === id)) return null;
   const now = nowOf(ctx);
   return { journal: book.journal.map(j => j.id !== id ? j : { ...j, text: String(text).trim(), editedAt: now.toISOString() }) };
+}
+
+export function restoreJournal(book, note, index = 0){
+  if(!note || !note.id || book.journal.some(j => j.id === note.id)) return null;
+  const at = Math.max(0, Math.min(index, book.journal.length));
+  return { journal: [...book.journal.slice(0, at), note, ...book.journal.slice(at)] };
 }
 
 export function deleteJournal(book, id){

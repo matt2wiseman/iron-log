@@ -425,5 +425,5 @@ export function swapBadge(card){
 
 // The Swap button at the top right of a card that can be swapped.
 export function swapButton(card){
-  return `<button class="swapbtn" data-swap-card="${esc(card.key)}" aria-label="${esc(ts("swap.title", { exercise: card.name }))}">${SWAP_ICON}<span>${esc(ts("swap.btn"))}</span></button>`;
+  return `<button type="button" class="btn btn-ghost swapbtn" data-swap-card="${esc(card.key)}" aria-label="${esc(ts("swap.title", { exercise: card.name }))}">${SWAP_ICON}<span>${esc(ts("swap.btn"))}</span></button>`;
 }

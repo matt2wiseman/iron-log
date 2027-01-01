@@ -15,7 +15,7 @@ import { STATE, renderMain, activeKey, activeProgram, weekSettings, weekLayout, 
 import { DAY_ORDER } from "../engine/dates.js";
 import { cardFor, logForCard } from "../engine/logbook.js";
 import { plannedDatesIn } from "./cards.js";
-import { ICONS, esc } from "./html.js";
+import { ICONS, esc, pretty } from "./html.js";
 import { openSheet, snackbar, sheetIsOpen } from "./sheet.js";
 import { renderDayNotes, attachDayNotes } from "./day-notes.js";
 import { openSwapSheet, SWAP_ICON } from "./swap-sheet.js";
@@ -126,7 +126,7 @@ function dayInfo(d, i, program){
     parts++;
     if(logForCard(STATE.logs, cardFor(d, x, p), { weekOf: G.weekIdAt, plannedDates: d.weekId ? plannedDatesIn(d.weekId) : null })){ logged++; if(p.isTest) loggedTest = true; }
   }
-  return { i, name: DAY_ORDER[i], short: M.WD_SHORT[i].toUpperCase(), date: d.date, rest: !d.sessions.length,
+  return { i, name: DAY_ORDER[i], short: M.WD_SHORT[i], date: d.date, rest: !d.sessions.length,
     title: d.sessions.map(x => x.label).join(" + "), chips, done: parts > 0 && logged === parts, loggedTest, plan: d };
 }
 
@@ -145,7 +145,7 @@ export function renderWeek(ctx){
   const m = ed.moving;
   const wd = warnDays(ctx);
   let h = `<section id="prog-week" class="prog-week" aria-labelledby="prog-week-t">
-    <div class="prog-sec-h"><h2 class="lbl" id="prog-week-t">${esc(tp("prog.week.title"))}</h2>
+    <div class="prog-sec-h"><h2 id="prog-week-t">${esc(tp("prog.week.title"))}</h2>
       ${ctx.custom ? `<span class="chip">${esc(tp("prog.week.custom"))}</span>` : ""}
       ${ctx.weekOnly ? `<span class="chip info">${esc(tp("prog.day.testWeekOnly"))}</span>` : ""}</div>
     ${pendingLine()}<div class="week">`;
@@ -178,7 +178,7 @@ function dayRow(ctx, d, warned){
         <span class="dr-body"><span class="ttl">${esc(d.rest ? tp("prog.day.rest") : d.title)}</span>${chipHtml(d.chips)}</span>
         <span class="dr-icons">${icons}</span>
       </button>
-      ${canMove ? `<button class="btn btn-ghost auto dr-move" data-move="${d.i}" aria-label="${esc(`${tp("prog.day.move")} ${d.name}: ${d.title}`)}">${IC.move}<span>${esc(tp("prog.day.move"))}</span></button>`
+      ${canMove ? `<button type="button" class="linkbtn dr-move" data-move="${d.i}" aria-label="${esc(`${tp("prog.day.move")} ${d.name}: ${d.title}`)}">${esc(tp("prog.day.move"))}</button>`
         : !d.rest ? `<span class="dr-done xs muted2">${esc(tp("prog.day.done"))}</span>` : ""}
     </div>`;
   if(open) h += `<div class="dr-x" id="prog-dayx-${d.i}">${expanded(ctx, d)}</div>`;
@@ -201,7 +201,7 @@ function expanded(ctx, d){
       h += `<div class="dr-ex">
         <div class="dr-ex-t"><div class="small dr-ex-n">${esc(p.name)}</div>
           ${from ? `<div class="xs"><span class="chip swap">${esc(tp("prog.day.swapped"))}</span> <span class="muted2">${esc(tp("prog.day.for", { original: from }))}</span></div>` : ""}
-          ${rx ? `<div class="xs muted2 tab-num">${esc(rx)}</div>` : ""}</div>
+          ${rx ? `<div class="xs muted2 tab-num">${esc(pretty(rx))}</div>` : ""}</div>
         ${swappable ? `<button class="btn btn-ghost auto dr-swap" data-swap="${d.i}:${si}:${pi}" aria-label="${esc(`${tp("prog.day.swap")} ${p.name}`)}">${IC.swap}<span>${esc(tp("prog.day.swap"))}</span></button>` : ""}
       </div>`;
     });

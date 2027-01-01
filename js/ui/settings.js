@@ -11,7 +11,7 @@ import { STATE, now, render, renderMain, activeProgram, activeKey, activeState, 
 import { BODYWEIGHT_MIN, BODYWEIGHT_MAX } from "../store.js";
 import { parseDecimal } from "../engine/inputs.js";
 import { fmtTime, parseTime, formatTimeDigits, assumedRunGoal, RUN_PACE_LIMITS } from "../engine/paces.js";
-import { ICONS, esc, relTime, fmtDate } from "./html.js";
+import { ICONS, esc, relTime, fmtDate, pageHead } from "./html.js";
 import { t, opts } from "./strings.js";
 import { snackbar, openSheet } from "./sheet.js";
 import { ts, optsSetup } from "./strings-setup.js";
@@ -21,7 +21,7 @@ import { divisionLabel, hyroxGoalSec } from "./onboarding.js";
 import { GEAR_GROUPS, GYM_PRESET_ITEMS, GYM_PRESET_ORDER, profileEquipment, itemChecked, checkedCount, toggleItem } from "./gear.js";
 import { renderDataGroup, attachDataGroup } from "./data-card.js";
 
-export const APP_VERSION = "2.1";
+export const APP_VERSION = "2.2";
 const STALE_BODYWEIGHT_DAYS = 56;   // 8 weeks
 
 const SEX_VALUES = ["female", "male", null];
@@ -44,7 +44,7 @@ let gymDraft = null;       // { preset, equipment } while the gym row is open
 const profile = () => STATE.profile || {};
 function updateProfile(patch){ persistProfile({ ...profile(), ...patch }); }
 
-function chevron(open){ return `<span class="chev-s ${open ? "open" : ""}">${ICONS.chevron}</span>`; }
+function chevron(open){ return `<span class="chev-s ${open ? "open" : ""}" aria-hidden="true">${ICONS.chevron}</span>`; }
 
 // A tappable settings row that opens an inline editor below it.
 function row(key, label, value, editorHtml, extraClass = ""){
@@ -73,10 +73,10 @@ function planGroup(){
   const prog = activeProgram();
   const s = settingsFor();
   return `<div class="grp-t">Your plan</div>
-  <div class="list"><div class="li li-plan">
-    <div><div class="k">${esc(prog.name)}</div><div class="sub2">${esc(prog.course ? `${(G.courseVersion(prog, s) || {}).name} · ${s.daysPerWeek} days` : G.isLinear(s) ? `${s.daysPerWeek} days` : `${s.daysPerWeek} days · ${s.blockWeeks}-week blocks`)}</div></div>
-    <button class="linkbtn link-accent" id="plan-change">${esc(t("set.plan.change"))}${ICONS.chevron}</button>
-  </div></div>`;
+  <div class="list"><button type="button" class="li li-btn" id="plan-change">
+    <span><span class="k">${esc(prog.name)}</span><span class="sub2">${esc(prog.course ? `${(G.courseVersion(prog, s) || {}).name} · ${s.daysPerWeek} days` : G.isLinear(s) ? `${s.daysPerWeek} days` : `${s.daysPerWeek} days · ${s.blockWeeks}-week blocks`)}</span></span>
+    <span class="v">${esc(t("common.change"))}${chevron(false)}</span>
+  </button></div>`;
 }
 
 function profileGroup(){
@@ -232,6 +232,9 @@ function gymGroup(){
   const preset = open ? gymDraft.preset : (p.gymPreset || "full");
   const n = checkedCount(equipment);
   const names = opts("onb.gym.presets");
+  const saved = profileEquipment(p);
+  // Done is for a list changed by hand (or a preset whose swaps weren't confirmed).
+  const unsaved = gymAdjust || preset !== (p.gymPreset || "full");
   const editor = `<div class="preset-grid" role="radiogroup" aria-label="${esc(t("set.gym"))}">
       ${GYM_PRESET_ORDER.map((k, i) => `<button class="opt ${k === preset ? "on" : ""}" role="radio" aria-checked="${k === preset}" data-preset="${k}">
         <span class="radio" aria-hidden="true"></span><span>${esc(names[i])}</span></button>`).join("")}
@@ -240,8 +243,7 @@ function gymGroup(){
     ${gymAdjust ? GEAR_GROUPS.map(g => `<fieldset class="gear-grp"><legend class="lbl">${esc(g.title)}</legend>
       ${g.items.map(it => `<label class="check-row"><input type="checkbox" data-gear="${esc(it.id)}" ${itemChecked(it, equipment) ? "checked" : ""}/><span>${esc(it.label)}</span></label>`).join("")}
     </fieldset>`).join("") : ""}
-    <button class="btn btn-ghost" id="gym-done" style="margin-top:10px">${esc(t("common.done"))}</button>`;
-  const saved = profileEquipment(p);
+    ${unsaved ? `<button class="btn btn-primary" id="gym-done" style="margin-top:10px">${esc(t("common.done"))}</button>` : ""}`;
   return `<div class="grp-t">${esc(t("set.gym"))}</div>
   <div class="list">${row("gym", ts("set.equipment"), esc(t("set.gym.row", { preset: presetName(p.gymPreset || "full"), n: checkedCount(saved) })), editor)}</div>`;
 }
@@ -262,7 +264,7 @@ function aboutGroup(){
 }
 
 export function renderSettings(){
-  return `<h2 class="disp page-title">${esc(t("tab.settings"))}</h2>
+  return `${pageHead(t("tab.settings"))}
     ${planGroup()}
     ${profileGroup()}
     ${goalsGroup()}
@@ -402,9 +404,10 @@ export function attachSettingsHandlers(){
     goal.onkeydown = e => { if(e.key === "Enter") done(); };
   }
 
-  // Gym: edits are a draft until Done, which previews any automatic swaps.
+  // Gym: a preset saves straight away (any automatic swaps are previewed
+  // first); a list being adjusted by hand is a draft until Done.
   document.querySelectorAll("[data-preset]").forEach(b => {
-    b.onclick = () => { gymDraft = { preset: b.dataset.preset, equipment: [...GYM_PRESET_ITEMS[b.dataset.preset]] }; renderMain(); };
+    b.onclick = () => { gymDraft = { preset: b.dataset.preset, equipment: [...GYM_PRESET_ITEMS[b.dataset.preset]] }; if(gymAdjust) renderMain(); else saveGym(); };
   });
   const adj = document.getElementById("gym-adjust");
   if(adj) adj.onclick = () => { gymAdjust = !gymAdjust; renderMain(); };
@@ -457,7 +460,7 @@ function saveGym(){
   const d = gymDraft;
   if(!d){ closeRows(); return; }
   const equipment = isFullGym(d.equipment) ? null : d.equipment;
-  const st = activeState();
+  const st = activeState(), key = activeKey(), before = profile();
   const nextProfile = { ...profile(), gymPreset: d.preset, equipment };
   let sync = { state: st, added: [], removed: [] };
   try{ sync = syncGymSwaps(st, nextProfile, { at: now().toISOString() }); }catch{ /* save the gym without swaps */ }
@@ -468,11 +471,17 @@ function saveGym(){
     if(sync.state !== st) persistProgramStates({ ...STATE.programStates, [activeKey()]: sync.state });
     gymDraft = null; gymAdjust = false;
     closeRows();
+    snackbar(t("set.gym.saved", { preset: presetName(d.preset) }), { label: t("common.undo"), onClick: () => {
+      persistProfile({ ...profile(), gymPreset: before.gymPreset, equipment: before.equipment });
+      if(sync.state !== st) persistProgramStates({ ...STATE.programStates, [key]: st });
+      renderMain();
+    } });
   };
   if(!list.length){ commit(); return; }
   const lib = G.defaultData().library;
   const names = list.map(x => `${G.exerciseName(lib, x.from)} → ${G.exerciseName(lib, x.to)}`);
   openSheet({ title: ts("swap.gym.title"), body: `<p class="small lh" style="margin:0">${esc(ts(list.length === 1 ? "swap.gym.preview.one" : "swap.gym.preview", { n: list.length, list: names.join(", ") }))}</p>`,
+    onClose: () => renderMain(),
     actions: [{ label: t("common.cancel"), kind: "ghost" }, { label: ts("swap.gym.confirm"), kind: "primary", onClick: commit }] });
 }
 

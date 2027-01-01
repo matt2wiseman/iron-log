@@ -52,9 +52,9 @@ export function finishedCard({ dismissable = false } = {}){
   const res = courseResults(activeProgram(), STATE.logs);
   const testWeek = (position() || {}).weekType === "X";
   return `<div class="card course-done">
-    <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px">
-      <div class="disp" style="font-size:18px;font-weight:600;text-transform:uppercase">${esc(t("course.done.title"))}</div>
-      ${dismissable ? `<button class="iconbtn" data-course-dismiss="${esc(mark)}" aria-label="${esc(t("course.done.dismiss"))}" style="margin:-8px -8px 0 0">${ICONS.x}</button>` : ""}</div>
+    <div class="flex-gap" style="justify-content:space-between;align-items:flex-start">
+      <h2>${esc(t("course.done.title"))}</h2>
+      ${dismissable ? `<button class="iconbtn" data-course-dismiss="${esc(mark)}" aria-label="${esc(t("course.done.dismiss"))}" style="margin:-10px -10px 0 0">${ICONS.x}</button>` : ""}</div>
     ${res.length ? `<div class="course-res">${res.map(r => `<div class="course-res-row"><span class="small">${esc(r.name)}</span><span class="small tab-num">${r.kg > 0 ? `<b>${esc(String(r.kg))} kg</b> × ${esc(String(r.reps))}` : `<b>${esc(String(r.reps))}</b> reps`}</span></div>`).join("")}</div>` : ""}
     <p class="small lh" style="margin:8px 0 0">${esc(t(testWeek ? "course.done.bodyTestWeek" : "course.done.body"))}</p>
     ${nextPrograms().map((p, i) => `<button class="opt course-next" data-course-next="${esc(p.key)}"><span class="course-next-b"><span class="nm">${esc(p.name)}${i === 0 ? ` <span class="chip good">${esc(t("course.next.best"))}</span>` : ""}</span><span class="how">${esc(p.why)}</span></span></button>`).join("")}

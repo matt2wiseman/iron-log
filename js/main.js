@@ -2,9 +2,9 @@
 // keeps the app usable when something goes wrong (render errors stay inside
 // the tab; failed saves show a persistent banner).
 
-import { STATE, hooks, loadState, autoBackup, markSeen, rollover, activeProgram, now, syncFromOtherTab } from "./state.js";
+import { STATE, hooks, loadState, autoBackup, markSeen, rollover, now, syncFromOtherTab } from "./state.js";
 import { store } from "./store.js";
-import { ACCENT, ICONS, esc, iconSpan } from "./ui/html.js";
+import { ICONS, esc, iconSpan } from "./ui/html.js";
 import { renderToday, attachTodayHandlers } from "./ui/today.js";
 import { renderProgram, attachProgramHandlers } from "./ui/program.js";
 import { renderLifts, attachLiftsHandlers } from "./ui/lifts.js";
@@ -18,20 +18,16 @@ import { setupScreen } from "./ui/onboarding.js";
 function render(){
   const root = document.getElementById('app');
   if(!STATE.loaded){
-    root.innerHTML = `<div style="min-height:100vh;display:flex;align-items:center;justify-content:center;color:#8B8F96;font-size:13px;text-transform:uppercase;letter-spacing:0.1em;">Loading...</div>`;
+    root.innerHTML = `<div class="loading" role="status">Loading</div>`;
     return;
   }
   // Onboarding and the upgrade screen are full screen, with no tab bar.
   if(!STATE.bootError && setupScreen(root)) return;
   root.innerHTML = `
-    <header class="hdr"><div class="wrap">
-      <div class="row">${iconSpan('flame',20,ACCENT)}<h1 class="disp">Iron Log</h1></div>
-      <p id="hdr-program">${esc(programName())}</p>
-    </div></header>
     <main><div class="wrap">${saveBanner()}<div id="main-content"></div></div></main>
-    <nav class="tabbar" aria-label="Tabs"><div class="row">
+    <nav class="tabbar" aria-label="Tabs"><div class="tabs">
       ${tabBtn('today','calendar')}
-      ${tabBtn('program','chevron')}
+      ${tabBtn('program','plan')}
       ${tabBtn('lifts','dumbbell')}
       ${tabBtn('log','notebook')}
       ${tabBtn('settings','gear')}
@@ -85,7 +81,7 @@ const TABS = {
 
 function errorCard(where, err){
   return `<div class="card warn error-card">
-    <div class="disp" style="font-size:16px;font-weight:600">Something went wrong</div>
+    <div class="disp" style="font-size:17px">Something went wrong</div>
     <div class="small muted" style="margin-top:4px">${esc(where)} couldn't be shown. Your data is safe - the other tabs still work.</div>
     <div class="xsmall muted" style="margin-top:6px">${esc(err && err.message ? err.message : String(err))}</div>
     <button class="btn btn-ghost error-export-btn" style="margin-top:10px">${esc(t('save.fail.download'))}</button>
@@ -109,15 +105,10 @@ function renderBootError(el, err){
 
 function upgradeFailedCard(){
   return `<div class="card warn error-card" role="alert">
-    <div class="disp" style="font-size:16px;font-weight:600">${esc(t('upg.failed.title'))}</div>
+    <div class="disp" style="font-size:17px">${esc(t('upg.failed.title'))}</div>
     <div class="small muted" style="margin-top:4px">${esc(t('upg.failed'))}</div>
     <button class="btn btn-primary error-export-btn" style="margin-top:10px">${ICONS.download}<span>${esc(t('save.fail.download'))}</span></button>
   </div>`;
-}
-
-// Header subtitle: the active program's name.
-function programName(){
-  try{ return activeProgram().name; }catch{ return ""; }
 }
 
 function renderMain(){
@@ -125,8 +116,6 @@ function renderMain(){
   if(!el) return;
   if(STATE.bootError){ renderBootError(el, STATE.bootError); return; }
   rollover();
-  const sub = document.getElementById('hdr-program');
-  if(sub) sub.textContent = programName();
   const t = TABS[STATE.tab] || TABS.today;
   try{
     el.innerHTML = t[0]();
